@@ -9,7 +9,7 @@ import type { Game } from '../../game/game';
 import type { Aircraft } from '../../aircraft/aircraft';
 import { DEG, NM, FT, KT } from '../../core/constants';
 import { clamp, dirFromHeadingPitch, wrap360, bearingXZ } from '../../core/math';
-import { gunSolution, gunLine } from '../../weapons/gunnery';
+import { gunSolution, gunLine, gunTrackerShows, GUN_TRACKER_RANGE } from '../../weapons/gunnery';
 import { AIRFIELDS, toRunwayLocal } from '../../world/islands';
 import { ONSPEED_AOA, fmtTtg, missionObjective } from '../../avionics/nav';
 import { hostile, RULES } from '../../game/rules';
@@ -761,14 +761,15 @@ export class HudPainter {
       const gl = this.projectDir(cam, gunLine(p));
       this.line(gl.x - 8, gl.y, gl.x + 8, gl.y);
       this.line(gl.x, gl.y - 8, gl.x, gl.y + 8);
-      const gt = p.lockedTarget ?? p.seekerTarget;
+      // (only for the locked target inside 2 NM, like the lead circle: gunTrackerShows)
+      const gt = p.lockedTarget;
       if (gt) {
         const aim = new THREE.Vector3();
         const sol = gunSolution(p, gt, aim);
         // pipper = where the gun line must point; show it relative to the gun cross
         const ap = this.project(cam, aim);
         const tp = this.project(cam, gt.fm.pos);
-        if (ap.front && tp.front) {
+        if (ap.front && tp.front && gunTrackerShows(p.distanceTo(gt), true)) {
           const px = gl.x + (tp.x - ap.x), py = gl.y + (tp.y - ap.y);
           this.circle(px, py, 18);
           const frac = clamp(1 - sol.range / 2400, 0, 1);
@@ -830,13 +831,14 @@ export class HudPainter {
     }
     // gun pipper
     if (p.selectedWeapon === 'GUN') {
-      const gt = p.lockedTarget ?? p.seekerTarget;
+      // (only for the locked target inside 2 NM, like the lead circle: gunTrackerShows)
+      const gt = p.lockedTarget;
       if (gt && gl.front) {
         const aim = new THREE.Vector3();
         const sol = gunSolution(p, gt, aim);
         const ap = this.project(cam, aim);
         const tp = this.project(cam, gt.fm.pos);
-        if (ap.front && tp.front) {
+        if (ap.front && tp.front && gunTrackerShows(p.distanceTo(gt), true)) {
           c.strokeStyle = GREEN;
           const px = gl.x + (tp.x - ap.x), py = gl.y + (tp.y - ap.y);
           this.circle(px, py, 14);
@@ -849,19 +851,18 @@ export class HudPainter {
 
   /**
    * Lead marker (War Thunder style): a small circle ahead of the enemy you are
-   * lining up on, inside gun range. Put the gun cross on it and the rounds
-   * meet the target. Shown for the locked target, or else the enemy nearest
-   * the gun line, whatever weapon is selected.
+   * lining up on. Put the gun cross on it and the rounds meet the target.
+   * Shown only for the target you have locked, inside 2 NM (gunTrackerShows),
+   * whatever weapon is selected.
    */
   private leadLos = new Map<number, { t: number; v: boolean }>();
 
   leadMarker(g: Game, p: Aircraft, cam: THREE.PerspectiveCamera, drawGunCross: boolean): void {
     if (this.leadLos.size > 64) this.leadLos.clear();
-    // shown out to 10 NM so you can line up early; bright only where the
-    // rounds can actually get there before they run out of time
-    const MAX = 10 * NM;
+    // only for a locked target inside 2 NM; bright only where the rounds can
+    // actually get there before they run out of time
+    const MAX = GUN_TRACKER_RANGE;
     const gdir = gunLine(p, new THREE.Vector3());
-    let t: Aircraft | null = null;
     // never through a mountain: the target has to be in sight
     const grid = g.sim.grid;
     // terrain line of sight, cached for a moment per target (a ray march per jet per frame adds up)
@@ -873,23 +874,8 @@ export class HudPainter {
       this.leadLos.set(a.id, { t: now, v });
       return v;
     };
-    const lock = p.lockedTarget;
-    if (lock && lock.alive && hostile(p, lock) && p.distanceTo(lock) < MAX) t = seen(lock) ? lock : null;
-    else {
-      let best = Math.cos(40 * DEG);
-      for (const a of g.sim.aircraft) {
-        if (!a.alive || a === p || !hostile(p, a)) continue;
-        _v.subVectors(a.fm.pos, p.fm.pos);
-        const r = _v.length();
-        if (r > MAX || r < 30) continue;
-        const cosA = _v.dot(gdir) / r;
-        if (cosA > best && seen(a)) {
-          best = cosA;
-          t = a;
-        }
-      }
-    }
-    if (!t) return;
+    const t = p.lockedTarget;
+    if (!t || !t.alive || !hostile(p, t) || !gunTrackerShows(p.distanceTo(t), true) || !seen(t)) return;
     const aim = new THREE.Vector3();
     const sol = gunSolution(p, t, aim);
     const dir = aim.sub(p.fm.pos).normalize();
@@ -900,8 +886,8 @@ export class HudPainter {
     const c = this.ctx;
     c.save();
     const reach = sol.tof < ROUND_LIFE * 0.92;
-    // fade in at the edge of the 10 NM display range; dimmer while out of the rounds' reach
-    c.globalAlpha = clamp((MAX - sol.range) / 1500, 0, 1) * (reach ? 0.95 : 0.5);
+    // fade in over the last 300 m to the 2 NM display range; dimmer while out of the rounds' reach
+    c.globalAlpha = clamp((MAX - sol.range) / 300, 0, 1) * (reach ? 0.95 : 0.5);
     // on target when the gun cross sits on the marker (within the target's size)
     const size = Math.max(7, (12 / Math.max(sol.range, 1)) * this.pxPerRad(cam));
     const onTgt = reach && gl.front && Math.hypot(gl.x - m.x, gl.y - m.y) < size;

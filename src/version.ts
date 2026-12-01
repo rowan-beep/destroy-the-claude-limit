@@ -41,6 +41,16 @@ const note = (h: string, ...d: string[]): Note => ({ h, d });
 
 export const RELEASES: Release[] = [
   {
+    version: '7.15.20',
+    date: '2026-12-01',
+    air: {
+      title: 'Gun tracker',
+      notes: [
+        improved('Gun tracker', 'The gun\'s lead circle and pipper now show only when you have locked the target and are within 2 NM of it.'),
+      ],
+    },
+  },
+  {
     version: '7.15.19',
     date: '2026-11-25',
     air: {

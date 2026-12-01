@@ -4,6 +4,13 @@ Every update gets a version number and notes here. The game shows the same
 notes under **NOTES** in each menu: the air combat menu lists the air combat
 updates and the space menu the space updates.
 
+## v7.15.20 (2026-12-01)
+
+### Air Combat: Gun tracker
+
+- **Improved: Gun tracker**
+  - The gun's lead circle and pipper now show only when you have locked the target and are within 2 NM of it.
+
 ## v7.15.19 (2026-11-25)
 
 ### Air Combat: Each jet's own warning voice

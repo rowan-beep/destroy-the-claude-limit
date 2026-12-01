@@ -4,7 +4,7 @@
 
 import * as THREE from 'three';
 import type { Aircraft } from '../aircraft/aircraft';
-import { G0, DEG } from '../core/constants';
+import { G0, DEG, NM } from '../core/constants';
 import { atmosphere, AtmoState } from '../core/atmosphere';
 
 const _atm: AtmoState = { T: 0, p: 0, rho: 0, a: 0, sigma: 0, delta: 0 };
@@ -12,6 +12,14 @@ const _rel = new THREE.Vector3();
 const _relV = new THREE.Vector3();
 
 export const GUN_HARMONIZATION = 2 * DEG;
+
+/** the gun tracker (the HUD's lead circle) shows only for a locked target closer than this (m) */
+export const GUN_TRACKER_RANGE = 2 * NM;
+
+/** whether the gun tracker shows for a target at `range` m: only one we have locked, inside GUN_TRACKER_RANGE */
+export function gunTrackerShows(range: number, locked: boolean): boolean {
+  return locked && range < GUN_TRACKER_RANGE;
+}
 
 /** World direction of the gun line (fuselage axis harmonised 2 deg up). */
 export function gunLine(a: Aircraft, out = new THREE.Vector3()): THREE.Vector3 {
