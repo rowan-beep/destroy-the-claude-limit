@@ -1777,8 +1777,7 @@ export class Game implements ModeHost {
       }
     } else this.ejectHold = 0;
     if (inp.pressed('labels')) {
-      const o: GameSettings['gameplay']['labels'][] = ['off', 'dots', 'full'];
-      this.settings.gameplay.labels = o[(o.indexOf(this.settings.gameplay.labels) + 1) % 3];
+      this.settings.gameplay.labels = this.settings.gameplay.labels === 'full' ? 'off' : 'full';
       this.message(`LABELS: ${this.settings.gameplay.labels.toUpperCase()}`, 'info', 1.5);
       saveSettings(this.settings);
     }

@@ -994,10 +994,14 @@ export class HudPainter {
     }
   }
 
-  /** DCS-style labels / dots for spotting distant aircraft. */
+  /** Labels (type and range) next to other aircraft, when the setting is FULL. (No spotting dots.) */
   drawLabels(g: Game): void {
     const mode = g.settings.gameplay.labels;
-    if (mode === 'off') return;
+    // (the free-for-all bounty holder shows with the labels off too, as it did with the old default, DOTS)
+    if (mode !== 'full') {
+      this.drawBounty(g);
+      return;
+    }
     const p = g.player;
     if (!p) return;
     const cam = g.renderer.camera;
@@ -1019,18 +1023,9 @@ export class HudPainter {
       if (!ok) continue;
       const sp = this.project(cam, a.fm.pos);
       if (!sp.on) continue;
-      if (mode === 'dots' || d > 25000) {
-        const r = clamp(2.6 - d / 12000, 1.2, 2.6);
-        c.fillStyle = 'rgba(20,24,28,0.85)';
-        c.beginPath();
-        c.arc(sp.x, sp.y, r, 0, Math.PI * 2);
-        c.fill();
-      }
-      if (mode === 'full') {
-        const col = !hostile(a, p) ? '#7dffb0' : '#ff8a7a';
-        this.text(`${a.spec.shortName.toUpperCase()} ${(d / NM).toFixed(1)}`, sp.x + 8, sp.y - 10, col, 11);
-        if (!a.alive) this.text('DEAD', sp.x + 8, sp.y + 2, '#999', 10);
-      }
+      const col = !hostile(a, p) ? '#7dffb0' : '#ff8a7a';
+      this.text(`${a.spec.shortName.toUpperCase()} ${(d / NM).toFixed(1)}`, sp.x + 8, sp.y - 10, col, 11);
+      if (!a.alive) this.text('DEAD', sp.x + 8, sp.y + 2, '#999', 10);
     }
     this.drawBounty(g);
   }

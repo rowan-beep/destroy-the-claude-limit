@@ -8,6 +8,7 @@ export interface GameSettings {
   graphics: GraphicsOptions;
   audio: { master: number; engine: number; effects: number; warnings: number; voice: boolean; sonicBoom: number };
   gameplay: {
+    /** aircraft labels: off, or full (type and range). 'dots' (a dark spotting dot) was taken out; a saved 'dots' loads as 'off' */
     labels: 'off' | 'dots' | 'full';
     units: 'imperial' | 'metric';
     autoCountermeasures: boolean;
@@ -111,7 +112,7 @@ export function defaultSettings(): GameSettings {
     graphics: defaultGraphics(),
     audio: { master: 0.8, engine: 0.8, effects: 0.9, warnings: 0.9, voice: true, sonicBoom: 0.9 },
     gameplay: {
-      labels: 'dots',
+      labels: 'off',
       units: 'imperial',
       autoCountermeasures: true,
       timeOfDay: 'morning',
@@ -152,6 +153,11 @@ function fitToDevice(s: GameSettings, firstRun: boolean): void {
   }
 }
 
+/** the aircraft-labels setting as it is now: the spotting dots were taken out, so a saved 'dots' (or anything unknown) is 'off' */
+export function labelsSetting(v: unknown): 'off' | 'full' {
+  return v === 'full' ? 'full' : 'off';
+}
+
 export function loadSettings(): GameSettings {
   const d = defaultSettings();
   try {
@@ -163,6 +169,7 @@ export function loadSettings(): GameSettings {
     const saved = JSON.parse(raw);
     const s = merge(d, saved);
     fitToDevice(s, false);
+    s.gameplay.labels = labelsSetting(s.gameplay.labels);
     // the flaps took F from the cockpit / chase toggle: keys saved before the flaps existed
     // (no flaps entry of their own; the merge above has already filled in the default) lose F
     // from the camera toggle, and the flaps keep F unless the player put something else on it

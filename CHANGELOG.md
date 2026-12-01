@@ -4,6 +4,13 @@ Every update gets a version number and notes here. The game shows the same
 notes under **NOTES** in each menu: the air combat menu lists the air combat
 updates and the space menu the space updates.
 
+## v7.15.21 (2026-12-01)
+
+### Air Combat: No spotting dots
+
+- **Improved: No spotting dots**
+  - The dark dots over other jets are gone. AIRCRAFT LABELS is now OFF or FULL LABELS (type and range), and it starts OFF.
+
 ## v7.15.20 (2026-12-01)
 
 ### Air Combat: Gun tracker

@@ -427,7 +427,7 @@ export class SettingsModal {
   private gameplay(): void {
     const g = this.settings.gameplay;
     const h = this.section('HUD & DISPLAY');
-    this.seg(h, 'AIRCRAFT LABELS', 'Help spotting other jets at range.', [['off', 'OFF'], ['dots', 'DOTS'], ['full', 'FULL LABELS']], g.labels, (v) => (g.labels = v));
+    this.seg(h, 'AIRCRAFT LABELS', 'Type and range next to other jets.', [['off', 'OFF'], ['full', 'FULL LABELS']], g.labels, (v) => (g.labels = v));
     this.seg(h, 'UNITS', undefined, [['imperial', 'KNOTS / FEET'], ['metric', 'KM/H / METRES']], g.units, (v) => (g.units = v));
     this.toggle(h, 'CONTROLS PANEL IN FLIGHT', 'The key reference panel on the right of the screen.', g.showHelp, (v) => (g.showHelp = v));
     const f = this.section('FLIGHT');

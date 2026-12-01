@@ -41,6 +41,16 @@ const note = (h: string, ...d: string[]): Note => ({ h, d });
 
 export const RELEASES: Release[] = [
   {
+    version: '7.15.21',
+    date: '2026-12-01',
+    air: {
+      title: 'No spotting dots',
+      notes: [
+        improved('No spotting dots', 'The dark dots over other jets are gone. AIRCRAFT LABELS is now OFF or FULL LABELS (type and range), and it starts OFF.'),
+      ],
+    },
+  },
+  {
     version: '7.15.20',
     date: '2026-12-01',
     air: {
