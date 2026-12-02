@@ -137,32 +137,67 @@ function dragTo(rig: CameraRig, ac: ReturnType<typeof jet>, elev: number) {
   for (let k = 0; k < 60; k++) rig.update(1 / 60, ac as never, null);
 }
 
-test('upside down: back upright behind the jet after 1 s with no input', async () => {
+/** where the camera sits from the jet, and which way it looks */
+function view(rig: CameraRig, ac: ReturnType<typeof jet>) {
+  const cam = rig.camera;
+  return {
+    rel: cam.position.clone().sub(ac.fm.pos),
+    fwd: new THREE.Vector3(0, 0, -1).applyQuaternion(cam.quaternion),
+    up: new THREE.Vector3(0, 1, 0).applyQuaternion(cam.quaternion),
+  };
+}
+
+/** idle for `secs`, checking every frame: no jump, no flip, and the camera stays on the same spot looking the same way */
+function idleChecked(rig: CameraRig, ac: ReturnType<typeof jet>, secs: number, start: ReturnType<typeof view>, label: string) {
+  let prev = rig.camera.quaternion.clone();
+  for (let t = 0; t < secs; t += 1 / 60) {
+    idle(rig, ac, 1 / 60);
+    const v = view(rig, ac);
+    assert.ok(Math.abs(rig.camera.quaternion.dot(prev)) > Math.cos((12 * DEG) / 2), `${label}: view jumped at ${t.toFixed(2)} s`);
+    assert.ok(v.rel.distanceTo(start.rel) < 0.05 * start.rel.length(), `${label}: camera moved ${v.rel.distanceTo(start.rel).toFixed(2)} m at ${t.toFixed(2)} s`);
+    assert.ok(v.fwd.dot(start.fwd) > Math.cos(3 * DEG), `${label}: looks somewhere else at ${t.toFixed(2)} s`);
+    prev = rig.camera.quaternion.clone();
+  }
+}
+
+test('upside down: turns upright where it is after 1 s with no input (not back to the view behind the jet)', async () => {
   const { UPSIDE_DOWN_IDLE } = await import('../../src/render/cameraRig');
   assert.equal(UPSIDE_DOWN_IDLE, 1);
-  for (const elev of [150, 180, -150]) {
+  for (const elev of [120, 150, 180, -150, -110]) {
     const rig = new CameraRig(new THREE.PerspectiveCamera(70, 1.5, 0.1, 1e5));
     rig.setMode('chase');
     const ac = jet();
     dragTo(rig, ac, elev);
+    rig.addLook(0.6, 0); // and round to one side too
+    for (let k = 0; k < 60; k++) rig.update(1 / 60, ac as never, null);
     assert.ok(rig.camera.up.y < 0, `${elev}: not upside down to start with`);
-    const pitch0 = rig.lookPitch;
-    // still there just before 1 s
+    const start = view(rig, ac);
+    // still upside down just before 1 s
     idle(rig, ac, 0.95);
-    assert.equal(rig.lookPitch, pitch0, `${elev}: moved before 1 s`);
-    // then home: upright, behind the jet, 10 degrees above (no flip on the way: checked by the sweep test's rule)
-    let prev = rig.camera.quaternion.clone();
-    for (let t = 0; t < 4; t += 1 / 60) {
-      idle(rig, ac, 1 / 60);
-      assert.ok(Math.abs(rig.camera.quaternion.dot(prev)) > Math.cos((12 * DEG) / 2), `${elev}: view flipped on the way home`);
-      prev = rig.camera.quaternion.clone();
-    }
-    assert.ok(Math.abs(rig.lookPitch) < 1e-3 && Math.abs(rig.lookYaw) < 1e-3, `${elev}: not home (${rig.lookPitch})`);
-    assert.ok(rig.camera.up.y > 0.9, `${elev}: not upright`);
+    assert.ok(view(rig, ac).up.y < 0, `${elev}: turned before 1 s`);
+    // then it rolls upright, staying put, and stays like that (no glide home afterwards)
+    idleChecked(rig, ac, 6, start, `${elev}`);
+    const end = view(rig, ac);
+    assert.ok(end.up.y > 0.2, `${elev}: not upright (up.y ${end.up.y.toFixed(2)})`);
+    // upright means no roll: the camera's right is level
+    const right = new THREE.Vector3().crossVectors(end.fwd, end.up);
+    assert.ok(Math.abs(right.y) < 0.02, `${elev}: rolled (${right.y.toFixed(3)})`);
   }
 });
 
-test('the right way up, the camera keeps its old 1.8 s wait', () => {
+test('upside down with the camera-roll setting on, level flight: upright in place too', () => {
+  const rig = new CameraRig(new THREE.PerspectiveCamera(70, 1.5, 0.1, 1e5));
+  rig.setMode('chase');
+  rig.followRoll = true;
+  const ac = jet();
+  dragTo(rig, ac, 160);
+  const start = view(rig, ac);
+  assert.ok(start.up.y < 0);
+  idleChecked(rig, ac, 4, start, 'roll setting');
+  assert.ok(view(rig, ac).up.y > 0.2);
+});
+
+test('the right way up, the camera keeps its old 1.8 s glide home', () => {
   const rig = new CameraRig(new THREE.PerspectiveCamera(70, 1.5, 0.1, 1e5));
   rig.setMode('chase');
   const ac = jet();
@@ -175,14 +210,60 @@ test('the right way up, the camera keeps its old 1.8 s wait', () => {
   assert.ok(Math.abs(rig.lookPitch) < 1e-3, 'not home');
 });
 
-test('touching the view stops the way home', () => {
+test('touching the view before 1 s stops it turning; it waits for the next quiet second', () => {
   const rig = new CameraRig(new THREE.PerspectiveCamera(70, 1.5, 0.1, 1e5));
   rig.setMode('chase');
   const ac = jet();
   dragTo(rig, ac, 170);
-  idle(rig, ac, 1.3);
+  idle(rig, ac, 0.8);
   rig.addLook(0, 0.01);
-  const p = rig.lookPitch;
+  idle(rig, ac, 0.8);
+  assert.ok(rig.camera.up.y < 0, 'turned though the view was touched');
+  idle(rig, ac, 2);
+  assert.ok(rig.camera.up.y > 0.2, 'never turned upright');
+});
+
+test('mouse-aim: aimed over the top, upright in place after 1 s, the aim (the jet\'s course) untouched', () => {
+  const rig = new CameraRig(new THREE.PerspectiveCamera(70, 1.5, 0.1, 1e5));
+  rig.setMode('chase');
+  const ac = jet();
+  // aimed 30 degrees past straight up: upside down, as the game keeps it
+  const aimDir = new THREE.Vector3(0, Math.cos(30 * DEG), Math.sin(30 * DEG));
+  const aimUp = new THREE.Vector3(0, 1, 0).addScaledVector(aimDir, -aimDir.y).normalize();
+  if (aimUp.y > 0) aimUp.negate();
+  aimUp.copy(new THREE.Vector3(0, -Math.sin(30 * DEG), Math.cos(30 * DEG)));
+  rig.aimDir = aimDir;
+  rig.aimUp = aimUp;
+  const aim0 = aimDir.clone();
+  for (let k = 0; k < 120; k++) rig.update(1 / 60, ac as never, null);
+  assert.ok(rig.camera.up.y < 0, 'not upside down to start with');
+  const start = view(rig, ac);
+  // flying (moving the aim) holds it off
+  for (let k = 0; k < 90; k++) {
+    rig.noteAimInput();
+    idle(rig, ac, 1 / 60);
+  }
+  assert.ok(rig.camera.up.y < 0, 'turned while the aim was moving');
   idle(rig, ac, 0.9);
-  assert.equal(rig.lookPitch, p, 'kept going after new input');
+  assert.ok(rig.camera.up.y < 0, 'turned before 1 s');
+  idleChecked(rig, ac, 3, start, 'mouse-aim');
+  assert.ok(view(rig, ac).up.y > 0.2, 'not upright');
+  assert.ok(aimDir.distanceTo(aim0) < 1e-12, 'the aim moved');
+  assert.ok(aimUp.y > 0, 'the aim\'s up was not turned over');
+});
+
+test('mouse-aim: dragged upside down with the look, upright in place after 1 s', () => {
+  const rig = new CameraRig(new THREE.PerspectiveCamera(70, 1.5, 0.1, 1e5));
+  rig.setMode('chase');
+  const ac = jet();
+  rig.aimDir = new THREE.Vector3(0, 0, -1);
+  rig.aimUp = new THREE.Vector3(0, 1, 0);
+  dragTo(rig, ac, 160);
+  for (let k = 0; k < 120; k++) rig.update(1 / 60, ac as never, null);
+  assert.ok(rig.camera.up.y < 0, 'not upside down to start with');
+  const start = view(rig, ac);
+  idle(rig, ac, 0.9);
+  assert.ok(rig.camera.up.y < 0, 'turned before 1 s');
+  idleChecked(rig, ac, 4, start, 'mouse-aim drag');
+  assert.ok(view(rig, ac).up.y > 0.2, 'not upright');
 });

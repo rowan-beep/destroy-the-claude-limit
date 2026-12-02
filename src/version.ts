@@ -41,6 +41,16 @@ const note = (h: string, ...d: string[]): Note => ({ h, d });
 
 export const RELEASES: Release[] = [
   {
+    version: '7.15.29',
+    date: '2026-12-02',
+    air: {
+      title: 'Camera turns upright where it is',
+      notes: [
+        improved('Camera turns upright where it is', 'Leave the outside camera upside down for a second and it rolls the right way up right where it is, still looking the same way. It no longer swings back to the view behind your jet. Works while aiming with the mouse too.'),
+      ],
+    },
+  },
+  {
     version: '7.15.28',
     date: '2026-12-02',
     air: {

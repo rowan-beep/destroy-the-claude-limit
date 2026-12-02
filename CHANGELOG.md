@@ -4,6 +4,13 @@ Every update gets a version number and notes here. The game shows the same
 notes under **NOTES** in each menu: the air combat menu lists the air combat
 updates and the space menu the space updates.
 
+## v7.15.29 (2026-12-02)
+
+### Air Combat: Camera turns upright where it is
+
+- **Improved: Camera turns upright where it is**
+  - Leave the outside camera upside down for a second and it rolls the right way up right where it is, still looking the same way. It no longer swings back to the view behind your jet. Works while aiming with the mouse too.
+
 ## v7.15.28 (2026-12-02)
 
 ### Air Combat: Chase camera rights itself

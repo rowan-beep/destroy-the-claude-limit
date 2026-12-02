@@ -1652,6 +1652,8 @@ export class Game implements ModeHost {
       } else if (ms === 'mouseaim') {
         const yaw = -inp.mouseDX * sens;
         const pitch = -inp.mouseDY * sens * (this.settings.input.invertPitch ? -1 : 1);
+        // (moving the aim is input too: an upside-down view waits a second after it stops before turning upright)
+        if (inp.mouseDX !== 0 || inp.mouseDY !== 0) this.cam.noteAimInput();
         // (a free aim: no limit up or down; past straight up it carries on over the top, upside down, and left
         // and right still turn the view left and right on the screen)
         this.syncAimUp();
