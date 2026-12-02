@@ -4,6 +4,13 @@ Every update gets a version number and notes here. The game shows the same
 notes under **NOTES** in each menu: the air combat menu lists the air combat
 updates and the space menu the space updates.
 
+## v7.15.23 (2026-12-02)
+
+### Air Combat: Free chase camera
+
+- **Improved: Free chase camera**
+  - The outside camera has no limits: drag it past straight up or down and it carries on over the top or under the belly and all the way round, and it can go below the ground to look up at your jet on the runway.
+
 ## v7.15.22 (2026-12-02)
 
 ### Air Combat: X-ray view

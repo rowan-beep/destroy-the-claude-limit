@@ -19,6 +19,21 @@ const _v = new THREE.Vector3();
 const _v2 = new THREE.Vector3();
 const _v3 = new THREE.Vector3();
 const _q = new THREE.Quaternion();
+const _q2 = new THREE.Quaternion();
+const _up = new THREE.Vector3();
+const _Y = new THREE.Vector3(0, 1, 0);
+const _X = new THREE.Vector3(1, 0, 0);
+
+/**
+ * The chase camera's turn: about the vertical by \`heading\`, then about its own sideways axis by \`pitch\`
+ * (positive: looking down from above). There is no world "up" in it, so it has no limit: past 90 degrees it
+ * carries on over the top (or under the belly) and round, upside down on the far side, and never flips.
+ * Its camera looks along -Z of the result; +Y of the result is the camera's up.
+ */
+export function orbitTurn(heading: number, pitch: number, out = new THREE.Quaternion()): THREE.Quaternion {
+  out.setFromAxisAngle(_Y, heading);
+  return out.multiply(_q2.setFromAxisAngle(_X, -pitch));
+}
 const _e = new THREE.Euler(0, 0, 0, 'YXZ');
 const _m = new THREE.Matrix4();
 
@@ -87,7 +102,8 @@ export class CameraRig {
   addLook(dx: number, dy: number): void {
     if (dx !== 0 || dy !== 0) this.lookIdle = 0;
     this.lookYaw -= dx;
-    this.lookPitch = clamp(this.lookPitch - dy, -80 * DEG, 85 * DEG);
+    // (the chase view has no limit up or down: see orbitTurn; the head in the cockpit has its neck's)
+    this.lookPitch = this.mode === 'chase' ? this.lookPitch - dy : clamp(this.lookPitch - dy, -80 * DEG, 85 * DEG);
     if (this.mode === 'cockpit') this.lookYaw = clamp(this.lookYaw, -165 * DEG, 165 * DEG);
   }
 
@@ -128,6 +144,12 @@ export class CameraRig {
     this.autoCenter = false;
     this.lookYawSm = damp(this.lookYawSm, this.lookYaw, 14, dt);
     this.lookPitchSm = damp(this.lookPitchSm, this.lookPitch, 14, dt);
+    // a whole turn over the top comes off both the drag and its smoothed copy, so nothing jumps
+    const turn = Math.round(this.lookPitch / (2 * Math.PI)) * 2 * Math.PI;
+    if (turn !== 0) {
+      this.lookPitch -= turn;
+      this.lookPitchSm -= turn;
+    }
     let fov = this.fovBase / this.zoom;
 
     if (this.mode === 'weapon') {
@@ -221,13 +243,17 @@ export class CameraRig {
       const aimHdg = Math.atan2(a.x, -a.z);
       const aimPitch = Math.asin(clamp(a.y, -1, 1));
       const yawV = aimHdg - this.lookYawSm;
-      const pitchV = clamp(aimPitch + this.lookPitchSm, -85 * DEG, 85 * DEG);
-      const dir = _v3.set(Math.sin(yawV) * Math.cos(pitchV), Math.sin(pitchV), -Math.cos(yawV) * Math.cos(pitchV));
+      // (no limit: past straight up or down the view carries on round, see orbitTurn)
+      const pitchV = aimPitch + this.lookPitchSm;
+      const q = orbitTurn(-yawV, -pitchV, _q);
+      const dir = _v3.set(0, 0, -1).applyQuaternion(q);
       // the usual raised view fades out as the camera swings underneath
-      const lift = dist * 0.18 * clamp(1 - this.lookPitchSm / (20 * DEG), 0, 1);
+      // (and out again past straight below, so it is gone where the look angle wraps round at 180 degrees: within
+      // the old +-85 degrees it is the lift it always was)
+      const lift = dist * 0.18 * clamp(1 - this.lookPitchSm / (20 * DEG), 0, 1) * clamp((Math.PI - Math.abs(this.lookPitchSm)) / (20 * DEG), 0, 1);
       desired = _v2.copy(fm.pos).addScaledVector(dir, -dist).add(new THREE.Vector3(0, lift, 0));
       cam.position.copy(desired);
-      cam.up.set(0, 1, 0);
+      cam.up.copy(_up.set(0, 1, 0).applyQuaternion(q));
       const lookTarget = fm.pos.clone().addScaledVector(dir, dist * 6);
       _m.lookAt(cam.position, lookTarget, cam.up);
       cam.quaternion.setFromRotationMatrix(_m);
@@ -237,8 +263,10 @@ export class CameraRig {
       const pitchBase = this.followRoll ? Math.asin(clamp(fm.fwd.y, -1, 1)) : 0;
       // (the view turns the way you drag, as in the cockpit and the mouse-aim chase: right looks right, up looks up)
       const yaw = hdg + Math.PI - this.lookYawSm;
-      const pitch = clamp(10 * DEG - this.lookPitchSm - pitchBase * 0.85, -85 * DEG, 85 * DEG);
-      const offset = _v.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch)).multiplyScalar(dist);
+      // (no limit up or down: over the top and under the belly, see orbitTurn)
+      const pitch = 10 * DEG - this.lookPitchSm - pitchBase * 0.85;
+      const q = orbitTurn(Math.PI - yaw, pitch, _q);
+      const offset = _v.set(0, 0, dist).applyQuaternion(q);
       desired = _v2.copy(fm.pos).add(offset);
       if (!this.chaseInit) {
         this.chasePos.copy(desired);
@@ -250,11 +278,16 @@ export class CameraRig {
       const cur = _v2.subVectors(this.chasePos, fm.pos);
       cur.setLength(rel.length());
       cam.position.copy(fm.pos).add(cur);
-      if (this.followRoll) cam.up.copy(fm.up);
-      else cam.up.set(0, 1, 0);
-      cam.lookAt(_v.copy(fm.pos).add(new THREE.Vector3(0, ac.spec.height * 0.25, 0)));
+      // (the orbit's own up: level the right way up below 90 degrees, upside down on the far side, never a flip)
+      const orbitUp = _up.set(0, 1, 0).applyQuaternion(q);
+      const lookAt = _v.copy(fm.pos).add(new THREE.Vector3(0, ac.spec.height * 0.25, 0));
+      // rolling with the jet (the camera-roll setting): the orbit's up turned by the jet's bank round the line of
+      // sight (from behind, as the jet's own up was; and it stays smooth over the top, where that went vertical)
+      if (this.followRoll) orbitUp.applyAxisAngle(_v3.subVectors(lookAt, cam.position).normalize(), Math.atan2(-fm.right.y, fm.up.y));
+      cam.up.copy(orbitUp);
+      cam.lookAt(lookAt);
     }
-    this.keepAboveGround(cam);
+    // (the chase camera may go below the ground: no limit on how low it goes)
     this.applyShake(cam, ac);
     cam.fov = fov;
     cam.updateProjectionMatrix();
