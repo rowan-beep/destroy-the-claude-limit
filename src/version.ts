@@ -41,6 +41,16 @@ const note = (h: string, ...d: string[]): Note => ({ h, d });
 
 export const RELEASES: Release[] = [
   {
+    version: '7.15.28',
+    date: '2026-12-02',
+    air: {
+      title: 'Chase camera rights itself',
+      notes: [
+        improved('Chase camera rights itself', 'Leave the outside camera upside down and after a second it swings back upright behind your jet.'),
+      ],
+    },
+  },
+  {
     version: '7.15.27',
     date: '2026-12-02',
     air: {

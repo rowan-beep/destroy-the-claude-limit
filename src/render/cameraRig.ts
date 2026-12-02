@@ -10,6 +10,11 @@ import { clamp, damp, smoothstep } from '../core/math';
 
 /** seconds without camera input before the chase view recenters */
 const LOOK_IDLE = 1.8;
+/**
+ * seconds without camera input before an upside-down chase view (past straight up or down) starts back upright
+ * to its normal place behind the jet (the player's call: 1 s)
+ */
+export const UPSIDE_DOWN_IDLE = 1.0;
 import { surfaceHeight } from '../world/terrain';
 import { HeadModel } from './head';
 
@@ -55,6 +60,8 @@ export class CameraRig {
   /** the look button (right mouse / touch drag) is being held */
   lookHeld = false;
   private lookIdle = 0;
+  /** an upside-down view on its way back home (it keeps going once upright, until home or new input) */
+  private righting = false;
   chaseDist = 1;
   fovBase = 70;
   zoom = 1;
@@ -103,7 +110,10 @@ export class CameraRig {
   }
 
   addLook(dx: number, dy: number): void {
-    if (dx !== 0 || dy !== 0) this.lookIdle = 0;
+    if (dx !== 0 || dy !== 0) {
+      this.lookIdle = 0;
+      this.righting = false;
+    }
     this.lookYaw -= dx;
     // (a free camera: no limit up, down or round, in the chase view (see orbitTurn) and in the cockpit alike;
     // past straight up the view carries on over the top, and whole turns come off in update())
@@ -113,10 +123,17 @@ export class CameraRig {
   private recenter(dt: number): void {
     if (this.lookHeld) {
       this.lookIdle = 0;
+      this.righting = false;
       return;
     }
     this.lookIdle += dt;
-    if (this.lookYaw === 0 && this.lookPitch === 0) return;
+    if (this.lookYaw === 0 && this.lookPitch === 0) {
+      this.righting = false;
+      return;
+    }
+    // upside down (the chase view sets the camera's up from its orbit: below the horizon past 90 degrees):
+    // home after UPSIDE_DOWN_IDLE instead of LOOK_IDLE
+    if (this.camera.up.y < 0 && this.lookIdle >= UPSIDE_DOWN_IDLE) this.righting = true;
     // take the short way round after a full orbit (shift both so nothing jumps)
     const wrap = Math.round(this.lookYaw / (2 * Math.PI)) * 2 * Math.PI;
     if (wrap !== 0) {
@@ -124,13 +141,15 @@ export class CameraRig {
       this.lookYawSm -= wrap;
     }
     // ease in over half a second, then glide home and settle softly
-    const k = smoothstep(LOOK_IDLE, LOOK_IDLE + 0.6, this.lookIdle);
+    const idle = this.righting ? UPSIDE_DOWN_IDLE : LOOK_IDLE;
+    const k = smoothstep(idle, idle + 0.6, this.lookIdle);
     if (k <= 0) return;
     this.lookYaw = damp(this.lookYaw, 0, 2.6 * k, dt);
     this.lookPitch = damp(this.lookPitch, 0, 2.6 * k, dt);
     if (Math.abs(this.lookYaw) < 1e-4 && Math.abs(this.lookPitch) < 1e-4) {
       this.lookYaw = 0;
       this.lookPitch = 0;
+      this.righting = false;
     }
   }
 

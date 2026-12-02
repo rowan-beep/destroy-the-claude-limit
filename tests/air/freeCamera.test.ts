@@ -117,3 +117,72 @@ test('the chase camera can go below the ground', () => {
   sweep(rig, ac, -2 * DEG, 50);
   assert.ok(rig.camera.position.y < 0, `camera at ${rig.camera.position.y.toFixed(1)} m`);
 });
+
+/** run the camera for `secs` with no input (the auto-recenter on, as in flight) */
+function idle(rig: CameraRig, ac: ReturnType<typeof jet>, secs: number) {
+  rig.lookHeld = false;
+  for (let t = 0; t < secs; t += 1 / 60) {
+    rig.autoCenter = true;
+    rig.update(1 / 60, ac as never, null);
+  }
+}
+/** drag the view to `elev` degrees above the jet (past 90: over the top), in small steps, then let go */
+function dragTo(rig: CameraRig, ac: ReturnType<typeof jet>, elev: number) {
+  const steps = Math.ceil(Math.abs(elev - 10) / 2);
+  for (let i = 0; i < steps; i++) {
+    rig.lookHeld = true;
+    rig.addLook(0, ((elev - 10) / steps) * DEG);
+    for (let k = 0; k < 3; k++) rig.update(1 / 60, ac as never, null);
+  }
+  for (let k = 0; k < 60; k++) rig.update(1 / 60, ac as never, null);
+}
+
+test('upside down: back upright behind the jet after 1 s with no input', async () => {
+  const { UPSIDE_DOWN_IDLE } = await import('../../src/render/cameraRig');
+  assert.equal(UPSIDE_DOWN_IDLE, 1);
+  for (const elev of [150, 180, -150]) {
+    const rig = new CameraRig(new THREE.PerspectiveCamera(70, 1.5, 0.1, 1e5));
+    rig.setMode('chase');
+    const ac = jet();
+    dragTo(rig, ac, elev);
+    assert.ok(rig.camera.up.y < 0, `${elev}: not upside down to start with`);
+    const pitch0 = rig.lookPitch;
+    // still there just before 1 s
+    idle(rig, ac, 0.95);
+    assert.equal(rig.lookPitch, pitch0, `${elev}: moved before 1 s`);
+    // then home: upright, behind the jet, 10 degrees above (no flip on the way: checked by the sweep test's rule)
+    let prev = rig.camera.quaternion.clone();
+    for (let t = 0; t < 4; t += 1 / 60) {
+      idle(rig, ac, 1 / 60);
+      assert.ok(Math.abs(rig.camera.quaternion.dot(prev)) > Math.cos((12 * DEG) / 2), `${elev}: view flipped on the way home`);
+      prev = rig.camera.quaternion.clone();
+    }
+    assert.ok(Math.abs(rig.lookPitch) < 1e-3 && Math.abs(rig.lookYaw) < 1e-3, `${elev}: not home (${rig.lookPitch})`);
+    assert.ok(rig.camera.up.y > 0.9, `${elev}: not upright`);
+  }
+});
+
+test('the right way up, the camera keeps its old 1.8 s wait', () => {
+  const rig = new CameraRig(new THREE.PerspectiveCamera(70, 1.5, 0.1, 1e5));
+  rig.setMode('chase');
+  const ac = jet();
+  dragTo(rig, ac, 60);
+  assert.ok(rig.camera.up.y > 0);
+  const pitch0 = rig.lookPitch;
+  idle(rig, ac, 1.5);
+  assert.equal(rig.lookPitch, pitch0, 'moved before 1.8 s');
+  idle(rig, ac, 4);
+  assert.ok(Math.abs(rig.lookPitch) < 1e-3, 'not home');
+});
+
+test('touching the view stops the way home', () => {
+  const rig = new CameraRig(new THREE.PerspectiveCamera(70, 1.5, 0.1, 1e5));
+  rig.setMode('chase');
+  const ac = jet();
+  dragTo(rig, ac, 170);
+  idle(rig, ac, 1.3);
+  rig.addLook(0, 0.01);
+  const p = rig.lookPitch;
+  idle(rig, ac, 0.9);
+  assert.equal(rig.lookPitch, p, 'kept going after new input');
+});
