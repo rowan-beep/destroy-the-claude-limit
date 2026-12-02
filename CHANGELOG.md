@@ -4,6 +4,13 @@ Every update gets a version number and notes here. The game shows the same
 notes under **NOTES** in each menu: the air combat menu lists the air combat
 updates and the space menu the space updates.
 
+## v7.15.24 (2026-12-02)
+
+### Air Combat: Free look in the cockpit too
+
+- **Improved: Free look in the cockpit too**
+  - The cockpit view has no limits either now: look straight up and keep going over the top, or all the way round behind you, just like the outside camera.
+
 ## v7.15.23 (2026-12-02)
 
 ### Air Combat: Free chase camera

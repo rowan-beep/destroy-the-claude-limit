@@ -41,6 +41,16 @@ const note = (h: string, ...d: string[]): Note => ({ h, d });
 
 export const RELEASES: Release[] = [
   {
+    version: '7.15.24',
+    date: '2026-12-02',
+    air: {
+      title: 'Free look in the cockpit too',
+      notes: [
+        improved('Free look in the cockpit too', 'The cockpit view has no limits either now: look straight up and keep going over the top, or all the way round behind you, just like the outside camera.'),
+      ],
+    },
+  },
+  {
     version: '7.15.23',
     date: '2026-12-02',
     air: {

@@ -96,15 +96,17 @@ test('mouse-aim chase: no limit and no flip either', () => {
   assert.ok(r.maxElev > 80 * DEG && r.minElev < -80 * DEG, `went from ${(r.minElev / DEG).toFixed(0)} to ${(r.maxElev / DEG).toFixed(0)} degrees`);
 });
 
-test('the drag is not limited in the chase view; the cockpit head keeps its neck', () => {
+test('the drag is not limited in the chase view or in the cockpit (a free camera)', () => {
   const rig = new CameraRig(new THREE.PerspectiveCamera(70, 1.5, 0.1, 1e5));
   rig.setMode('chase');
   rig.addLook(0, 2);
   rig.addLook(0, 2);
   assert.ok(Math.abs(rig.lookPitch) > 3, 'chase pitch limited');
   rig.setMode('cockpit');
-  rig.addLook(0, -10);
-  assert.ok(rig.lookPitch <= 85 * DEG + 1e-9, 'cockpit limit gone');
+  rig.addLook(0, -2.5);
+  assert.ok(rig.lookPitch > 2.4, 'cockpit pitch limited');
+  rig.addLook(4, 0);
+  assert.ok(Math.abs(rig.lookYaw) > 3.5, 'cockpit yaw limited');
 });
 
 test('the chase camera can go below the ground', () => {

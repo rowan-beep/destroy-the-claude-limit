@@ -102,9 +102,9 @@ export class CameraRig {
   addLook(dx: number, dy: number): void {
     if (dx !== 0 || dy !== 0) this.lookIdle = 0;
     this.lookYaw -= dx;
-    // (the chase view has no limit up or down: see orbitTurn; the head in the cockpit has its neck's)
-    this.lookPitch = this.mode === 'chase' ? this.lookPitch - dy : clamp(this.lookPitch - dy, -80 * DEG, 85 * DEG);
-    if (this.mode === 'cockpit') this.lookYaw = clamp(this.lookYaw, -165 * DEG, 165 * DEG);
+    // (a free camera: no limit up, down or round, in the chase view (see orbitTurn) and in the cockpit alike;
+    // past straight up the view carries on over the top, and whole turns come off in update())
+    this.lookPitch -= dy;
   }
 
   private recenter(dt: number): void {
