@@ -136,6 +136,8 @@ export class Game implements ModeHost {
   private running = false;
   /** mouse-aim direction (world) */
   readonly aimDir = new THREE.Vector3(0, 0, -1);
+  /** the mouse-aim point's own up: level the right way up, upside down once the aim has gone over the top (no limit) */
+  readonly aimUp = new THREE.Vector3(0, 1, 0);
   throttleCmd = 0.85;
   private throttleHoldAtMil = 0;
   gOverride = false;
@@ -555,6 +557,21 @@ export class Game implements ModeHost {
   }
 
   /** every frame: the x-ray follows the jet's changes, and goes off if the jet is lost or you change camera */
+  /**
+   * The aim's up from its direction: the level "up" for that direction, on the same side as before (so after the
+   * aim passes straight up or down it stays upside down, and never flips); held as it was while the aim points
+   * straight up or down.
+   */
+  private syncAimUp(): void {
+    const d = this.aimDir, u = this.aimUp;
+    const h = Math.hypot(d.x, d.z);
+    if (h > 1e-3) {
+      const up = new THREE.Vector3(0, 1, 0).addScaledVector(d, -d.y).normalize();
+      if (up.dot(u) < 0) up.negate();
+      u.copy(up);
+    } else u.addScaledVector(d, -u.dot(d)).normalize();
+  }
+
   private syncXray(): void {
     if (!this.xray.on) return;
     const p = this.player;
@@ -1153,6 +1170,8 @@ export class Game implements ModeHost {
     if (p) {
       // camera
       this.cam.aimDir = this.settings.input.mouseMode === 'mouseaim' && p.alive ? this.aimDir : null;
+      this.syncAimUp();
+      this.cam.aimUp = this.aimUp;
       this.cam.target = p.lockedTarget ?? p.seekerTarget ?? null;
       this.cam.deathFocus = p.ejected ? this.combat.eject.playerChute : null;
       const vis = this.combat.aircraftVis.get(p);
@@ -1654,11 +1673,15 @@ export class Game implements ModeHost {
       } else if (ms === 'mouseaim') {
         const yaw = -inp.mouseDX * sens;
         const pitch = -inp.mouseDY * sens * (this.settings.input.invertPitch ? -1 : 1);
-        this.aimDir.applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
-        const right = new THREE.Vector3().crossVectors(this.aimDir, new THREE.Vector3(0, 1, 0)).normalize();
-        const cand = this.aimDir.clone().applyAxisAngle(right, pitch);
-        if (Math.abs(cand.y) < 0.985) this.aimDir.copy(cand);
-        this.aimDir.normalize();
+        // (a free aim: no limit up or down; past straight up it carries on over the top, upside down, and left
+        // and right still turn the view left and right on the screen)
+        this.syncAimUp();
+        const flip = this.aimUp.y < 0 ? -1 : 1;
+        this.aimDir.applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw * flip);
+        this.syncAimUp();
+        const right = new THREE.Vector3().crossVectors(this.aimDir, this.aimUp).normalize();
+        this.aimDir.applyAxisAngle(right, pitch).normalize();
+        this.syncAimUp();
       }
     }
     if (ms === 'joystick') {

@@ -4,6 +4,13 @@ Every update gets a version number and notes here. The game shows the same
 notes under **NOTES** in each menu: the air combat menu lists the air combat
 updates and the space menu the space updates.
 
+## v7.15.25 (2026-12-02)
+
+### Air Combat: Truly free outside camera
+
+- **Improved: Truly free outside camera**
+  - Flying with the mouse aim, the outside camera no longer stops short of straight up or down: move the mouse up and it carries on over the top and all the way round, upside down on the far side, with no limit anywhere.
+
 ## v7.15.24 (2026-12-02)
 
 ### Air Combat: Free look in the cockpit too

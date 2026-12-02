@@ -41,6 +41,16 @@ const note = (h: string, ...d: string[]): Note => ({ h, d });
 
 export const RELEASES: Release[] = [
   {
+    version: '7.15.25',
+    date: '2026-12-02',
+    air: {
+      title: 'Truly free outside camera',
+      notes: [
+        improved('Truly free outside camera', 'Flying with the mouse aim, the outside camera no longer stops short of straight up or down: move the mouse up and it carries on over the top and all the way round, upside down on the far side, with no limit anywhere.'),
+      ],
+    },
+  },
+  {
     version: '7.15.24',
     date: '2026-12-02',
     air: {

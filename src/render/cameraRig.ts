@@ -20,6 +20,7 @@ const _v2 = new THREE.Vector3();
 const _v3 = new THREE.Vector3();
 const _q = new THREE.Quaternion();
 const _q2 = new THREE.Quaternion();
+const _q2b = new THREE.Quaternion();
 const _up = new THREE.Vector3();
 const _Y = new THREE.Vector3(0, 1, 0);
 const _X = new THREE.Vector3(1, 0, 0);
@@ -68,6 +69,8 @@ export class CameraRig {
   followRoll = false;
   /** mouse-aim direction (world) when in mouse-aim mode */
   aimDir: THREE.Vector3 | null = null;
+  /** the mouse-aim point's up (the game keeps it): the camera turns over the top with it */
+  aimUp: THREE.Vector3 | null = null;
   target: Aircraft | null = null;
   /** what the death camera orbits instead of the wreck (the pilot's parachute) */
   deathFocus: THREE.Vector3 | null = null;
@@ -240,17 +243,17 @@ export class CameraRig {
       // the jet, drag down to look from above). The orbit is measured from
       // the aim's own heading, so it works the same flying any direction
       const a = this.aimDir;
-      const aimHdg = Math.atan2(a.x, -a.z);
-      const aimPitch = Math.asin(clamp(a.y, -1, 1));
-      const yawV = aimHdg - this.lookYawSm;
-      // (no limit: past straight up or down the view carries on round, see orbitTurn)
-      const pitchV = aimPitch + this.lookPitchSm;
-      const q = orbitTurn(-yawV, -pitchV, _q);
+      // the aim's own frame (looking along the aim, its up the game's aimUp: upside down past the top), then the
+      // free look turned in it (no limit either way, see orbitTurn)
+      const au = this.aimUp ?? _Y;
+      const ar = _v3.crossVectors(a, au).normalize();
+      _m.makeBasis(ar, _up.crossVectors(ar, a).normalize(), _v.copy(a).negate());
+      const q = _q.setFromRotationMatrix(_m).multiply(orbitTurn(this.lookYawSm, -this.lookPitchSm, _q2b));
       const dir = _v3.set(0, 0, -1).applyQuaternion(q);
       // the usual raised view fades out as the camera swings underneath
       // (and out again past straight below, so it is gone where the look angle wraps round at 180 degrees: within
       // the old +-85 degrees it is the lift it always was)
-      const lift = dist * 0.18 * clamp(1 - this.lookPitchSm / (20 * DEG), 0, 1) * clamp((Math.PI - Math.abs(this.lookPitchSm)) / (20 * DEG), 0, 1);
+      const lift = dist * 0.18 * clamp(1 - this.lookPitchSm / (20 * DEG), 0, 1) * clamp((Math.PI - Math.abs(this.lookPitchSm)) / (20 * DEG), 0, 1) * Math.max(0, au.y);
       desired = _v2.copy(fm.pos).addScaledVector(dir, -dist).add(new THREE.Vector3(0, lift, 0));
       cam.position.copy(desired);
       cam.up.copy(_up.set(0, 1, 0).applyQuaternion(q));
