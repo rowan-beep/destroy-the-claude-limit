@@ -338,10 +338,21 @@ export class HudPainter {
     const pxr = this.pxPerRad(cam);
     const bore = this.projectDir(cam, fm.fwd);
     if (!bore.front) return;
-    const halfW = pxr * Math.tan(11.5 * DEG);
-    const top = bore.y - pxr * Math.tan(6.5 * DEG);
-    const bot = bore.y + pxr * Math.tan(14 * DEG);
-    const left = bore.x - halfW, right = bore.x + halfW;
+    let halfW = pxr * Math.tan(11.5 * DEG);
+    let top = bore.y - pxr * Math.tan(6.5 * DEG);
+    let bot = bore.y + pxr * Math.tan(14 * DEG);
+    let left = bore.x - halfW, right = bore.x + halfW;
+    const glass = this.glassOutline(g, cam);
+    if (glass) {
+      // the symbology fits inside the jet's own combiner glass (a slim or round HUD is narrower than the standard
+      // one): the speed and altitude boxes, the tapes and the text stay on the glass, never past its edges
+      const inner = this.glassInner(glass);
+      left = Math.max(left, inner.l + 4);
+      right = Math.min(right, inner.r - 4);
+      top = Math.max(top, inner.t + 26);
+      bot = Math.min(bot, inner.b - 6);
+      halfW = Math.max(20, Math.min(halfW, bore.x - left, right - bore.x));
+    }
     c.save();
     c.strokeStyle = GREEN;
     c.fillStyle = GREEN;
@@ -351,7 +362,6 @@ export class HudPainter {
     // combiner glass hint
     // clip to the combiner glass of the 3D cockpit (projected corners), so the
     // symbology lives exactly on the glass whatever the head position
-    const glass = this.glassOutline(g, cam);
     c.beginPath();
     if (glass) {
       c.moveTo(glass[0], glass[1]);
@@ -670,20 +680,40 @@ export class HudPainter {
     c.restore();
   }
 
-  /** Screen outline of the HUD combiner glass, or null outside the cockpit. */
+  /** Screen outline of the HUD combiner glass, or null outside the cockpit (the shape of the jet's own combiner). */
   private glassOutline(g: Game, cam: THREE.PerspectiveCamera): number[] | null {
     const ck = g.cockpitView.active;
     const p = g.player;
     const eye = g.eyeWorld();
     if (!ck || !p || !eye) return null;
     const h = ck.layout.hud;
+    const look = ck.layout.hudLook;
+    const corners: [number, number][] = [];
+    if (look === 'lphud') {
+      // the low-profile combiner: wide at the foot, narrower at the top where the posts lean in (cockpit.ts)
+      const hw = h.halfW;
+      corners.push([-hw * 0.86, h.bottom], [hw * 0.86, h.bottom], [hw * 0.7, h.top - 0.02], [0, h.top + 0.004], [-hw * 0.7, h.top - 0.02]);
+    } else if (look === 'round') {
+      // the Typhoon's round combiner
+      const r = (h.top - h.bottom) / 2, yc = h.bottom + r;
+      for (let i = 0; i < 24; i++) corners.push([Math.cos((i / 24) * Math.PI * 2) * r * 0.97, yc + Math.sin((i / 24) * Math.PI * 2) * r * 0.97]);
+    } else corners.push([-h.halfW, h.top], [h.halfW, h.top], [h.halfW, h.bottom + 0.035], [-h.halfW, h.bottom + 0.035]);
+    // what stands in front of the combiner's foot hides it: the glare shield, and the up-front controller's box
+    // where one stands under the HUD (the HUD is drawn over everything, so it must stop where the glass does)
+    // (measured as cockpit.ts builds them: the glare frame, and the UFC's box on it, nearer the eye than the
+    // glass, so its top is projected out onto the glass's distance)
+    const L = ck.layout;
+    const ufc = L.displays.find((d) => d.onGlare && d.def.kind === 'ufc' && d.px === 0);
+    const zGlare = Math.max(0.2, L.panelDist - L.glareLip + 0.02);
+    let edge = -L.glareDrop + 0.012;
+    if (ufc) {
+      const margin = ufc.bezel === 'osb' ? 0.03 : ufc.bezel === 'touch' ? 0.014 : ufc.bezel === 'hood' ? 0.016 : 0.008;
+      const bh = ufc.sh + 2 * margin;
+      edge = -L.glareDrop + 0.07 + (-0.03 + (bh + 0.08) / 2) * Math.cos(0.22);
+    }
+    const floor = (edge * h.dist) / zGlare + 0.006;
+    for (const c of corners) c[1] = Math.max(c[1], floor);
     const pts: number[] = [];
-    const corners: [number, number][] = [
-      [-h.halfW, h.top],
-      [h.halfW, h.top],
-      [h.halfW, h.bottom + 0.035],
-      [-h.halfW, h.bottom + 0.035],
-    ];
     for (const [x, y] of corners) {
       _v.set(x, y, -h.dist).applyQuaternion(p.fm.quat).add(eye);
       const sp = this.project(cam, _v.clone());
@@ -691,6 +721,32 @@ export class HudPainter {
       pts.push(sp.x, sp.y);
     }
     return pts;
+  }
+
+  /**
+   * The rectangle well inside the glass outline where text and boxes can go: between the innermost left and right
+   * edges (at the height of the HUD's middle) and the top and bottom.
+   */
+  private glassInner(glass: number[]): { l: number; r: number; t: number; b: number } {
+    let t = Infinity, b = -Infinity;
+    for (let i = 1; i < glass.length; i += 2) (t = Math.min(t, glass[i])), (b = Math.max(b, glass[i]));
+    // the outline's width along a few rows through its upper middle (where the speed / altitude boxes sit)
+    let l = -Infinity, r = Infinity;
+    for (const f of [0.3, 0.45, 0.6]) {
+      const y = t + (b - t) * f;
+      const xs: number[] = [];
+      const n = glass.length / 2;
+      for (let i = 0; i < n; i++) {
+        const ax = glass[i * 2], ay = glass[i * 2 + 1], bx = glass[((i + 1) % n) * 2], by = glass[((i + 1) % n) * 2 + 1];
+        if ((ay - y) * (by - y) <= 0 && ay !== by) xs.push(ax + ((y - ay) / (by - ay)) * (bx - ax));
+      }
+      if (xs.length >= 2) (l = Math.max(l, Math.min(...xs))), (r = Math.min(r, Math.max(...xs)));
+    }
+    if (!Number.isFinite(l) || !Number.isFinite(r)) {
+      l = Infinity; r = -Infinity;
+      for (let i = 0; i < glass.length; i += 2) (l = Math.min(l, glass[i])), (r = Math.max(r, glass[i]));
+    }
+    return { l, r, t, b };
   }
 
   private weaponBlock(g: Game, p: Aircraft, lx: number, ly: number, rx: number, ry: number, bx: number, by: number, cam: THREE.PerspectiveCamera, fpx: number, fpy: number): void {

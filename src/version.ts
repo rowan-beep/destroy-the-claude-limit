@@ -41,6 +41,17 @@ const note = (h: string, ...d: string[]): Note => ({ h, d });
 
 export const RELEASES: Release[] = [
   {
+    version: '7.15.26',
+    date: '2026-12-02',
+    air: {
+      title: 'Cockpit screens and HUD fixed',
+      notes: [
+        fixed('HUD stays on its glass', 'The HUD\'s speed and altitude boxes, its tapes and its text no longer run past the edges of the HUD glass or over the panel below it. They now fit each jet\'s own combiner, including the slim HUDs and the Typhoon\'s round one.'),
+        fixed('Cockpit screens not stretched', 'Every cockpit display now draws its picture at the shape of its own screen, so pages are no longer squashed or stretched (the F-22\'s small upper screens, the Rafale\'s up-front panel and the Su-57\'s big screens were the worst).'),
+      ],
+    },
+  },
+  {
     version: '7.15.25',
     date: '2026-12-02',
     air: {

@@ -840,3 +840,20 @@ export const COCKPIT_LAYOUTS: Record<AircraftType, CockpitLayout> = {
 // round gauges are drawn on the panel's own colour, so the corners round each dial disappear into it
 for (const L of Object.values(COCKPIT_LAYOUTS))
   for (const d of L.displays) if (d.def.kind === 'gauge' && !d.def.bg) d.def.bg = '#' + L.panel.toString(16).padStart(6, '0');
+
+// every display's canvas takes the shape of its screen, so what it draws is neither squashed nor stretched (a
+// canvas made at another shape than its screen squeezed its text and symbols and ran them off the glass); a
+// single page filling the whole canvas widens or narrows with it, a split display keeps its own portals
+for (const L of Object.values(COCKPIT_LAYOUTS))
+  for (const d of L.displays) {
+    const def = d.def as { w: number; h: number; portals?: { x: number; y: number; w: number; h: number }[] };
+    const want = d.sw / d.sh;
+    if (Math.abs(want / (def.w / def.h) - 1) < 0.04) continue;
+    const ps = def.portals ?? [];
+    const full = ps.length === 1 && ps[0].x === 0 && ps[0].y === 0 && ps[0].w === def.w && ps[0].h === def.h;
+    if (ps.length > 1) continue;
+    // (keep the long side's resolution: a wide screen keeps its width, a tall one its height)
+    if (want >= 1) def.h = Math.round(def.w / want / 2) * 2;
+    else def.w = Math.round(def.h * want / 2) * 2;
+    if (full) (ps[0].w = def.w), (ps[0].h = def.h);
+  }

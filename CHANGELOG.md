@@ -4,6 +4,15 @@ Every update gets a version number and notes here. The game shows the same
 notes under **NOTES** in each menu: the air combat menu lists the air combat
 updates and the space menu the space updates.
 
+## v7.15.26 (2026-12-02)
+
+### Air Combat: Cockpit screens and HUD fixed
+
+- **Fixed: HUD stays on its glass**
+  - The HUD's speed and altitude boxes, its tapes and its text no longer run past the edges of the HUD glass or over the panel below it. They now fit each jet's own combiner, including the slim HUDs and the Typhoon's round one.
+- **Fixed: Cockpit screens not stretched**
+  - Every cockpit display now draws its picture at the shape of its own screen, so pages are no longer squashed or stretched (the F-22's small upper screens, the Rafale's up-front panel and the Su-57's big screens were the worst).
+
 ## v7.15.25 (2026-12-02)
 
 ### Air Combat: Truly free outside camera
