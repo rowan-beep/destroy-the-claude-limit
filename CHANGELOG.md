@@ -4,6 +4,15 @@ Every update gets a version number and notes here. The game shows the same
 notes under **NOTES** in each menu: the air combat menu lists the air combat
 updates and the space menu the space updates.
 
+## v7.15.22 (2026-12-02)
+
+### Air Combat: X-ray view
+
+- **New: X-ray view**
+  - Press ` in flight to see through your jet: its engines, fuel tanks, radar, gun and ammunition, crew, landing gear and weapons in colour, each labelled, and its full spec sheet beside it. Drag to look round; ` again to close.
+- **Improved: Cycle weapon key**
+  - Cycle weapon is now on 5, as ` opens the x-ray. If you had changed the key yourself, yours stays.
+
 ## v7.15.21 (2026-12-01)
 
 ### Air Combat: No spotting dots

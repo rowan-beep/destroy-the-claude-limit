@@ -1440,3 +1440,19 @@ body:has(#hud.cockpit-clean) .wx-widget { opacity: 0; pointer-events: none; }
 .acct-list { margin: 0; padding-left: 18px; line-height: 1.5; }
 .acct-card .btn { margin-top: auto; }
 .mm-foot-btn.mm-acct-in { color: #d6ffe9; border-color: rgba(71, 209, 140, 0.55); }
+
+/* x-ray (the ` key): the spec sheet takes the controls panel's place */
+#hud.xray-on .help-panel, #hud.xray-on .info-card, #hud.xray-on .hud-left { display: none; }
+.xray-panel { width: 330px; max-height: calc(100vh - 140px); overflow: hidden; font-size: 10.5px; border-color: rgba(95, 184, 255, 0.55); }
+.xray-panel .xray-title { color: #8fd0ff; font-size: 12px; letter-spacing: 1px; margin-bottom: 3px; }
+.xray-panel .xray-live { color: var(--hud-green); margin-bottom: 4px; }
+.xray-panel .xray-sec { color: #8fd0ff; font-size: 10px; letter-spacing: 1px; margin-top: 4px; border-bottom: 1px solid rgba(95, 184, 255, 0.25); }
+.xray-panel .xray-row { display: flex; justify-content: space-between; gap: 8px; }
+.xray-panel .xray-row .k { color: #9fb3c4; white-space: nowrap; }
+.xray-panel .xray-row .v { color: #e6eef5; text-align: right; }
+.xray-panel .xray-legend { display: flex; flex-wrap: wrap; gap: 3px 9px; margin-top: 5px; }
+.xray-panel .xray-key { color: #cfdbe6; font-size: 10px; }
+.xray-panel .xray-key::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 4px; background: var(--c); border-radius: 2px; vertical-align: -1px; }
+@media (max-width: 900px) {
+  .xray-panel { width: 250px; font-size: 9.5px; }
+}

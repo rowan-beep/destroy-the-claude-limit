@@ -26,6 +26,7 @@ import { srgb, smoothstep } from '../core/math';
 import { terrainHeight } from '../world/terrain';
 import { EjectionEffects, ejectionSamples } from './ejection';
 import { JetDeathFx, jetDeathSamples } from './jetDeath';
+import { xraySamples } from '../aircraft/models/xray';
 
 const TRACER_VERT = /* glsl */ `
 attribute vec3 iStart;
@@ -220,7 +221,8 @@ export class CombatRenderer {
 
   /** what a kill draws (wreck, ejection, blast), for the loading screen to draw once (see Game.warmView) */
   effectSamples(): THREE.Object3D[] {
-    return [ejectionSamples(), jetDeathSamples(), ...vaporSamples()];
+    // (the x-ray's shell and parts: compiled at load, not on the first press of `)
+    return [ejectionSamples(), jetDeathSamples(), xraySamples(), ...vaporSamples()];
   }
 
   clearEffects(): void {

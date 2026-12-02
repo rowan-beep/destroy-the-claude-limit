@@ -13,7 +13,8 @@ import { World, WORLD_QUALITY } from '../world/world';
 import { Sim } from './sim';
 import { TeamPicture } from './teamPicture';
 import { CombatRenderer } from '../render/combatRenderer';
-import { CameraRig } from '../render/cameraRig';
+import { CameraRig, type CameraMode } from '../render/cameraRig';
+import { XrayView } from '../aircraft/models/xray';
 import { Input, withGamepad } from '../core/input';
 import { GameSettings, saveSettings } from '../core/settings';
 import { audio, OtherJetSound, MissileSound } from '../audio/audio';
@@ -99,6 +100,11 @@ export class Game implements ModeHost {
   sim!: Sim;
   picture = new TeamPicture();
   combat!: CombatRenderer;
+  /** the x-ray of the player's jet (the ` key) */
+  readonly xray = new XrayView();
+  /** the camera to go back to when the x-ray goes off */
+  private xrayPrevMode: CameraMode | null = null;
+  private xrayPrevZoom = 1;
   ground: GroundRenderer | null = null;
   readonly cam: CameraRig;
   readonly input: Input;
@@ -301,6 +307,7 @@ export class Game implements ModeHost {
       await this.ensureWorld((f, l) => progress(f * 0.6, l));
       onProgress = (f, l) => progress(0.6 + f * 0.4, l);
     }
+    this.setXray(false);
     if (this.combat) this.combat.dispose();
     this.ground?.dispose();
     this.ground = null;
@@ -518,7 +525,50 @@ export class Game implements ModeHost {
   /** the airshow's screen (while the spotter mode runs) */
   spotterUi: SpotterUi | null = null;
 
+  /**
+   * The x-ray on or off. On: the jet turns see-through with its insides in colour, the camera goes outside to a
+   * three-quarter view from the front left (drag to look round, as always). Off: the camera goes back.
+   */
+  setXray(on: boolean): void {
+    const p = this.player;
+    if (on) {
+      const vis = p && this.combat ? this.combat.aircraftVis.get(p) : undefined;
+      if (!p || !p.alive || !vis || this.state !== 'playing') return;
+      this.xrayPrevMode = this.cam.mode;
+      if (this.cam.mode !== 'chase') this.cam.setMode('chase');
+      // GUESS (by eye): front-left, from a little above
+      this.cam.lookYaw = 130 * DEG;
+      this.cam.lookPitch = -18 * DEG;
+      // GUESS (by eye): a closer look (the wheel / [ ] still zoom)
+      this.xrayPrevZoom = this.cam.zoom;
+      this.cam.zoom = Math.max(this.cam.zoom, 1.3);
+      this.xray.enable(vis, p.spec);
+      this.message('X-RAY ON · DRAG TO LOOK ROUND · ` TO CLOSE', 'info', 3);
+    } else if (this.xray.on) {
+      this.xray.disable();
+      const back = this.xrayPrevMode;
+      this.xrayPrevMode = null;
+      this.cam.resetLook();
+      this.cam.zoom = this.xrayPrevZoom;
+      if (back && back !== 'chase' && back !== 'death' && back !== 'weapon' && p?.alive) this.cam.setMode(back);
+    }
+  }
+
+  /** every frame: the x-ray follows the jet's changes, and goes off if the jet is lost or you change camera */
+  private syncXray(): void {
+    if (!this.xray.on) return;
+    const p = this.player;
+    const vis = p ? this.combat.aircraftVis.get(p) : undefined;
+    if (!p || !p.alive || vis !== this.xray.visual || this.cam.mode !== 'chase') {
+      this.xrayPrevMode = null;
+      this.setXray(false);
+      return;
+    }
+    this.xray.update();
+  }
+
   endMission(): void {
+    this.setXray(false);
     if (this.player && !(this.mode instanceof SpotterMode)) this.finishSortie(this.player.alive ? (this.player.fm.onGround ? 'LANDED' : 'RTB') : 'LOST');
     this.spotterUi?.dispose();
     this.spotterUi = null;
@@ -1119,6 +1169,7 @@ export class Game implements ModeHost {
       this.renderer.updateDroplets(dt, this.world.precip.rainOnCamera, this.world.precip.camSpeed);
       this.zoneWall.update(dt);
       this.combat.update(simOn ? dt : 0, this.renderer.camera);
+      this.syncXray();
       this.ground?.update(simOn ? dt : 0, this.renderer.camera);
       this.renderer.setHaze(this.combat.haze);
       this.renderer.setSpeed(this.cam.mode === 'cockpit' || this.cam.mode === 'chase' ? p.fm.vel.length() : 0);
@@ -1561,11 +1612,13 @@ export class Game implements ModeHost {
     if (inp.pressed('camFlyby')) this.cam.setMode('flyby');
     if (inp.pressed('camTarget')) this.cam.setMode(this.cam.mode === 'target' ? 'chase' : 'target');
     if (inp.pressed('camWeapon') && p.lastLaunched && p.lastLaunched.alive) this.cam.followMissile(p.lastLaunched);
+    if (inp.pressed('xray')) this.setXray(!this.xray.on);
     if (inp.pressed('lookReset')) this.cam.resetLook();
     if (inp.pressed('zoomIn')) this.cam.zoom = Math.min(4, this.cam.zoom * 1.25);
     if (inp.pressed('zoomOut')) this.cam.zoom = Math.max(0.8, this.cam.zoom / 1.25);
     const looking = inp.mouseHeld(2) || inp.mouseHeld(1);
-    this.cam.lookHeld = looking || inp.touch.looking;
+    // (the x-ray holds its three-quarter view until you drag it round)
+    this.cam.lookHeld = looking || inp.touch.looking || this.xray.on;
     const sens = 0.0025 * this.settings.input.sensitivity;
     if (looking) {
       this.cam.addLook(inp.mouseDX * sens, inp.mouseDY * sens);

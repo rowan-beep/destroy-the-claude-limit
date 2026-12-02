@@ -17,6 +17,7 @@ import { buildSr71 } from './sr71';
 import { buildSu57 } from './su57';
 import { buildGripen } from './gripen';
 import { partMaterials } from './parts';
+import { takeMainWing } from './common';
 import { f15PlainLivery } from './f15ex';
 import type { PaintConfig } from './paint';
 import { setModelDensity } from './kit';
@@ -103,6 +104,7 @@ function applyAo(mat: THREE.Material | null, ao: AoVolume | undefined): void {
 function build(ac: Aircraft, d: number): AirframeVisual {
   const t = new AirframeVisual(ac);
   setModelDensity(d);
+  takeMainWing();
   try {
     if (ac.type === 'F15EX') buildF15EX(t);
     else if (ac.type === 'FA18EF') buildFA18(t);
@@ -120,6 +122,7 @@ function build(ac: Aircraft, d: number): AirframeVisual {
   } finally {
     setModelDensity(1);
   }
+  t.wingSections = takeMainWing();
   const pm = partMaterials();
   t.finishTemplate(new Set([pm.duct, pm.seat, pm.flight, pm.helmet, pm.visor, pm.antenna, pm.formation, pm.darkMetal, pm.lens, pm.frame]));
   return t;

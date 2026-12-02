@@ -52,7 +52,8 @@ export type Action =
   | 'mfdRight'
   | 'cockpitCursor'
   | 'stptNext'
-  | 'navRtb';
+  | 'navRtb'
+  | 'xray';
 
 export const ACTION_LABELS: Record<Action, string> = {
   pitchDown: 'Pitch down (nose down)',
@@ -107,6 +108,7 @@ export const ACTION_LABELS: Record<Action, string> = {
   cockpitCursor: 'Cockpit cursor (click displays & buttons)',
   stptNext: 'Next steerpoint',
   navRtb: 'Steer to nearest friendly field',
+  xray: 'X-ray view of your jet (specs and what is inside)',
 };
 
 export const DEFAULT_BINDINGS: Record<Action, string[]> = {
@@ -124,7 +126,8 @@ export const DEFAULT_BINDINGS: Record<Action, string[]> = {
   weapon9x: ['Digit2'],
   weapon120: ['Digit3'],
   weaponBomb: ['Digit4'],
-  cycleWeapon: ['Backquote'],
+  // (` was the weapon cycle until the x-ray took it)
+  cycleWeapon: ['Digit5'],
   lock: ['KeyR'],
   unlock: ['KeyT'],
   radarMode: ['KeyY'],
@@ -163,6 +166,7 @@ export const DEFAULT_BINDINGS: Record<Action, string[]> = {
   cockpitCursor: ['Backslash', 'Insert'],
   stptNext: ['Quote'],
   navRtb: ['End'],
+  xray: ['Backquote'],
 };
 
 export type MouseMode = 'keyboard' | 'joystick' | 'mouseaim';

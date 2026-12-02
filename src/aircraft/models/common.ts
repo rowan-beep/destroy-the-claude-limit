@@ -47,8 +47,22 @@ export interface MovingPart {
   maxDeg: number;
 }
 
+/**
+ * The main wing's stations, for the x-ray's wing tanks: of the surfaces a model builds with wingPanels() (the
+ * wing, and on some jets the fins or tailplanes with their hinged parts), the one reaching furthest out. The
+ * main wing is built in the body frame. build() reads it after each model.
+ */
+let mainWing: WingStation[] = [];
+export function takeMainWing(): WingStation[] {
+  const w = mainWing;
+  mainWing = [];
+  return w;
+}
+
 /** Split a right wing into fixed panels and hinged control surfaces (right side only). */
 export function wingPanels(secs: WingStation[], cuts: CutDef[], opt: Partial<WingSpec> = {}): { fixed: THREE.BufferGeometry; moving: MovingPart[] } {
+  const tip = (w: WingStation[]) => Math.max(0, ...w.map((s) => s.x));
+  if (tip(secs) > tip(mainWing)) mainWing = secs.map((s) => ({ ...s }));
   const xs = new Set<number>([secs[0].x, secs[secs.length - 1].x]);
   for (const c of cuts) {
     xs.add(c.x0);

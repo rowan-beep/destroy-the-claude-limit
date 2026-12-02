@@ -10,6 +10,7 @@ import { getSoftDotTexture } from '../../render/textures';
 import type { Aircraft } from '../aircraft';
 import type { WeaponBay, StoreType } from '../specs';
 import { airframeMaterials, Section } from './builder';
+import type { WingStation } from './kit';
 import { storeGeometry, pylonGeometry, shoulderGeometry, storeCenterY, storeCenterX, onShoulder, storeRadius, PYLON_DROP } from './stores';
 import { shinyStores } from './missiles';
 import { jetRacks, bayLauncher } from './racks';
@@ -272,6 +273,8 @@ export class AirframeVisual {
   /** loft sections, so the cockpit interior can follow the real canopy / fuselage shape */
   canopySections: Section[] = [];
   fuselageSections: Section[] = [];
+  /** the main wing's stations as the model built it (body frame; for the x-ray's wing fuel tanks) */
+  wingSections: WingStation[] = [];
   /** body z of the windscreen frame arch and of any canopy bows */
   windscreenArchZ = 0;
   canopyBows: number[] = [];
@@ -884,6 +887,7 @@ export class AirframeVisual {
     v.canopy = this.canopy ? M(this.canopy) : null;
     v.canopySections = this.canopySections;
     v.fuselageSections = this.fuselageSections;
+    v.wingSections = this.wingSections;
     v.windscreenArchZ = this.windscreenArchZ;
     v.canopyBows = this.canopyBows;
     v.hideInCockpit = this.hideInCockpit.map(M);

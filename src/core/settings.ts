@@ -158,6 +158,20 @@ export function labelsSetting(v: unknown): 'off' | 'full' {
   return v === 'full' ? 'full' : 'off';
 }
 
+/**
+ * Keys saved before the x-ray existed: ` leaves the weapon cycle for the x-ray. The weapon cycle
+ * moves to 5 if that leaves it without a key and nothing else is on 5. If the player had put ` on
+ * some other action themselves, they keep it and the x-ray starts with no key (set it in the menu).
+ */
+export function moveKeyToXray(b: Record<Action, string[]>): void {
+  const has = (k: string, except: Action) => (Object.keys(b) as Action[]).some((a) => a !== except && Array.isArray(b[a]) && b[a].includes(k));
+  if (Array.isArray(b.cycleWeapon) && b.cycleWeapon.includes('Backquote')) {
+    b.cycleWeapon = b.cycleWeapon.filter((k) => k !== 'Backquote');
+    if (!b.cycleWeapon.length && !has('Digit5', 'cycleWeapon')) b.cycleWeapon = ['Digit5'];
+  }
+  b.xray = has('Backquote', 'xray') ? [] : ['Backquote'];
+}
+
 export function loadSettings(): GameSettings {
   const d = defaultSettings();
   try {
@@ -180,6 +194,8 @@ export function loadSettings(): GameSettings {
       const taken = (Object.keys(b) as Action[]).some((a) => a !== 'flaps' && Array.isArray(b[a]) && b[a].includes('KeyF'));
       b.flaps = taken ? [] : [...DEFAULT_BINDINGS.flaps];
     }
+    // the x-ray took ` from the weapon cycle (see moveKeyToXray)
+    if (savedKeys && !Array.isArray(savedKeys.xray)) moveKeyToXray(s.input.bindings);
     // make sure every action has a binding list (new actions after updates)
     for (const a of Object.keys(DEFAULT_BINDINGS) as Action[]) {
       if (!Array.isArray(s.input.bindings[a])) s.input.bindings[a] = [...DEFAULT_BINDINGS[a]];

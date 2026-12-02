@@ -41,6 +41,17 @@ const note = (h: string, ...d: string[]): Note => ({ h, d });
 
 export const RELEASES: Release[] = [
   {
+    version: '7.15.22',
+    date: '2026-12-02',
+    air: {
+      title: 'X-ray view',
+      notes: [
+        added('X-ray view', 'Press ` in flight to see through your jet: its engines, fuel tanks, radar, gun and ammunition, crew, landing gear and weapons in colour, each labelled, and its full spec sheet beside it. Drag to look round; ` again to close.'),
+        improved('Cycle weapon key', 'Cycle weapon is now on 5, as ` opens the x-ray. If you had changed the key yourself, yours stays.'),
+      ],
+    },
+  },
+  {
     version: '7.15.21',
     date: '2026-12-01',
     air: {

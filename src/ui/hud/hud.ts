@@ -10,6 +10,7 @@ import { drawRadarScope, drawRwr, drawMinimap, drawCompass } from './scopes';
 import { FT, KT, LB, NM } from '../../core/constants';
 import { fmtTime, clamp } from '../../core/math';
 import { ACTION_LABELS, Action } from '../../core/input';
+import { XrayPanel } from './xrayPanel';
 
 interface Msg {
   el: HTMLElement;
@@ -77,6 +78,7 @@ export class Hud {
   private cmSlot: HTMLElement;
   private weaponBar: HTMLElement;
   private help: HTMLElement;
+  private xrayPanel: XrayPanel;
   private info: HTMLElement;
   private vision: HTMLElement;
   private glocText: HTMLElement;
@@ -157,6 +159,7 @@ export class Hud {
     const right = el('div', 'hud-right', this.root);
     this.info = el('div', 'panel info-card hidden', right);
     this.help = el('div', 'panel help-panel', right);
+    this.xrayPanel = new XrayPanel(right);
 
     this.rearmEl = el('div', 'rearm-bar hidden', this.root);
     el('div', '', this.rearmEl, 'GROUND CREW: REARM & REFUEL');
@@ -207,6 +210,7 @@ export class Hud {
       ['AUTO-FLY', ['autopilot']],
       ['REARM (PARKED) · HOOK', ['rearm']],
       ['NIGHT VISION', ['nvg']],
+      ['X-RAY', ['xray']],
       ['EJECT (HOLD)', ['eject']],
       ['PAUSE', ['pause']],
     ];
@@ -328,6 +332,9 @@ export class Hud {
       if (g.cam.mode !== 'death' && g.cam.mode !== 'weapon') this.painter.objectiveGuide(g, p, g.renderer.camera);
     }
     if (!this.hidden) this.painter.drawLabels(g);
+    // the x-ray's spec sheet (in place of the controls panel) and its callouts
+    setClass(this.root, 'xray-on', g.xray.on);
+    if (!this.hidden) this.xrayPanel.update(dt, g, this.painter);
     if (this.hitMarkerT > 0) {
       this.hitMarkerT -= dt;
       const c = this.painter.ctx;
