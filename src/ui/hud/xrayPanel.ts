@@ -1,9 +1,8 @@
-// The x-ray's spec sheet (a HUD panel on the right) and its callouts (lines from each system inside the
-// jet to its name). The panel lists the jet's full spec from specs.ts plus what it carries now.
+// The x-ray's spec sheet: a compact HUD panel on the right, above the controls panel, shown while the x-ray is
+// on. It lists the jet's full spec from specs.ts plus what it carries now, and the x-ray's colour key. It hides
+// nothing and moves nothing (the player's rule for the x-ray).
 
-import * as THREE from 'three';
 import type { Game } from '../../game/game';
-import type { HudPainter } from './hudDraw';
 import type { AircraftSpec } from '../../aircraft/specs';
 import type { Aircraft } from '../../aircraft/aircraft';
 import { XRAY_COLORS, XRAY_ENGINE, type XrayKind } from '../../aircraft/models/xray';
@@ -81,8 +80,8 @@ export class XrayPanel {
     }
   }
 
-  /** the panel and the callouts, while the x-ray is on */
-  update(dt: number, g: Game, painter: HudPainter): void {
+  /** the panel, while the x-ray is on */
+  update(dt: number, g: Game): void {
     const on = g.xray.on && !!g.player;
     setClass(this.root, 'hidden', !on);
     if (!on) {
@@ -111,94 +110,7 @@ export class XrayPanel {
       this.timer = 0.25;
       setText(this.live, liveLine(p, metric));
     }
-    this.callouts(g, painter);
   }
-
-  /** a line from each system to its name, pushed out from the middle of the screen */
-  private callouts(g: Game, painter: HudPainter): void {
-    const v = g.xray.visual;
-    if (!v) return;
-    const cam = g.renderer.camera;
-    const c = painter.ctx;
-    const w = new THREE.Vector3();
-    const BOLD = "bold 11px 'Share Tech Mono', Consolas, monospace";
-    const SMALL = "10px 'Share Tech Mono', Consolas, monospace";
-    c.save();
-    const shown: { lab: (typeof g.xray.labels)[number]; x: number; y: number; width: number }[] = [];
-    for (const lab of g.xray.labels) {
-      w.copy(lab.at);
-      v.body.localToWorld(w);
-      const sp = painter.project(cam, w);
-      if (!sp.on) continue;
-      c.font = BOLD;
-      let width = c.measureText(lab.title).width;
-      c.font = SMALL;
-      if (lab.detail) width = Math.max(width, c.measureText(lab.detail).width);
-      shown.push({ lab, x: sp.x, y: sp.y, width });
-    }
-    const pos = layoutCallouts(shown, painter.w, painter.h);
-    c.lineWidth = 1.2;
-    c.shadowColor = 'rgba(0,0,0,0.9)';
-    c.shadowBlur = 3;
-    c.textBaseline = 'middle';
-    shown.forEach(({ lab, x, y }, i) => {
-      const { ex, ey, right } = pos[i];
-      const col = hex(XRAY_COLORS[lab.kind]);
-      c.strokeStyle = col;
-      c.fillStyle = col;
-      c.beginPath();
-      c.arc(x, y, 2.5, 0, Math.PI * 2);
-      c.fill();
-      c.beginPath();
-      c.moveTo(x, y);
-      c.lineTo(ex, ey);
-      c.lineTo(ex + (right ? 14 : -14), ey);
-      c.stroke();
-      c.textAlign = right ? 'left' : 'right';
-      const tx = ex + (right ? 18 : -18);
-      c.font = BOLD;
-      c.fillText(lab.title, tx, ey - (lab.detail ? 6 : 0));
-      if (lab.detail) {
-        c.fillStyle = 'rgba(225,235,245,0.9)';
-        c.font = SMALL;
-        c.fillText(lab.detail, tx, ey + 7);
-      }
-    });
-    c.restore();
-  }
-}
-
-/** GUESS (by eye): how far a name sits from its point, and the least gap between two names on one side (px) */
-export const CALLOUT_OUT = 70;
-export const CALLOUT_GAP = 28;
-
-/**
- * Where each callout's name goes: out to the side its point is on (the other side if the text would run off
- * the screen), names on one side kept CALLOUT_GAP apart, all of them on the screen.
- */
-export function layoutCallouts(pts: { x: number; y: number; width: number }[], W: number, H: number): { ex: number; ey: number; right: boolean }[] {
-  const cy = H / 2;
-  const out = pts.map((p) => {
-    let right = p.x >= W / 2;
-    if (right && p.x + CALLOUT_OUT + 18 + p.width > W - 8) right = false;
-    else if (!right && p.x - CALLOUT_OUT - 18 - p.width < 8) right = true;
-    const ex = p.x + (right ? CALLOUT_OUT : -CALLOUT_OUT);
-    const ey = p.y + Math.sign(p.y - cy || 1) * 36;
-    return { ex, ey, right };
-  });
-  for (const side of [true, false]) {
-    const idx = out.map((_, i) => i).filter((i) => out[i].right === side).sort((a, b) => out[a].ey - out[b].ey);
-    for (let k = 1; k < idx.length; k++) {
-      const prev = out[idx[k - 1]], cur = out[idx[k]];
-      if (cur.ey - prev.ey < CALLOUT_GAP) cur.ey = prev.ey + CALLOUT_GAP;
-    }
-    // (pushed off the bottom: the whole column moves up)
-    const last = idx.length ? out[idx[idx.length - 1]].ey : 0;
-    const over = last - (H - 16);
-    if (over > 0) for (const i of idx) out[i].ey -= over;
-    for (const i of idx) out[i].ey = Math.max(16, out[i].ey);
-  }
-  return out;
 }
 
 /** what the jet has on board right now */

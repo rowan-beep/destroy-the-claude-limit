@@ -415,7 +415,7 @@ function wingTankGeometry(st: NonNullable<XrayLayout['wingTank']>, side: 1 | -1)
   return g;
 }
 
-/** a name short enough for a callout: no count, no brackets, no trailing description */
+/** a short name for a part: no count, no brackets, no trailing description */
 export function shortName(s: string): string {
   return s
     .replace(/^\d+ x /, '')
@@ -425,7 +425,7 @@ export function shortName(s: string): string {
     .trim();
 }
 
-/** a callout on the screen: a point on the jet (body frame) and what it is */
+/** a part by name: a point on the jet (body frame) and what it is (not drawn on screen; for the checks and any future labels) */
 export interface XrayLabel {
   kind: XrayKind;
   at: THREE.Vector3;
@@ -444,7 +444,7 @@ export function nozzleExits(v: AirframeVisual): XrayInput['nozzles'] {
   });
 }
 
-/** build the parts inside one jet (added to its body, so they fly with it) and its callouts */
+/** build the parts inside one jet (added to its body, so they fly with it) and their names */
 export function buildXrayParts(v: AirframeVisual, spec: AircraftSpec): { group: THREE.Group; labels: XrayLabel[]; layout: XrayLayout } {
   const type = spec.type;
   const L = xrayLayout({ type, spec, sections: v.fuselageSections, nozzles: nozzleExits(v), eyeZ: v.cockpitEye.z, wing: v.wingSections });

@@ -1,7 +1,7 @@
 // The x-ray (the ` key, src/aircraft/models/xray.ts): every jet's model is built in Node and what the x-ray
 // puts inside it is measured against the model -- engines from the nozzles, the radar inside the nose, the
-// tanks inside the body and the wing, the gun behind its port. Also the key move from the weapon cycle,
-// the spec sheet and the callout layout.
+// tanks inside the body and the wing, the gun behind its port. Also the key move from the weapon cycle and
+// the spec sheet.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -171,28 +171,4 @@ test('the spec sheet has every row filled, in both units', async () => {
       assert.ok(rows.length > 20, t);
       for (const [k, v] of rows) assert.ok(k && (v === undefined || (v.length > 0 && !/undefined|NaN|Infinity/.test(v))), `${t} ${k}: ${v}`);
     }
-});
-
-test('callout names: kept apart on each side, on the screen, flipped at the edge', async () => {
-  const { layoutCallouts, CALLOUT_GAP } = await import('../../src/ui/hud/xrayPanel');
-  const W = 800, H = 600;
-  const pts = [
-    { x: 500, y: 300, width: 120 },
-    { x: 520, y: 305, width: 120 },
-    { x: 540, y: 310, width: 120 },
-    { x: 780, y: 200, width: 200 },
-    { x: 100, y: 590, width: 90 },
-    { x: 120, y: 595, width: 90 },
-  ];
-  const out = layoutCallouts(pts, W, H);
-  for (const side of [true, false]) {
-    const ys = out.filter((o) => o.right === side).map((o) => o.ey).sort((a, b) => a - b);
-    for (let i = 1; i < ys.length; i++) assert.ok(ys[i] - ys[i - 1] >= CALLOUT_GAP - 1e-9, 'names overlap');
-  }
-  out.forEach((o, i) => {
-    assert.ok(o.ey >= 16 && o.ey <= H - 16, `name ${i} off the screen`);
-    const textEnd = o.right ? o.ex + 18 + pts[i].width : o.ex - 18 - pts[i].width;
-    assert.ok(textEnd >= 0 && textEnd <= W, `name ${i} runs off the side`);
-  });
-  assert.equal(out[3].right, false, 'a name at the right edge flips left');
 });

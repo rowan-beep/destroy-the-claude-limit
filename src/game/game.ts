@@ -13,7 +13,7 @@ import { World, WORLD_QUALITY } from '../world/world';
 import { Sim } from './sim';
 import { TeamPicture } from './teamPicture';
 import { CombatRenderer } from '../render/combatRenderer';
-import { CameraRig, type CameraMode } from '../render/cameraRig';
+import { CameraRig } from '../render/cameraRig';
 import { XrayView } from '../aircraft/models/xray';
 import { Input, withGamepad } from '../core/input';
 import { GameSettings, saveSettings } from '../core/settings';
@@ -102,9 +102,6 @@ export class Game implements ModeHost {
   combat!: CombatRenderer;
   /** the x-ray of the player's jet (the ` key) */
   readonly xray = new XrayView();
-  /** the camera to go back to when the x-ray goes off */
-  private xrayPrevMode: CameraMode | null = null;
-  private xrayPrevZoom = 1;
   ground: GroundRenderer | null = null;
   readonly cam: CameraRig;
   readonly input: Input;
@@ -528,35 +525,30 @@ export class Game implements ModeHost {
   spotterUi: SpotterUi | null = null;
 
   /**
-   * The x-ray on or off. On: the jet turns see-through with its insides in colour, the camera goes outside to a
-   * three-quarter view from the front left (drag to look round, as always). Off: the camera goes back.
+   * The x-ray on or off: the jet turns see-through with its insides in colour, and that is all (the camera and
+   * the HUD stay exactly as they are, in any view).
    */
   setXray(on: boolean): void {
     const p = this.player;
     if (on) {
       const vis = p && this.combat ? this.combat.aircraftVis.get(p) : undefined;
       if (!p || !p.alive || !vis || this.state !== 'playing') return;
-      this.xrayPrevMode = this.cam.mode;
-      if (this.cam.mode !== 'chase') this.cam.setMode('chase');
-      // GUESS (by eye): front-left, from a little above
-      this.cam.lookYaw = 130 * DEG;
-      this.cam.lookPitch = -18 * DEG;
-      // GUESS (by eye): a closer look (the wheel / [ ] still zoom)
-      this.xrayPrevZoom = this.cam.zoom;
-      this.cam.zoom = Math.max(this.cam.zoom, 1.3);
       this.xray.enable(vis, p.spec);
-      this.message('X-RAY ON · DRAG TO LOOK ROUND · ` TO CLOSE', 'info', 3);
-    } else if (this.xray.on) {
-      this.xray.disable();
-      const back = this.xrayPrevMode;
-      this.xrayPrevMode = null;
-      this.cam.resetLook();
-      this.cam.zoom = this.xrayPrevZoom;
-      if (back && back !== 'chase' && back !== 'death' && back !== 'weapon' && p?.alive) this.cam.setMode(back);
-    }
+    } else this.xray.disable();
   }
 
-  /** every frame: the x-ray follows the jet's changes, and goes off if the jet is lost or you change camera */
+  /** every frame: the x-ray follows the jet's changes (stores after a rearm), and goes off if the jet is lost */
+  private syncXray(): void {
+    if (!this.xray.on) return;
+    const p = this.player;
+    const vis = p ? this.combat.aircraftVis.get(p) : undefined;
+    if (!p || !p.alive || vis !== this.xray.visual) {
+      this.setXray(false);
+      return;
+    }
+    this.xray.update();
+  }
+
   /**
    * The aim's up from its direction: the level "up" for that direction, on the same side as before (so after the
    * aim passes straight up or down it stays upside down, and never flips); held as it was while the aim points
@@ -570,18 +562,6 @@ export class Game implements ModeHost {
       if (up.dot(u) < 0) up.negate();
       u.copy(up);
     } else u.addScaledVector(d, -u.dot(d)).normalize();
-  }
-
-  private syncXray(): void {
-    if (!this.xray.on) return;
-    const p = this.player;
-    const vis = p ? this.combat.aircraftVis.get(p) : undefined;
-    if (!p || !p.alive || vis !== this.xray.visual || this.cam.mode !== 'chase') {
-      this.xrayPrevMode = null;
-      this.setXray(false);
-      return;
-    }
-    this.xray.update();
   }
 
   endMission(): void {
@@ -1636,8 +1616,7 @@ export class Game implements ModeHost {
     if (inp.pressed('zoomIn')) this.cam.zoom = Math.min(4, this.cam.zoom * 1.25);
     if (inp.pressed('zoomOut')) this.cam.zoom = Math.max(0.8, this.cam.zoom / 1.25);
     const looking = inp.mouseHeld(2) || inp.mouseHeld(1);
-    // (the x-ray holds its three-quarter view until you drag it round)
-    this.cam.lookHeld = looking || inp.touch.looking || this.xray.on;
+    this.cam.lookHeld = looking || inp.touch.looking;
     const sens = 0.0025 * this.settings.input.sensitivity;
     if (looking) {
       this.cam.addLook(inp.mouseDX * sens, inp.mouseDY * sens);

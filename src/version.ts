@@ -41,6 +41,16 @@ const note = (h: string, ...d: string[]): Note => ({ h, d });
 
 export const RELEASES: Release[] = [
   {
+    version: '7.15.27',
+    date: '2026-12-02',
+    air: {
+      title: 'X-ray view, simpler',
+      notes: [
+        improved('X-ray view, simpler', 'Pressing ` now only x-rays your jet: the camera stays exactly where it was (cockpit included), no panel is hidden, and there are no labels on the jet. A short spec sheet for your jet shows above the controls panel while it is on.'),
+      ],
+    },
+  },
+  {
     version: '7.15.26',
     date: '2026-12-02',
     air: {

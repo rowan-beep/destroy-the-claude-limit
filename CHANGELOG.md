@@ -4,6 +4,13 @@ Every update gets a version number and notes here. The game shows the same
 notes under **NOTES** in each menu: the air combat menu lists the air combat
 updates and the space menu the space updates.
 
+## v7.15.27 (2026-12-02)
+
+### Air Combat: X-ray view, simpler
+
+- **Improved: X-ray view, simpler**
+  - Pressing ` now only x-rays your jet: the camera stays exactly where it was (cockpit included), no panel is hidden, and there are no labels on the jet. A short spec sheet for your jet shows above the controls panel while it is on.
+
 ## v7.15.26 (2026-12-02)
 
 ### Air Combat: Cockpit screens and HUD fixed
