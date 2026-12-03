@@ -4,6 +4,13 @@ Every update gets a version number and notes here. The game shows the same
 notes under **NOTES** in each menu: the air combat menu lists the air combat
 updates and the space menu the space updates.
 
+## v7.15.30 (2026-12-03)
+
+### Air Combat: Gun smoke
+
+- **New: Gun smoke**
+  - Firing the gun now puffs grey smoke from the gun port: more puffs the longer you fire, each gone in a moment.
+
 ## v7.15.29 (2026-12-02)
 
 ### Air Combat: Camera turns upright where it is

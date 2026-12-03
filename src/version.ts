@@ -41,6 +41,16 @@ const note = (h: string, ...d: string[]): Note => ({ h, d });
 
 export const RELEASES: Release[] = [
   {
+    version: '7.15.30',
+    date: '2026-12-03',
+    air: {
+      title: 'Gun smoke',
+      notes: [
+        added('Gun smoke', 'Firing the gun now puffs grey smoke from the gun port: more puffs the longer you fire, each gone in a moment.'),
+      ],
+    },
+  },
+  {
     version: '7.15.29',
     date: '2026-12-02',
     air: {

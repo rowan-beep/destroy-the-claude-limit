@@ -22,6 +22,7 @@ import { ParticleSystem } from './particles';
 import { TrailRenderer, Trail, TrailStyle } from './trails';
 import { getSmokeTexture, getSoftDotTexture } from './textures';
 import { rand, randGauss } from '../core/rng';
+import { gunSmokePuffs, GUN_SMOKE_INTERVAL, GUN_SMOKE_LIFE } from './gunSmoke';
 import { srgb, smoothstep } from '../core/math';
 import { terrainHeight } from '../world/terrain';
 import { EjectionEffects, ejectionSamples } from './ejection';
@@ -254,6 +255,7 @@ export class CombatRenderer {
     this.scene.remove(v.root);
     releaseAirframe(v);
     this.aircraftVis.delete(a);
+    this.gunSmokeAcc.delete(a);
     this.contrails.delete(a);
     this.vapors.get(a)?.dispose();
     this.vapors.delete(a);
@@ -561,6 +563,9 @@ export class CombatRenderer {
     vf.update(dt, camera, this.vaporLight, this.time);
   }
 
+  /** each firing jet's firing time banked towards its next gun smoke puff (see gunSmokePuffs) */
+  private gunSmokeAcc = new Map<Aircraft, number>();
+
   private aircraftEffects(a: Aircraft, v: AirframeVisual, dt: number): void {
     const fm = a.fm;
     const alt = fm.pos.y;
@@ -603,6 +608,38 @@ export class CombatRenderer {
       tmp.set(g[0], g[1], g[2] - 0.5).applyQuaternion(q).add(fm.pos);
       this.fire.spawn({ x: tmp.x, y: tmp.y, z: tmp.z, vx: fm.vel.x, vy: fm.vel.y, vz: fm.vel.z, life: 0.04, size0: 1.6, size1: 0.8, c0: FIRE_HOT, a0: 1, a1: 0 });
     }
+    // gun: puffs of smoke from the gun port, one every GUN_SMOKE_INTERVAL of firing, each gone in GUN_SMOKE_LIFE
+    if (a.gunFiring && a.alive && a.spec.gun.rounds > 0 && dt > 0) {
+      const due = gunSmokePuffs(this.gunSmokeAcc.get(a) ?? GUN_SMOKE_INTERVAL, dt);
+      this.gunSmokeAcc.set(a, due.acc);
+      if (due.n > 0) {
+        const g = a.spec.gun.port;
+        const port = tmp.set(g[0], g[1], g[2]).applyQuaternion(q).add(fm.pos);
+        for (let i = 0; i < due.n; i++) {
+          // a puff: two or three overlapping blobs. GUESS (by eye): about 1.5 m across at the port, swelling to
+          // about 5 m, faint (it is gas, not a cloud); they keep a little of the jet's speed and the air stops them
+          const blobs = 2 + (Math.random() < 0.5 ? 1 : 0);
+          for (let j = 0; j < blobs; j++) {
+            this.smoke.spawn({
+              x: port.x + randGauss() * 0.4,
+              y: port.y + randGauss() * 0.4,
+              z: port.z + randGauss() * 0.4,
+              vx: fm.vel.x * 0.08 + randGauss() * 2,
+              vy: fm.vel.y * 0.08 + rand(0.3, 1.5),
+              vz: fm.vel.z * 0.08 + randGauss() * 2,
+              life: GUN_SMOKE_LIFE * rand(0.85, 1),
+              size0: rand(1.3, 1.8),
+              size1: rand(4.5, 6),
+              c0: GREY_SMOKE,
+              c1: WHITE_SMOKE,
+              a0: 0.28,
+              a1: 0,
+              drag: 1.6,
+            });
+          }
+        }
+      }
+    } else this.gunSmokeAcc.delete(a);
     void dt;
   }
 
