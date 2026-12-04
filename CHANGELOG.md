@@ -4,6 +4,13 @@ Every update gets a version number and notes here. The game shows the same
 notes under **NOTES** in each menu: the air combat menu lists the air combat
 updates and the space menu the space updates.
 
+## v7.15.31 (2026-12-04)
+
+### Air Combat: Mouse aim points the nose
+
+- **Improved: Mouse aim points the nose**
+  - With mouse aim the jet's nose now goes exactly where you point and stops there: no more swinging past and back, above all when slow. It no longer holds your height for you: slow, keep the nose a little above the horizon to stay level.
+
 ## v7.15.30 (2026-12-03)
 
 ### Air Combat: Gun smoke

@@ -41,6 +41,16 @@ const note = (h: string, ...d: string[]): Note => ({ h, d });
 
 export const RELEASES: Release[] = [
   {
+    version: '7.15.31',
+    date: '2026-12-04',
+    air: {
+      title: 'Mouse aim points the nose',
+      notes: [
+        improved('Mouse aim points the nose', 'With mouse aim the jet\'s nose now goes exactly where you point and stops there: no more swinging past and back, above all when slow. It no longer holds your height for you: slow, keep the nose a little above the horizon to stay level.'),
+      ],
+    },
+  },
+  {
     version: '7.15.30',
     date: '2026-12-03',
     air: {

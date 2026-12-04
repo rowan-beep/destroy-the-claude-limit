@@ -202,6 +202,9 @@ export class FlightModel {
   // rates (deg/s)
   rollRate = 0;
   pitchRate = 0;
+  /** the pitch and roll acceleration the controls can make right now (rad/s^2; falls with airspeed): for the mouse aim */
+  pitchAccAvail = 0;
+  rollAccAvail = 0;
   yawRate = 0;
   /** body angular rates (rad/s): roll right, pitch up, yaw right */
   pRate = 0;
@@ -864,6 +867,8 @@ export class FlightModel {
     const powE = eEff * kPitch + tvcPitch + rcsPitch;
     const powA = aEff * kRoll + tvcRoll + rcsRoll;
     const powR = rEff * kYaw + tvcYaw + rcsYaw;
+    this.pitchAccAvail = powE / Iyy;
+    this.rollAccAvail = powA / Ixx;
     // 0 in the lower air, 1 above it (dynamic pressure under ~20 psf): there the stick flies
     // attitude rates directly instead of G, since there is no air to make G with
     const space = rc ? 1 - smoothstep(600, 4000, this.qbar) : 0;

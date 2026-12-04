@@ -48,7 +48,7 @@ import { Spectator } from './spectator';
 import type { SpectatorUi } from '../ui/spectatorUi';
 import { PHYSICS_DT, DEG, FT, KT } from '../core/constants';
 import { clamp, damp } from '../core/math';
-import { steerToward } from '../ai/steering';
+import { noseAim } from '../ai/noseAim';
 import { emptyVision } from '../render/vision';
 import type { Hud } from '../ui/hud/hud';
 import { CockpitView } from '../render/cockpitView';
@@ -2133,12 +2133,8 @@ export class Game implements ModeHost {
     }
 
     if (ms === 'mouseaim' && !p.fm.onGround && !kbActive && !inp.gp.active) {
-      steerToward(p, this.aimDir, {
-        gCap: this.gOverride ? p.spec.gOverride : p.spec.gLimit,
-        tau: 0.45,
-        override: this.gOverride,
-        rudder: yaw,
-      });
+      // the nose goes where the mouse points, and only that (noseAim.ts): no lift added to hold the height
+      noseAim(p, this.aimDir, { gOverride: this.gOverride, rudder: yaw });
       c.gOverride = this.gOverride;
       return;
     }
