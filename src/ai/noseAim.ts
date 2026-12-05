@@ -14,9 +14,9 @@ import { clamp, smoothstep } from '../core/math';
 /** GUESS (tuned in tests/air/noseAim.test.ts): seconds to close a bank error when there is roll power to spare */
 export const NOSE_AIM_TAU_ROLL = 0.4;
 /** GUESS (tuned in the tests): the share of the nose's pitch error put into the angle of attack each frame, and the
- * damping on the nose's pitch rate (s) */
+ * damping on the nose's pitch rate (s; 1.3 from 1: the nose stops sooner at the end of a hard pull) */
 export const NOSE_AIM_KP = 1;
-export const NOSE_AIM_KD = 1;
+export const NOSE_AIM_KD = 1.3;
 /** GUESS (tuned in the tests): the share of the available roll acceleration the roll's stop is planned with */
 export const NOSE_AIM_BRAKE = 0.3;
 /** GUESS (tuned in the tests): how soft the roll is near the aim (rad: an aim this far to the side of the nose asks
@@ -32,6 +32,15 @@ export const WOBBLE_KICK = 0.6;
 export const WOBBLE_FADE = 3;
 /** GUESS: "slow": full help below the first speed (kt, calibrated), none above the second */
 export const WOBBLE_SLOW: [number, number] = [220, 300];
+/** GUESS (tuned in the tests): how far ahead (s) the roll looks at where the jet's turning is taking the aim */
+export const NOSE_AIM_LEAD = 0.4;
+/** GUESS: the most (rad/s) the aim is taken to cross the nose: a respawned jet's stale axes give no wild lead */
+const LEAD_RATE_MAX = 2;
+/** GUESS: axes older than this (ms, real time) are not last frame's: no lead from them */
+const AXES_STALE_MS = 250;
+/** each jet's axes last frame, and when (performance.now(), ms) */
+const lastAxesOf = new WeakMap<object, { fwd: THREE.Vector3; up: THREE.Vector3; right: THREE.Vector3; at: number }>();
+const wrapPi = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 /** each jet's wobble: the last swing's direction and the level (0..1) */
 const wobbleOf = new WeakMap<object, { sign: number; level: number }>();
 
@@ -86,9 +95,33 @@ export function noseAim(ac: Aircraft, aim: THREE.Vector3, opt: { gOverride: bool
   // side as the nose passes the aim). Only an aim mostly BELOW the nose (a dive) gets no lean: there it pushes. Close
   // to the aim the wings ease level, so a bank left over does not keep turning the jet off it. The roll is asked no
   // faster than it can be stopped (stoppableRate).
-  const mostlyBelow = smoothstep(1, 3, -e.pitch / Math.max(Math.abs(e.yaw), 1e-4));
-  const lean = Math.atan2(e.yaw, Math.max(e.pitch, 0) + soft) * (1 - mostlyBelow);
-  const levelW = 1 - smoothstep(soft, 4 * soft, e.total);
+  // Lead: lean toward where the aim WILL be, NOSE_AIM_LEAD seconds on at the rate the jet's own turning is moving it
+  // across the nose (measured against last frame's axes, so a flick of the mouse adds no kick). Without it the jet
+  // arrived still banked and kept turning past the aim, then rocked back: the wobble in turns and when slow.
+  const dt = Math.max(opt.dt ?? 1 / 60, 1e-3);
+  let prev = lastAxesOf.get(ac);
+  let dYaw = 0, dPitch = 0;
+  const now = performance.now();
+  // (axes from more than a moment ago -- mouse aim just taken back from the keys, a pause, a respawn -- give no lead)
+  if (prev && now - prev.at < AXES_STALE_MS) {
+    const ep = noseError(prev.fwd, prev.up, prev.right, aim);
+    dYaw = clamp(wrapPi(e.yaw - ep.yaw) / dt, -LEAD_RATE_MAX, LEAD_RATE_MAX);
+    dPitch = clamp(wrapPi(e.pitch - ep.pitch) / dt, -LEAD_RATE_MAX, LEAD_RATE_MAX);
+  }
+  if (!prev) lastAxesOf.set(ac, (prev = { fwd: new THREE.Vector3(), up: new THREE.Vector3(), right: new THREE.Vector3(), at: 0 }));
+  prev.at = now;
+  prev.fwd.copy(fm.fwd);
+  prev.up.copy(fm.up);
+  prev.right.copy(fm.right);
+  // (far from the aim the lead fades out: there the jet should simply roll and pull)
+  const lead = NOSE_AIM_LEAD * (1 - smoothstep(20 * DEG, 40 * DEG, e.total));
+  const eYaw = e.yaw + lead * dYaw, ePitch = e.pitch + lead * dPitch;
+  const eTotal = Math.hypot(eYaw, ePitch);
+  const mostlyBelow = smoothstep(1, 3, -ePitch / Math.max(Math.abs(eYaw), 1e-4));
+  // (an aim a little BELOW the nose -- the nose slid past it at the end of a hard turn -- leans as gently as one the
+  // same distance above: before, it leaned as if level with the nose, over-banked, and rocked the jet)
+  const lean = Math.atan2(eYaw, Math.abs(ePitch) + soft) * (1 - mostlyBelow);
+  const levelW = 1 - smoothstep(soft, 4 * soft, eTotal);
   const bankErr = clamp(lean + -fm.bank * DEG * levelW * (0.5 + 0.5 * help), -Math.PI, Math.PI);
   // (the FBW's stick-to-roll-rate scale: the stick asks a share of this)
   const pMax = s.rollRate * DEG * (1 - 0.55 * smoothstep(15 * DEG, 38 * DEG, Math.abs(fm.alpha)));
@@ -100,8 +133,10 @@ export function noseAim(ac: Aircraft, aim: THREE.Vector3, opt: { gOverride: bool
   // that puts the nose on the aim: today's AoA plus the nose's pitch error, damped by the nose's pitch rate. The
   // stick asks the FBW for G, and the FBW turns G into AoA through the lift curve: go back the same way. Nothing
   // holds the height: held on the aim, a slow jet sinks.
+  // Never past the jet's AoA limit: the lift curve peaks there and falls beyond it (clOf), so an aim far off the
+  // nose (a big turn) used to ask LESS G than a near one. Capped, a big error pulls as hard as the jet can.
   const q = fm.pitchRate * DEG;
-  const aDes = fm.alpha + NOSE_AIM_KP * e.pitch - NOSE_AIM_KD * q;
+  const aDes = Math.min(fm.alpha + NOSE_AIM_KP * e.pitch - NOSE_AIM_KD * q, s.alphaMaxDeg * DEG);
   const W = fm.mass * G0;
   const qS = fm.qbar * s.wingArea;
   const nDes = (fm.clOf(aDes, fm.mach) * qS) / Math.max(W, 1);

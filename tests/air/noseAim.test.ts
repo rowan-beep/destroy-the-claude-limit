@@ -178,3 +178,73 @@ test('slow turns: the wobble is damped (little roll rocking once the turn is mad
     assert.ok(rms < 12, `${t}: roll rocking ${rms.toFixed(1)} deg/s from 5 s on`);
   }
 });
+
+/** the direction `v` laid level */
+const flat = (v: THREE.Vector3) => new THREE.Vector3(v.x, 0, v.z).normalize();
+
+/** a jet trimmed in level flight: flown 4 s with the aim kept on the level path, raised by the AoA */
+function trimmed(type: AircraftType, kts: number): Aircraft {
+  const a = new Aircraft(type, 'blue' as never, 'T');
+  a.fm.setAirborne(new THREE.Vector3(0, 5000, 0), 0, kts * 0.5144, 0);
+  a.controls.throttle = 0.85;
+  const steps = Math.round(1 / 60 / PHYSICS_DT);
+  for (let f = 0; f < 4 * 60; f++) {
+    noseAim(a, aimFrom(flat(a.fm.vel), a.fm.alpha / DEG, 0), { gOverride: false, dt: 1 / 60 });
+    for (let k = 0; k < steps; k++) a.fm.step(PHYSICS_DT, a.controls);
+  }
+  return a;
+}
+
+test('the further the aim above the nose, the harder the pull (never less: the AoA asked stops at the limit)', () => {
+  for (const t of FIGHTERS)
+    for (const kts of [200, 350, 500]) {
+      // (a jet already flying: before its first step the flight model has no airspeed pressure to make G with)
+      const a = trimmed(t, kts);
+      let last = -Infinity;
+      for (const up of [10, 20, 35, 50, 70, 90]) {
+        noseAim(a, aimFrom(a.fm.fwd, up, 0), { gOverride: false, dt: 1 / 60 });
+        // (before: an aim 50 to 90 degrees up asked an AoA past the stall, where the lift curve falls: less pull)
+        assert.ok(a.controls.pitch >= last - 1e-9, `${t} ${kts} kt: ${up} deg up pulls ${a.controls.pitch.toFixed(2)}, less than ${last.toFixed(2)}`);
+        last = a.controls.pitch;
+      }
+    }
+});
+
+test('fast, a 90 degree turn ends without rocking: the roll settles as the nose arrives', () => {
+  for (const t of ['F16C', 'F15EX', 'SU35', 'GRIPEN', 'FA18EF', 'TYPHOON'] as AircraftType[]) {
+    const a = trimmed(t, 450);
+    const aim = aimFrom(flat(a.fm.fwd), Math.asin(a.fm.fwd.y) / DEG, 90);
+    const steps = Math.round(1 / 60 / PHYSICS_DT);
+    let sum = 0, n = 0, final = 0;
+    for (let f = 0; f < 14 * 60; f++) {
+      noseAim(a, aim, { gOverride: false, dt: 1 / 60 });
+      for (let k = 0; k < steps; k++) a.fm.step(PHYSICS_DT, a.controls);
+      if (f >= 7 * 60) (sum += a.fm.rollRate ** 2), n++;
+      final = Math.acos(Math.min(1, a.fm.fwd.dot(aim))) / DEG;
+    }
+    const rms = Math.sqrt(sum / n);
+    // (before: 20 to 33 deg/s, the bank swinging back and forth after the nose arrived)
+    assert.ok(rms < 15, `${t}: roll rocking ${rms.toFixed(1)} deg/s after 7 s`);
+    assert.ok(final < 2, `${t}: ${final.toFixed(1)} deg off after 14 s`);
+  }
+});
+
+test('slow, a small correction to the side: the nose does not swing past and back', () => {
+  for (const t of ['F16C', 'F15EX', 'SU35', 'GRIPEN', 'FA18EF', 'TYPHOON'] as AircraftType[]) {
+    const a = trimmed(t, 150);
+    const aim = aimFrom(flat(a.fm.fwd), Math.asin(a.fm.fwd.y) / DEG, 5);
+    const side = new THREE.Vector3().crossVectors(aim, new THREE.Vector3(0, 1, 0)).normalize();
+    const steps = Math.round(1 / 60 / PHYSICS_DT);
+    let past = 0;
+    for (let f = 0; f < 8 * 60; f++) {
+      noseAim(a, aim, { gOverride: false, dt: 1 / 60 });
+      for (let k = 0; k < steps; k++) a.fm.step(PHYSICS_DT, a.controls);
+      // how far the nose has gone past the aim, sideways (world)
+      past = Math.max(past, Math.asin(clampN(a.fm.fwd.dot(side))) / DEG);
+    }
+    // (before: 6 to 8.6 degrees past at 150 kt, then back; now 1 to 3)
+    assert.ok(past < 3.5, `${t}: the nose swung ${past.toFixed(1)} deg past the aim`);
+  }
+});
+
+const clampN = (x: number) => Math.max(-1, Math.min(1, x));

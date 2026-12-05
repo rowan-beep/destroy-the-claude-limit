@@ -4,6 +4,13 @@ Every update gets a version number and notes here. The game shows the same
 notes under **NOTES** in each menu: the air combat menu lists the air combat
 updates and the space menu the space updates.
 
+## v7.15.33 (2026-12-05)
+
+### Air Combat: Mouse aim turns
+
+- **Fixed: Mouse aim turns**
+  - With mouse aim, big turns now pull as hard as the jet can: before, the further the mouse was from the nose, the gentler the pull, and slow turns could slide into a spiral dive. The jet also rolls out as the nose reaches the mouse, so turns finish without rocking wing to wing, fast or slow.
+
 ## v7.15.32 (2026-12-05)
 
 ### Air Combat: Mouse aim: full rolls, steadier when slow
