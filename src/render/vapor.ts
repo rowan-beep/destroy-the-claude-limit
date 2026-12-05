@@ -256,29 +256,116 @@ export const vaporBench = { toneMap: false, wire: false };
 /** the height of the jet's upper surface at a point of its plan (jet frame), or null off the airframe */
 export type SurfaceProbe = (x: number, z: number) => number | null;
 
-/** A probe that drops rays through the given geometries (in the jet's frame). */
+/** GUESS (picked for speed only: any size gives the same answers): the probe's grid cell (m) */
+const PROBE_CELL = 0.25;
+/** (a triangle's box is widened by this (m) on the grid, far more than rounding, so no hit is ever left out) */
+const PROBE_PAD = 1e-6;
+
+/**
+ * A probe that drops rays through the given geometries (in the jet's frame): straight down from 8 m up, the
+ * highest front face hit, as a THREE.Raycaster on a mesh with a MeshBasicMaterial sees it (the same test,
+ * Ray.intersectTriangle with back faces culled). The triangles are sorted onto a grid in plan once, so each
+ * ray is tested only against those over its own cell: a far model has 30 000 to 80 000 triangles, and testing
+ * them all for each of the fit's 600 to 1700 rays froze the game for 0.3 to 1.4 s each time a jet first pulled hard.
+ */
 export function probeFromParts(parts: { geo: THREE.BufferGeometry }[]): SurfaceProbe {
-  const meshes = parts.map((p) => {
-    const m = new THREE.Mesh(p.geo, new THREE.MeshBasicMaterial());
-    m.matrixAutoUpdate = false;
-    m.matrixWorld.identity();
-    return m;
-  });
-  const rc = new THREE.Raycaster();
-  const o = new THREE.Vector3(), d = new THREE.Vector3(0, -1, 0);
+  // every triangle a ray from above can hit, 9 numbers each (a, b, c), and the part it is in
+  const tri: number[] = [];
+  const partOf: number[] = [];
+  const geos: THREE.BufferGeometry[] = [];
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+  for (const { geo } of parts) {
+    const pos = geo.attributes.position as THREE.BufferAttribute | undefined;
+    if (!pos) continue;
+    // (Mesh.raycast first tries the bounding sphere, worked out if missing, and the box if there is one)
+    if (geo.boundingSphere === null) geo.computeBoundingSphere();
+    geos.push(geo);
+    const index = geo.index;
+    // (the triangles Mesh.raycast walks: the draw range, groups ignored with a single material)
+    const start = Math.max(0, geo.drawRange.start);
+    const end = Math.min(index ? index.count : pos.count, geo.drawRange.start + geo.drawRange.count);
+    for (let i = start; i + 2 < end; i += 3) {
+      a.fromBufferAttribute(pos, index ? index.getX(i) : i);
+      b.fromBufferAttribute(pos, index ? index.getX(i + 1) : i + 1);
+      c.fromBufferAttribute(pos, index ? index.getX(i + 2) : i + 2);
+      // facing down: a ray from above meets its back, which is culled (only a clear back face is left out)
+      const ny = (b.z - a.z) * (c.x - a.x) - (b.x - a.x) * (c.z - a.z);
+      if (ny < -1e-9) continue;
+      tri.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z);
+      partOf.push(geos.length - 1);
+    }
+  }
+  const n = tri.length / 9;
+  if (n === 0) return () => null;
+  // the plan's extent
+  let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+  for (let t = 0; t < n; t++) {
+    const k = t * 9;
+    x0 = Math.min(x0, tri[k], tri[k + 3], tri[k + 6]);
+    x1 = Math.max(x1, tri[k], tri[k + 3], tri[k + 6]);
+    z0 = Math.min(z0, tri[k + 2], tri[k + 5], tri[k + 8]);
+    z1 = Math.max(z1, tri[k + 2], tri[k + 5], tri[k + 8]);
+  }
+  x0 -= PROBE_PAD;
+  z0 -= PROBE_PAD;
+  const nx = Math.floor((x1 + PROBE_PAD - x0) / PROBE_CELL) + 1;
+  const nz = Math.floor((z1 + PROBE_PAD - z0) / PROBE_CELL) + 1;
+  const cellX = (x: number) => Math.min(nx - 1, Math.max(0, Math.floor((x - x0) / PROBE_CELL)));
+  const cellZ = (z: number) => Math.min(nz - 1, Math.max(0, Math.floor((z - z0) / PROBE_CELL)));
+  // each triangle goes in every cell its (widened) box in plan touches: count, then fill
+  const span = (t: number) => {
+    const k = t * 9;
+    return [
+      cellX(Math.min(tri[k], tri[k + 3], tri[k + 6]) - PROBE_PAD),
+      cellX(Math.max(tri[k], tri[k + 3], tri[k + 6]) + PROBE_PAD),
+      cellZ(Math.min(tri[k + 2], tri[k + 5], tri[k + 8]) - PROBE_PAD),
+      cellZ(Math.max(tri[k + 2], tri[k + 5], tri[k + 8]) + PROBE_PAD),
+    ];
+  };
+  const first = new Int32Array(nx * nz + 1);
+  for (let t = 0; t < n; t++) {
+    const [i0, i1, j0, j1] = span(t);
+    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) first[i * nz + j + 1]++;
+  }
+  for (let q = 0; q < nx * nz; q++) first[q + 1] += first[q];
+  const fill = first.slice(0, nx * nz);
+  const list = new Int32Array(first[nx * nz]);
+  for (let t = 0; t < n; t++) {
+    const [i0, i1, j0, j1] = span(t);
+    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) list[fill[i * nz + j]++] = t;
+  }
+  const ray = new THREE.Ray(new THREE.Vector3(), new THREE.Vector3(0, -1, 0));
+  const hit = new THREE.Vector3();
+  // each part's sphere / box test for this ray: 0 not yet made, 1 passed, 2 failed (Mesh.raycast skips the part)
+  const partTest = new Uint8Array(geos.length);
+  const partOk = (p: number): boolean => {
+    if (partTest[p] === 0) {
+      const g = geos[p];
+      const pass = (g.boundingSphere!.containsPoint(ray.origin) || ray.intersectSphere(g.boundingSphere!, hit) !== null) && (g.boundingBox === null || ray.intersectsBox(g.boundingBox));
+      partTest[p] = pass ? 1 : 2;
+    }
+    return partTest[p] === 1;
+  };
   return (x, z) => {
-    o.set(x, 8, z);
-    rc.set(o, d);
+    const fx = Math.floor((x - x0) / PROBE_CELL), fz = Math.floor((z - z0) / PROBE_CELL);
+    if (!(fx >= 0 && fx < nx && fz >= 0 && fz < nz)) return null;
+    ray.origin.set(x, 8, z);
+    partTest.fill(0);
     let best: number | null = null;
-    for (const m of meshes) {
-      const hits = rc.intersectObject(m, false);
-      for (const h of hits) if (best === null || h.point.y > best) best = h.point.y;
+    const q = fx * nz + fz;
+    for (let s = first[q]; s < first[q + 1]; s++) {
+      if (!partOk(partOf[list[s]])) continue;
+      const k = list[s] * 9;
+      a.set(tri[k], tri[k + 1], tri[k + 2]);
+      b.set(tri[k + 3], tri[k + 4], tri[k + 5]);
+      c.set(tri[k + 6], tri[k + 7], tri[k + 8]);
+      if (ray.intersectTriangle(a, b, c, true, hit) && (best === null || hit.y > best)) best = hit.y;
     }
     return best;
   };
 }
 
-interface Station {
+export interface Station {
   x: number;
   le: number;
   te: number;
@@ -378,6 +465,65 @@ function wingStations(p: ReturnType<typeof planform>, side: number, probe: Surfa
     out.push({ x: x * side, le, te, y: ys });
   }
   return out;
+}
+
+/** the main wing's stations fitted to a jet's far model, left (side -1) then right (+1): see wingFit */
+export type WingFit = [Station[], Station[]];
+
+/**
+ * The fits, worked out once per model and kept: the far model is shared by every jet of a type and team, the
+ * control surfaces' meshes by every jet built from the same template. Nothing in a fit changes after it is
+ * made (the stations are read, never written), so every jet's vapour can use the same one.
+ */
+const wingFits = new WeakMap<object, Map<string, WingFit>>();
+const surfaceFits = new WeakMap<THREE.BufferGeometry, Map<number, Station[]>>();
+
+/** the main wing's stations for this jet, from its far model (null: it has none, the wing is the planform's) */
+export function wingFit(ac: Aircraft, v: AirframeVisual): WingFit | null {
+  const parts = v.farLod?.parts;
+  if (!parts) return null;
+  let bySpec = wingFits.get(parts);
+  if (!bySpec) wingFits.set(parts, (bySpec = new Map()));
+  // (what planform() reads)
+  const key = `${ac.type}:${ac.spec.span}:${ac.spec.wingArea}:${ac.spec.length}`;
+  let fit = bySpec.get(key);
+  if (!fit) {
+    const probe = probeFromParts(parts);
+    const p = planform(ac);
+    fit = [wingStations(p, -1, probe), wingStations(p, 1, probe)];
+    bySpec.set(key, fit);
+  }
+  return fit;
+}
+
+/** a control surface's stations, kept for its mesh (see surfaceStations) */
+function surfaceFit(geo: THREE.BufferGeometry, pivotX: number): Station[] {
+  let byPivot = surfaceFits.get(geo);
+  if (!byPivot) surfaceFits.set(geo, (byPivot = new Map()));
+  let st = byPivot.get(pivotX);
+  if (!st) byPivot.set(pivotX, (st = surfaceStations(geo, pivotX)));
+  return st;
+}
+
+/** the vapour's tailplanes and canards on this jet: each one's pivot and mesh */
+function vaporSurfaces(v: AirframeVisual): { pivot: THREE.Object3D; mesh: THREE.Mesh; stab: boolean }[] {
+  const out: { pivot: THREE.Object3D; mesh: THREE.Mesh; stab: boolean }[] = [];
+  for (const surf of v.surfaces) {
+    if (surf.kind !== 'stab' && surf.kind !== 'canard') continue;
+    const mesh = surf.pivot.children.find((c) => (c as THREE.Mesh).isMesh) as THREE.Mesh | undefined;
+    if (mesh) out.push({ pivot: surf.pivot, mesh, stab: surf.kind === 'stab' });
+  }
+  return out;
+}
+
+/**
+ * Fit the vapour to a jet now, so its first hard pull costs nothing: the combat renderer calls this as each
+ * jet's model is built (the loading screen for the jets a mission starts with). Once per model; a jet of a
+ * model already fitted costs a lookup.
+ */
+export function prepareVaporFit(ac: Aircraft, v: AirframeVisual): void {
+  wingFit(ac, v);
+  for (const s of vaporSurfaces(v)) surfaceFit(s.mesh.geometry, s.pivot.position.x);
 }
 
 /** a control surface's stations, read straight off its own mesh (in the mesh's own frame) */
@@ -647,7 +793,8 @@ export class VaporFx {
     readonly ac: Aircraft,
     private v: AirframeVisual,
     private ropes: VortexRopes | null,
-    probe: SurfaceProbe | null = null,
+    /** the wing's fit (wingFit: kept per model, the game's way), or a probe to fit it with now (the jet bench) */
+    shape: WingFit | SurfaceProbe | null = null,
     quality: 'low' | 'medium' | 'high' = 'high',
   ) {
     this.steps = quality === 'low' ? 10 : quality === 'medium' ? 14 : 18;
@@ -663,7 +810,7 @@ export class VaporFx {
     const p = planform(ac);
     const strakes = STRAKES.has(ac.type);
     for (const side of [-1, 1] as const) {
-      const st = wingStations(p, side, probe);
+      const st = Array.isArray(shape) ? shape[side < 0 ? 0 : 1] : wingStations(p, side, shape);
       if (st.length < 2) continue;
       const root = st[0], tip = st[st.length - 1];
       const rootChord = Math.max(1, root.te - root.le);
@@ -691,16 +838,13 @@ export class VaporFx {
       this.emitters.push({ rope: null, style: LEX_STYLE, at: off.clone(), pivot: null, head: head.slice(1), drive: 'lex', gain: strakes ? 0.85 : 0.4 });
     }
     // tailplanes and canards, each on its own pivot so the vapour moves with it
-    for (const surf of v.surfaces) {
-      if (surf.kind !== 'stab' && surf.kind !== 'canard') continue;
-      const mesh = surf.pivot.children.find((c) => (c as THREE.Mesh).isMesh) as THREE.Mesh | undefined;
-      if (!mesh) continue;
-      const st = surfaceStations(mesh.geometry, surf.pivot.position.x);
+    for (const surf of vaporSurfaces(v)) {
+      const st = surfaceFit(surf.mesh.geometry, surf.pivot.position.x);
       if (st.length < 3) continue;
       const root = st[0], tip = st[st.length - 1];
       const T0 = Math.min(0.32, Math.max(0.09, 0.05 * Math.max(0.8, root.te - root.le)));
       this.addHull(surf.pivot, st, T0, 'tail', surf.pivot.position.x * 1.7 + 0.3);
-      if (surf.kind === 'stab') {
+      if (surf.stab) {
         this.emitters.push({
           rope: null,
           style: TAIL_STYLE,

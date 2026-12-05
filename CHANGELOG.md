@@ -4,6 +4,13 @@ Every update gets a version number and notes here. The game shows the same
 notes under **NOTES** in each menu: the air combat menu lists the air combat
 updates and the space menu the space updates.
 
+## v7.15.35 (2026-12-05)
+
+### Air Combat: No more freezes in a furball
+
+- **Fixed: No more freezes in a furball**
+  - The picture no longer stops for up to a second and a half when jets first pull hard in a fight. The vapour that forms over their wings was being fitted to each jet the moment it was first needed; it is now worked out on the loading screen, in a few milliseconds, and looks exactly the same.
+
 ## v7.15.34 (2026-12-05)
 
 ### Air Combat: Mouse aim: no more wobble

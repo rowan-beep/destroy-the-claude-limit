@@ -41,6 +41,16 @@ const note = (h: string, ...d: string[]): Note => ({ h, d });
 
 export const RELEASES: Release[] = [
   {
+    version: '7.15.35',
+    date: '2026-12-05',
+    air: {
+      title: 'No more freezes in a furball',
+      notes: [
+        fixed('No more freezes in a furball', 'The picture no longer stops for up to a second and a half when jets first pull hard in a fight. The vapour that forms over their wings was being fitted to each jet the moment it was first needed; it is now worked out on the loading screen, in a few milliseconds, and looks exactly the same.'),
+      ],
+    },
+  },
+  {
     version: '7.15.34',
     date: '2026-12-05',
     air: {

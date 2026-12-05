@@ -4,7 +4,7 @@
 
 import type { HazeSource } from './heatHaze';
 import * as THREE from 'three';
-import { VaporFx, probeFromParts, vaporSamples } from './vapor';
+import { VaporFx, prepareVaporFit, vaporSamples, wingFit } from './vapor';
 import { VortexRopes } from './vaporRopes';
 import { newVaporLight, sampleVaporLight } from './vaporLight';
 import { startVaporNoise } from './vaporNoise';
@@ -247,6 +247,8 @@ export class CombatRenderer {
     else if (a.paint) paintAirframe(v, a.paint);
     this.aircraftVis.set(a, v);
     this.scene.add(v.root);
+    // (fit the wing vapour to the model now, not mid-fight on the jet's first hard pull)
+    prepareVaporFit(a, v);
   }
 
   private removeAircraft(a: Aircraft): void {
@@ -554,8 +556,8 @@ export class CombatRenderer {
       const near = fm.mach > 0.9 || fm.nz > 3.6 || fm.alpha > 0.22;
       // (the barrier's cloud also shows high up, as a thinner veil, so the limit is the ceiling of where it forms)
       if (!near || fm.onGround || fm.pos.y > 14500) return;
-      // (the vapour is fitted to the jet's own airframe: the far mesh is a cheap copy to probe)
-      vf = new VaporFx(a, v, this.ropes, v.farLod ? probeFromParts(v.farLod.parts) : null, this.vaporQuality);
+      // (the vapour is fitted to the jet's own airframe, once per model: see prepareVaporFit in addAircraft)
+      vf = new VaporFx(a, v, this.ropes, wingFit(a, v), this.vaporQuality);
       this.vapors.set(a, vf);
       this.scene.add(vf.group);
     }
