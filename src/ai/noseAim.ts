@@ -23,6 +23,33 @@ export const NOSE_AIM_BRAKE = 0.3;
  * 45 degrees of roll) */
 export const NOSE_AIM_BANK_SOFT = 3 * DEG;
 
+// Low-speed stability: only while the jet is slow AND wobbling (its roll rate swinging one way and back), the roll is
+// damped and the lean softened until the wobble dies down. Fast, or steady, it does nothing.
+/** GUESS (tuned in the tests): a roll rate (deg/s) this big counts as a swing */
+export const WOBBLE_RATE = 6;
+/** GUESS: how much each swing from one way to the other adds to the wobble (0..1), and how fast it fades (s) */
+export const WOBBLE_KICK = 0.6;
+export const WOBBLE_FADE = 3;
+/** GUESS: "slow": full help below the first speed (kt, calibrated), none above the second */
+export const WOBBLE_SLOW: [number, number] = [220, 300];
+/** each jet's wobble: the last swing's direction and the level (0..1) */
+const wobbleOf = new WeakMap<object, { sign: number; level: number }>();
+
+/** the wobble after this frame: a swing from one way to the other adds WOBBLE_KICK, it fades over WOBBLE_FADE */
+export function wobbleStep(w: { sign: number; level: number }, rollRateDeg: number, dt: number): void {
+  const sg = Math.abs(rollRateDeg) > WOBBLE_RATE ? Math.sign(rollRateDeg) : 0;
+  w.level *= Math.exp(-Math.max(0, dt) / WOBBLE_FADE);
+  if (sg !== 0) {
+    if (w.sign !== 0 && sg !== w.sign) w.level = Math.min(1, w.level + WOBBLE_KICK);
+    w.sign = sg;
+  }
+}
+
+/** how much low-speed help: the wobble's level, scaled by how slow (0 fast, 1 slow) */
+export function stabilityHelp(level: number, casKts: number): number {
+  return clamp(level, 0, 1) * (1 - smoothstep(WOBBLE_SLOW[0], WOBBLE_SLOW[1], casKts));
+}
+
 /** the nose's error to the aim (rad): up / right of the nose, the whole angle, and the bank that would put the aim overhead */
 export function noseError(fwd: THREE.Vector3, up: THREE.Vector3, right: THREE.Vector3, aim: THREE.Vector3): { pitch: number; yaw: number; total: number; bank: number } {
   const ax = aim.dot(fwd), ay = aim.dot(up), az = aim.dot(right);
@@ -40,24 +67,33 @@ export function stoppableRate(err: number, tau: number, acc: number, max: number
 }
 
 /** the mouse-aim stick: point the nose along `aim` (world, unit). Sets ac.controls.pitch, roll, yaw. */
-export function noseAim(ac: Aircraft, aim: THREE.Vector3, opt: { gOverride: boolean; rudder?: number }): void {
+export function noseAim(ac: Aircraft, aim: THREE.Vector3, opt: { gOverride: boolean; rudder?: number; dt?: number }): void {
   const fm = ac.fm;
   const s = ac.spec;
   const c = ac.controls;
   const e = noseError(fm.fwd, fm.up, fm.right, aim);
   const V = Math.max(fm.vel.length(), 30);
+  // (the low-speed stability help: 0 unless slow and wobbling)
+  let wob = wobbleOf.get(ac);
+  if (!wob) wobbleOf.set(ac, (wob = { sign: 0, level: 0 }));
+  wobbleStep(wob, fm.rollRate, opt.dt ?? 1 / 60);
+  const help = stabilityHelp(wob.level, fm.cas / 0.5144);
+  const soft = NOSE_AIM_BANK_SOFT * (1 + 12 * help);
 
   // --- roll: lean the lift toward the aim, so the pull (below) moves the nose onto it. Measured from the nose (the
-  // jet's own frame): roll by the angle that puts the aim above the nose, softened near it by NOSE_AIM_BANK_SOFT
-  // (it never flips side to side as the nose passes the aim), and none while the aim is below the nose (a push in a
-  // bank would swing the nose sideways). Close to the aim the wings ease level, so a bank left over does not keep
-  // turning the jet off it. The roll is asked no faster than it can be stopped (stoppableRate).
-  const lean = Math.atan2(e.yaw, Math.max(e.pitch, 0) + NOSE_AIM_BANK_SOFT) * clamp(1 + e.pitch / NOSE_AIM_BANK_SOFT, 0, 1);
-  const levelW = 1 - smoothstep(NOSE_AIM_BANK_SOFT, 4 * NOSE_AIM_BANK_SOFT, e.total);
-  const bankErr = clamp(lean + -fm.bank * DEG * levelW * 0.5, -Math.PI, Math.PI);
+  // jet's own frame): roll the whole way that puts the aim's side above the nose -- banked right with the aim to the
+  // left, it rolls left through level and on -- softened near the aim by NOSE_AIM_BANK_SOFT (it never flips side to
+  // side as the nose passes the aim). Only an aim mostly BELOW the nose (a dive) gets no lean: there it pushes. Close
+  // to the aim the wings ease level, so a bank left over does not keep turning the jet off it. The roll is asked no
+  // faster than it can be stopped (stoppableRate).
+  const mostlyBelow = smoothstep(1, 3, -e.pitch / Math.max(Math.abs(e.yaw), 1e-4));
+  const lean = Math.atan2(e.yaw, Math.max(e.pitch, 0) + soft) * (1 - mostlyBelow);
+  const levelW = 1 - smoothstep(soft, 4 * soft, e.total);
+  const bankErr = clamp(lean + -fm.bank * DEG * levelW * (0.5 + 0.5 * help), -Math.PI, Math.PI);
   // (the FBW's stick-to-roll-rate scale: the stick asks a share of this)
   const pMax = s.rollRate * DEG * (1 - 0.55 * smoothstep(15 * DEG, 38 * DEG, Math.abs(fm.alpha)));
-  const pDes = stoppableRate(bankErr, NOSE_AIM_TAU_ROLL, fm.rollAccAvail * NOSE_AIM_BRAKE, pMax);
+  // (wobbling slow: the roll is damped against its own rate as well)
+  const pDes = stoppableRate(bankErr, NOSE_AIM_TAU_ROLL, fm.rollAccAvail * NOSE_AIM_BRAKE, pMax) - fm.rollRate * DEG * 1.5 * help;
   c.roll = clamp(pDes / Math.max(pMax, 1e-3), -1, 1);
 
   // --- pitch: the nose answers the angle of attack at once (the path follows slowly), so ask the FBW for the AoA

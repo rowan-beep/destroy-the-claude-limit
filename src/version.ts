@@ -41,6 +41,17 @@ const note = (h: string, ...d: string[]): Note => ({ h, d });
 
 export const RELEASES: Release[] = [
   {
+    version: '7.15.32',
+    date: '2026-12-05',
+    air: {
+      title: 'Mouse aim: full rolls, steadier when slow',
+      notes: [
+        improved('Mouse aim rolls the whole way to turn', 'Banked one way and aiming the other, the jet now rolls right over and turns to the mouse straight away.'),
+        improved('Steadier when slow', 'Slow, mouse aim steadies the wings if they start rocking. Fast or steady, it leaves the jet alone.'),
+      ],
+    },
+  },
+  {
     version: '7.15.31',
     date: '2026-12-04',
     air: {

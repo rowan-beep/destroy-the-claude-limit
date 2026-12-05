@@ -4,6 +4,15 @@ Every update gets a version number and notes here. The game shows the same
 notes under **NOTES** in each menu: the air combat menu lists the air combat
 updates and the space menu the space updates.
 
+## v7.15.32 (2026-12-05)
+
+### Air Combat: Mouse aim: full rolls, steadier when slow
+
+- **Improved: Mouse aim rolls the whole way to turn**
+  - Banked one way and aiming the other, the jet now rolls right over and turns to the mouse straight away.
+- **Improved: Steadier when slow**
+  - Slow, mouse aim steadies the wings if they start rocking. Fast or steady, it leaves the jet alone.
+
 ## v7.15.31 (2026-12-04)
 
 ### Air Combat: Mouse aim points the nose

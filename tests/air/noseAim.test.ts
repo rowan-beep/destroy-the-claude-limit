@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { Aircraft } from '../../src/aircraft/aircraft';
 import { PHYSICS_DT } from '../../src/core/constants';
-import { noseAim, noseError, stoppableRate } from '../../src/ai/noseAim';
+import { noseAim, noseError, stoppableRate, wobbleStep, stabilityHelp, WOBBLE_SLOW } from '../../src/ai/noseAim';
 import { steerToward } from '../../src/ai/steering';
 import type { AircraftType } from '../../src/aircraft/specs';
 
@@ -112,4 +112,69 @@ test('far less overshoot than the old mouse aim', () => {
   const now = fly('F15EX', 350, 20, 0, 8);
   const was = fly('F15EX', 350, 20, 0, 8, true);
   assert.ok(was.over > 5 && now.over < 1, `old ${was.over.toFixed(1)}, new ${now.over.toFixed(1)} deg past the aim`);
+});
+
+/** a jet banked `bankDeg` right (negative: left), flying straight */
+function banked(type: AircraftType, kts: number, bankDeg: number): Aircraft {
+  const a = new Aircraft(type, 'blue' as never, 'T');
+  a.fm.setAirborne(new THREE.Vector3(0, 5000, 0), 0, kts * 0.5144, 0);
+  a.controls.throttle = 0.85;
+  a.fm.quat.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, -1), bankDeg * DEG));
+  a.fm.updateAxes();
+  return a;
+}
+
+test('banked one way, the mouse the other way: it rolls all the way over and turns to the mouse', () => {
+  for (const t of ['F15EX', 'F16C', 'TYPHOON', 'SU35', 'GRIPEN'] as AircraftType[])
+    for (const side of [1, -1]) {
+      const a = banked(t, 350, 45 * side);
+      const aim = aimFrom(new THREE.Vector3(a.fm.fwd.x, 0, a.fm.fwd.z).normalize(), 0, -30 * side);
+      const steps = Math.round(1 / 60 / PHYSICS_DT);
+      let crossedAt = -1, final = 0;
+      for (let f = 0; f < 6 * 60; f++) {
+        noseAim(a, aim, { gOverride: false });
+        for (let k = 0; k < steps; k++) a.fm.step(PHYSICS_DT, a.controls);
+        if (crossedAt < 0 && a.fm.bank * side < -20) crossedAt = f / 60;
+        final = Math.acos(Math.min(1, a.fm.fwd.dot(aim))) / DEG;
+      }
+      assert.ok(crossedAt >= 0 && crossedAt < 2, `${t} ${side}: banked the other way only at ${crossedAt.toFixed(2)} s`);
+      assert.ok(final < 3, `${t} ${side}: ${final.toFixed(2)} deg off after 6 s`);
+    }
+});
+
+test('the wobble: a swing one way and back raises it, a steady roll does not, and it fades', () => {
+  const w = { sign: 0, level: 0 };
+  for (let i = 0; i < 60; i++) wobbleStep(w, 30, 1 / 60);
+  assert.equal(w.level, 0, 'a steady roll is not a wobble');
+  for (let i = 0; i < 4; i++) for (let k = 0; k < 30; k++) wobbleStep(w, i % 2 ? 25 : -25, 1 / 60);
+  assert.ok(w.level > 0.6, `level ${w.level.toFixed(2)} after four swings`);
+  const was = w.level;
+  for (let i = 0; i < 300; i++) wobbleStep(w, 0, 1 / 60);
+  assert.ok(w.level < was * 0.3, 'it fades');
+});
+
+test('the stability help is only for slow jets', () => {
+  assert.equal(stabilityHelp(1, WOBBLE_SLOW[1] + 1), 0);
+  assert.equal(stabilityHelp(1, 400), 0);
+  assert.equal(stabilityHelp(0, 100), 0);
+  assert.equal(stabilityHelp(1, WOBBLE_SLOW[0] - 1), 1);
+});
+
+test('slow turns: the wobble is damped (little roll rocking once the turn is made)', () => {
+  for (const t of ['F15EX', 'F16C', 'FA18EF', 'SU35', 'TYPHOON'] as AircraftType[]) {
+    const a = new Aircraft(t, 'blue' as never, 'T');
+    a.fm.setAirborne(new THREE.Vector3(0, 5000, 0), 0, 160 * 0.5144, 0);
+    a.controls.throttle = 0.85;
+    const aim = aimFrom(a.fm.fwd, 5, 25);
+    const steps = Math.round(1 / 60 / PHYSICS_DT);
+    let sum = 0, n = 0;
+    for (let f = 0; f < 10 * 60; f++) {
+      noseAim(a, aim, { gOverride: false });
+      for (let k = 0; k < steps; k++) a.fm.step(PHYSICS_DT, a.controls);
+      if (f >= 5 * 60) (sum += a.fm.rollRate ** 2), n++;
+    }
+    const rms = Math.sqrt(sum / n);
+    // (without the help: 20 to 26 deg/s here)
+    assert.ok(rms < 12, `${t}: roll rocking ${rms.toFixed(1)} deg/s from 5 s on`);
+  }
 });

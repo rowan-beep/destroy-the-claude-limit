@@ -2134,7 +2134,7 @@ export class Game implements ModeHost {
 
     if (ms === 'mouseaim' && !p.fm.onGround && !kbActive && !inp.gp.active) {
       // the nose goes where the mouse points, and only that (noseAim.ts): no lift added to hold the height
-      noseAim(p, this.aimDir, { gOverride: this.gOverride, rudder: yaw });
+      noseAim(p, this.aimDir, { gOverride: this.gOverride, rudder: yaw, dt });
       c.gOverride = this.gOverride;
       return;
     }
