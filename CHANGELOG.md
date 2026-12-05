@@ -4,6 +4,13 @@ Every update gets a version number and notes here. The game shows the same
 notes under **NOTES** in each menu: the air combat menu lists the air combat
 updates and the space menu the space updates.
 
+## v7.15.34 (2026-12-05)
+
+### Air Combat: Mouse aim: no more wobble
+
+- **Fixed: Mouse aim: no more wobble**
+  - With mouse aim the jet no longer rocks wing to wing or hunts side to side around the mouse: in turns, on small corrections and at low speed, the nose goes where you point and stays there.
+
 ## v7.15.33 (2026-12-05)
 
 ### Air Combat: Mouse aim turns

@@ -41,6 +41,16 @@ const note = (h: string, ...d: string[]): Note => ({ h, d });
 
 export const RELEASES: Release[] = [
   {
+    version: '7.15.34',
+    date: '2026-12-05',
+    air: {
+      title: 'Mouse aim: no more wobble',
+      notes: [
+        fixed('Mouse aim: no more wobble', 'With mouse aim the jet no longer rocks wing to wing or hunts side to side around the mouse: in turns, on small corrections and at low speed, the nose goes where you point and stays there.'),
+      ],
+    },
+  },
+  {
     version: '7.15.33',
     date: '2026-12-05',
     air: {

@@ -248,3 +248,31 @@ test('slow, a small correction to the side: the nose does not swing past and bac
 });
 
 const clampN = (x: number) => Math.max(-1, Math.min(1, x));
+
+test('once the nose reaches the mouse it stays: no hunting side to side', () => {
+  let total = 0;
+  for (const t of ['F16C', 'F15EX', 'SU35', 'GRIPEN', 'FA18EF', 'TYPHOON'] as AircraftType[])
+    for (const kts of [300, 200, 150])
+      for (const right of [5, -30]) {
+        const a = trimmed(t, kts);
+        const aim = aimFrom(flat(a.fm.fwd), Math.asin(a.fm.fwd.y) / DEG, right);
+        const steps = Math.round(1 / 60 / PHYSICS_DT);
+        let arrived = false, last = 0, flips = 0;
+        for (let f = 0; f < 10 * 60; f++) {
+          noseAim(a, aim, { gOverride: false, dt: 1 / 60 });
+          for (let k = 0; k < steps; k++) a.fm.step(PHYSICS_DT, a.controls);
+          const e = noseError(a.fm.fwd, a.fm.up, a.fm.right, aim);
+          if (e.total < 2 * DEG) arrived = true;
+          // after arriving: each time the nose goes from one side of the mouse to the other (past 0.3 degrees)
+          if (arrived) {
+            const sg = Math.abs(e.yaw) > 0.3 * DEG ? Math.sign(e.yaw) : 0;
+            if (sg && last && sg !== last) flips++;
+            if (sg) last = sg;
+          }
+        }
+        assert.ok(flips <= 1, `${t} ${kts} kt, ${right} deg: the nose went side to side ${flips} times after arriving`);
+        total += flips;
+      }
+  // (before: 22 over these 36 flights, twice in every slow 5 degree nudge; now 0)
+  assert.ok(total <= 3, `the nose went side to side ${total} times in all`);
+});
