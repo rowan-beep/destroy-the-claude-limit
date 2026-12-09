@@ -9,6 +9,7 @@ import { Aircraft } from '../../aircraft/aircraft';
 import { createAirframe, releaseAirframe, AirframeVisual, paintAirframe } from '../../aircraft/models';
 import { loadPaint, PaintConfig } from '../../aircraft/models/paint';
 import { AircraftType } from '../../aircraft/specs';
+import { findLoadout } from '../../aircraft/loadoutBuilder';
 import { VERSION } from '../../version';
 import { buildHangarInterior, HangarInterior, HANGAR } from './hangarInterior';
 import { AIR_LIGHT } from '../../render/airLight';
@@ -60,6 +61,8 @@ export class Hangar {
   private envMap: THREE.Texture | null = null;
   private interior: HangarInterior;
   loadoutId: string | null = null;
+  /** the jet, loadout and stores last hung on the hangar jet */
+  private loadoutKey: string | null = null;
 
   constructor(private renderer: THREE.WebGLRenderer) {
     const s = this.scene;
@@ -213,13 +216,16 @@ export class Hangar {
   setJet(type: AircraftType, loadoutId?: string): void {
     const fresh = !this.jets.has(type);
     const j = this.ensure(type);
-    if (loadoutId && (fresh || loadoutId !== this.loadoutId)) {
-      const l = j.ac.spec.loadouts.find((x) => x.id === loadoutId);
+    // (a custom build keeps its id as it changes: the stores themselves tell whether to hang them again)
+    const l = loadoutId ? findLoadout(j.ac.spec, loadoutId) : undefined;
+    const key = l ? `${type}:${l.id}:${JSON.stringify(l.stores)}` : null;
+    if (loadoutId && (fresh || key !== this.loadoutKey)) {
       if (l) {
         j.ac.applyLoadout(l);
         j.vis.buildStores();
       }
       this.loadoutId = loadoutId;
+      this.loadoutKey = key;
     }
     // a newly built jet: compile its shaders off the main thread first, so the
     // menu keeps running smoothly instead of freezing on its first frame

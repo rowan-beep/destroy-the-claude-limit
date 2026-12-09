@@ -9,6 +9,7 @@
 import { el, button, clearEl } from '../dom';
 import { AIRCRAFT_TYPES, AircraftType, AircraftSpec, SPECS, getSpec } from '../../aircraft/specs';
 import { LIBRARY, REGION_NAME, Region } from '../../aircraft/library';
+import { findLoadout } from '../../aircraft/loadoutBuilder';
 import { MISSILES } from '../../weapons/weaponSpecs';
 import { loadLogbook } from '../../game/logbook';
 import { loadPaint } from '../../aircraft/models/paint';
@@ -207,7 +208,7 @@ export class JetLibrary {
   private loadoutOf(t: AircraftType): string {
     const s = getSpec(t);
     const id = this.loadouts[t];
-    return id && s.loadouts.some((l) => l.id === id) ? id : s.loadouts[0].id;
+    return id && findLoadout(s, id) ? id : s.loadouts[0].id;
   }
 
   private matches(t: AircraftType): boolean {

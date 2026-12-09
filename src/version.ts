@@ -41,6 +41,17 @@ const note = (h: string, ...d: string[]): Note => ({ h, d });
 
 export const RELEASES: Release[] = [
   {
+    version: '7.16.0',
+    date: '2026-12-09',
+    air: {
+      title: 'Build your own loadout',
+      notes: [
+        added('Build your own loadout', 'HANGAR -> CUSTOM BUILD: choose what hangs on each hardpoint of your jet, rail by rail and pylon by pylon, from what that station really carries: missiles, fuel tanks or bombs. Mirror both wings at once, start from any preset, and the jet in the hangar shows it as you go. Saved for each jet.'),
+        improved('Your loadout is remembered', 'Each jet comes back with the loadout you last flew it with, after the game is reloaded too.'),
+      ],
+    },
+  },
+  {
     version: '7.15.35',
     date: '2026-12-05',
     air: {

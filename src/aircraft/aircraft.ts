@@ -4,6 +4,7 @@
 
 import * as THREE from 'three';
 import { AircraftSpec, AircraftType, getSpec, StationDef, StoreType, TANK_FUEL, LoadoutPreset, STORES, WeaponBay } from './specs';
+import { findLoadout } from './loadoutBuilder';
 import { FlightModel, FlightControls, neutralControls } from './flightModel';
 import { PilotPhysiology } from './pilot';
 import { DamageModel } from './damage';
@@ -135,7 +136,8 @@ export class Aircraft {
     this.irst = this.spec.irst ? new Irst(this) : null;
     this.rwr = new Rwr(this);
     this.callsign = callsign;
-    this.loadout = this.spec.loadouts.find((l) => l.id === loadoutId) ?? this.spec.loadouts[0];
+    // (a preset, or the player's custom build: see loadoutBuilder.ts)
+    this.loadout = findLoadout(this.spec, loadoutId) ?? this.spec.loadouts[0];
     this.gunAmmo = this.spec.gun.rounds;
     this.chaff = this.spec.chaff;
     this.flares = this.spec.flares;

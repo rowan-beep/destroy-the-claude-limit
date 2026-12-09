@@ -16,6 +16,8 @@ import { FFA_JETS } from '../../game/modes/ffa';
 import { DIFFICULTIES, Difficulty } from '../../ai/skill';
 import { airfieldsOf } from '../../world/islands';
 import { MISSILES } from '../../weapons/weaponSpecs';
+import { BUILD_ID, BUILD_NAME, Build, buildMass, canBuild, findLoadout, hardpoints, offered, place, railName, savedBuild, saveBuild, storeName, summary, blocker } from '../../aircraft/loadoutBuilder';
+import type { StoreType } from '../../aircraft/specs';
 import { LIBRARY } from '../../aircraft/library';
 import { loadLogbook } from '../../game/logbook';
 import { loadNetPrefs, multiplayerOn } from '../../net/servers';
@@ -87,6 +89,12 @@ export class MainMenu {
   readonly root: HTMLDivElement;
   private musBtn!: HTMLButtonElement;
   private section: Section = 'play';
+  /** the hangar's left panel shows the custom build's hardpoints instead of the jets */
+  private building = false;
+  /** custom build: a change on one side is made on the other side too */
+  private mirrorBuild = true;
+  /** custom build: what the last change took off to make room */
+  private buildNote = '';
   private navBtns = new Map<Section, HTMLElement>();
   private titleEl: HTMLElement;
   private left: HTMLElement;
@@ -320,7 +328,11 @@ export class MainMenu {
       this.renderModes(this.left);
       this.renderSetup(this.right);
     } else if (this.section === 'hangar') {
-      this.renderJets(this.left);
+      if (this.building && this.cfg.loadoutId === BUILD_ID && canBuild(getSpec(this.cfg.aircraft))) this.renderBuilder(this.left);
+      else {
+        this.building = false;
+        this.renderJets(this.left);
+      }
       this.renderJetDetail(this.right);
     } else if (this.section === 'ranked') {
       renderRankCard(this.left, () => this.playRanked());
@@ -375,7 +387,7 @@ export class MainMenu {
   // --- launch bar ------------------------------------------------------------------------------------------------
   private renderLaunch(): void {
     const s = SPECS[this.cfg.aircraft];
-    const lo = s.loadouts.find((l) => l.id === this.cfg.loadoutId);
+    const lo = findLoadout(s, this.cfg.loadoutId);
     clearEl(this.launchInfo);
     const row = (k: string, v: string) => {
       const r = el('div', 'mm-li', this.launchInfo);
@@ -663,6 +675,24 @@ export class MainMenu {
         this.render();
       });
     }
+    // the player's own build: pick what hangs on each hardpoint (the left panel turns into the hardpoints)
+    if (canBuild(s)) {
+      const on = this.cfg.loadoutId === BUILD_ID;
+      const c = el('div', 'mm-lo mm-lo-build' + (on ? ' on' : ''), lo);
+      el('div', 'mm-lo-t', c, BUILD_NAME);
+      const b = savedBuild(t);
+      el('div', 'mm-lo-d', c, `${b ? summary(findLoadout(s, BUILD_ID)!.stores) : 'Choose what hangs on each hardpoint'} · EDIT ▸`);
+      c.title = 'Choose what hangs on each hardpoint';
+      c.addEventListener('click', () => {
+        // (a first build starts from the loadout that was chosen)
+        if (!savedBuild(t)) saveBuild(s, findLoadout(s, this.cfg.loadoutId)?.stores ?? {});
+        this.cfg.loadoutId = BUILD_ID;
+        this.building = true;
+        this.buildNote = '';
+        this.cb.onSelectJet(t, BUILD_ID);
+        this.render();
+      });
+    }
     el('div', 'mm-h', p, 'PERFORMANCE');
     const all = AIRCRAFT_TYPES.map((x) => SPECS[x]);
     // (two to a row, so the panel fits a laptop screen without cutting rows off)
@@ -700,6 +730,74 @@ export class MainMenu {
     button('PAINT SHOP ▸', 'mm-pill', acts, () => this.cb.onCustomize(t));
   }
 
+  /** The custom build's hardpoints, left wingtip to right: one menu per rail, pylon or bay station. */
+  private renderBuilder(p: HTMLElement): void {
+    const t = this.cfg.aircraft;
+    const s = getSpec(t);
+    const build = findLoadout(s, BUILD_ID)!.stores;
+    const change = (next: Build, note: string) => {
+      saveBuild(s, next);
+      this.buildNote = note;
+      this.cb.onSelectJet(t, BUILD_ID);
+      // (the panel is drawn again: keep it scrolled where it was)
+      const top = this.left.scrollTop;
+      this.render();
+      this.left.scrollTop = top;
+    };
+    const head = el('div', 'mm-hp-head', p);
+    button('◂ JETS', 'mm-pill', head, () => {
+      this.building = false;
+      this.render();
+    });
+    el('div', 'mm-h mm-hp-title', head, `${BUILD_NAME} · ${s.shortName.toUpperCase()}`);
+    el('div', 'mm-note mm-hp-sum', p, `${summary(build)} · ${Math.round(buildMass(build)).toLocaleString('en-US')} kg of stores`);
+    const tools = el('div', 'mm-hp-tools', p);
+    const mir = button(`MIRROR LEFT / RIGHT: ${this.mirrorBuild ? 'ON' : 'OFF'}`, 'mm-pill' + (this.mirrorBuild ? ' on' : ''), tools, () => {
+      this.mirrorBuild = !this.mirrorBuild;
+      this.render();
+    });
+    mir.title = 'A change on one wing is made on the other wing too';
+    const from = el('select', 'mm-hp-from', tools) as HTMLSelectElement;
+    el('option', '', from, 'START FROM…').setAttribute('value', '');
+    for (const l of s.loadouts) el('option', '', from, l.name.split('—')[0].trim()).setAttribute('value', l.id);
+    from.addEventListener('change', () => {
+      const l = s.loadouts.find((x) => x.id === from.value);
+      if (l) change({ ...l.stores }, `Started from ${l.name.split('—')[0].trim()}.`);
+    });
+    button('CLEAR ALL', 'mm-pill', tools, () => change({}, ''));
+    if (this.buildNote) el('div', 'mm-note mm-hp-msg', p, this.buildNote);
+    for (const h of hardpoints(s)) {
+      const card = el('div', 'mm-hp', p);
+      el('div', 'mm-hp-n', card, h.name);
+      for (const d of h.stations) {
+        const row = el('label', 'mm-hp-r', card);
+        el('span', 'mm-hp-k', row, railName(s, d) || (d.mount === 'internal' ? 'WEAPONS BAY' : d.mount === 'rail' ? 'RAIL' : d.mount === 'conformal' ? 'CONFORMAL' : 'PYLON'));
+        const sel = el('select', 'mm-hp-s', row) as HTMLSelectElement;
+        el('option', '', sel, '— EMPTY —').setAttribute('value', '');
+        const others: Build = { ...build };
+        delete others[d.id];
+        for (const st of offered(s, d)) {
+          const o = el('option', '', sel, storeName(st)) as HTMLOptionElement;
+          o.value = st;
+          // (a lower rail with no missile above it cannot be loaded; anything in the way of a store comes off when it goes on)
+          const why = blocker(s, others, d.id, st);
+          if (why && why.startsWith('needs')) {
+            o.disabled = true;
+            o.textContent = `${storeName(st)} (${why})`;
+          }
+        }
+        sel.value = build[d.id] ?? '';
+        sel.addEventListener('change', () => {
+          const r = place(s, build, d.id, (sel.value || null) as StoreType | null, this.mirrorBuild);
+          const gone: Build = {};
+          for (const id of r.removed) gone[id] = build[id];
+          change(r.build, r.removed.length ? `Took off ${summary(gone)} to make room.` : '');
+        });
+      }
+    }
+    el('div', 'mm-note', p, 'Each station offers what its real pylon, rail or bay carries, of the missiles this jet fires, its fuel tanks and its bombs. Saved for this jet, and flown wherever you pick the loadout (AIRSTRIKE flies its own strike load).');
+  }
+
   /** the fighter to go back to when leaving the SR-71 */
   private lastFighter: AircraftType = 'F15EX';
 
@@ -724,7 +822,8 @@ export class MainMenu {
     if (!jetAllowedIn(t, this.cfg.mode)) this.cfg.mode = t === 'SR71' ? 'recon' : 'free';
     this.cfg.aircraft = t;
     const s = getSpec(t);
-    if (!s.loadouts.find((l) => l.id === this.cfg.loadoutId)) this.cfg.loadoutId = s.loadouts[0].id;
+    if (!findLoadout(s, this.cfg.loadoutId)) this.cfg.loadoutId = s.loadouts[0].id;
+    this.buildNote = '';
     // the duel opponent can never be the same type as the player
     const enemies = typesForRules(enemyTypesFor(t), this.cfg.duelRules);
     if (!enemies.includes(this.cfg.enemyType)) this.cfg.enemyType = enemies[0];

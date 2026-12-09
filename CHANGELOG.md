@@ -4,6 +4,15 @@ Every update gets a version number and notes here. The game shows the same
 notes under **NOTES** in each menu: the air combat menu lists the air combat
 updates and the space menu the space updates.
 
+## v7.16.0 (2026-12-09)
+
+### Air Combat: Build your own loadout
+
+- **New: Build your own loadout**
+  - HANGAR -> CUSTOM BUILD: choose what hangs on each hardpoint of your jet, rail by rail and pylon by pylon, from what that station really carries: missiles, fuel tanks or bombs. Mirror both wings at once, start from any preset, and the jet in the hangar shows it as you go. Saved for each jet.
+- **Improved: Your loadout is remembered**
+  - Each jet comes back with the loadout you last flew it with, after the game is reloaded too.
+
 ## v7.15.35 (2026-12-05)
 
 ### Air Combat: No more freezes in a furball

@@ -3,6 +3,7 @@
 import { detectTier } from './gpuTier';
 import { defaultInputSettings, InputSettings, DEFAULT_BINDINGS, Action } from './input';
 import type { TimeOfDay } from '../render/environment';
+import type { StoreType } from '../aircraft/specs';
 
 export interface GameSettings {
   graphics: GraphicsOptions;
@@ -25,6 +26,8 @@ export interface GameSettings {
   input: InputSettings;
   lastAircraft: string;
   lastLoadout: Record<string, string>;
+  /** the player's custom loadout for each jet: station id -> store (see aircraft/loadoutBuilder.ts) */
+  customLoadouts: Record<string, Record<string, StoreType>>;
 }
 
 export type Tier = 'low' | 'medium' | 'high' | 'ultra';
@@ -126,6 +129,7 @@ export function defaultSettings(): GameSettings {
     input: defaultInputSettings(),
     lastAircraft: 'F15EX',
     lastLoadout: {},
+    customLoadouts: {},
   };
 }
 
@@ -138,6 +142,14 @@ function merge<T>(base: T, over: unknown): T {
     else if (v !== undefined && typeof v === typeof b) out[k] = v;
   }
   return out as T;
+}
+
+/** a saved map keyed by jet type, with only the entries that pass `ok` (a missing or broken map: empty) */
+export function perJet<T>(m: unknown, ok: (v: unknown) => v is T): Record<string, T> {
+  const out: Record<string, T> = {};
+  if (!m || typeof m !== 'object' || Array.isArray(m)) return out;
+  for (const [k, v] of Object.entries(m as Record<string, unknown>)) if (ok(v)) out[k] = v;
+  return out;
 }
 
 /** Pick the starting preset for this device (once). */
@@ -182,6 +194,9 @@ export function loadSettings(): GameSettings {
     }
     const saved = JSON.parse(raw);
     const s = merge(d, saved);
+    // (merge keeps only the keys the defaults have, so the per-jet maps came back empty: copied over as they are)
+    s.lastLoadout = perJet(saved?.lastLoadout, (v): v is string => typeof v === 'string');
+    s.customLoadouts = perJet(saved?.customLoadouts, (v): v is Record<string, StoreType> => !!v && typeof v === 'object' && !Array.isArray(v) && Object.values(v).every((x) => typeof x === 'string'));
     fitToDevice(s, false);
     s.gameplay.labels = labelsSetting(s.gameplay.labels);
     // the flaps took F from the cockpit / chase toggle: keys saved before the flaps existed

@@ -32,6 +32,7 @@ import { applyMap, loadMapChoice } from './world/maps';
 import { refreshGciSites } from './game/teamPicture';
 import { activeMap } from './world/islands';
 import { jetAllowedIn, AIRCRAFT_TYPES } from './aircraft/specs';
+import { useBuilds } from './aircraft/loadoutBuilder';
 import type { AircraftType } from './aircraft/specs';
 import { MultiplayerScreen, connectTo, JoinRequest } from './ui/menu/multiplayerScreen';
 import { setPendingJoin, takePendingJoin, loadNetPrefs, wakeOfficialServers, pendingJoinHash, multiplayerOn } from './net/servers';
@@ -64,6 +65,8 @@ async function boot(): Promise<void> {
   refreshGciSites();
   const app = document.getElementById('app')!;
   const settings = loadSettings();
+  // (the hangar's custom loadouts are kept with the settings, saved as they are changed)
+  useBuilds(settings.customLoadouts, () => saveSettings(settings));
   // the pilot XP / level system was removed: drop its saved data
   try {
     localStorage.removeItem('triad.progress.v1');
