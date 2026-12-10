@@ -100,7 +100,9 @@ export class HeadModel {
     const qDot = dt > 0 ? (fm.qRate - this.lastQ) / dt : 0;
     this.lastP = fm.pRate;
     this.lastQ = fm.qRate;
-    let tRoll = -clamp(pDot * 0.012, -0.09, 0.09);
+    // (pRate is positive rolling right, the head's roll positive to the left: left behind by a right roll is +.
+    // It had a minus: the head ran ahead of the jet, then was thrown past the level it was settling to as the roll stopped)
+    let tRoll = clamp(pDot * 0.012, -0.09, 0.09);
     let tPitch = -clamp(qDot * 0.01, -0.05, 0.05);
     let tYaw = 0;
     if (!freeLook && !fm.onGround) {

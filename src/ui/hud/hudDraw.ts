@@ -2,10 +2,12 @@
 // projected through the live camera, so the HUD is conformal (collimated)
 // in the cockpit at any FOV and remains correct while looking around.
 
+import { GHOST_GAP, ladderAnchor, reach } from './ladder';
 import { MISSILES, weaponCode, weaponShort, isBomb } from '../../weapons/weaponSpecs';
 import * as THREE from 'three';
 import { ROUND_LIFE } from '../../weapons/gun';
 import type { Game } from '../../game/game';
+import { BELOW_RIM, Blanking, Box, COMEBACK_PX, COMEBACK_RAD, Rim, SCREEN_GAP, belowRim, boxTouches, cockpitRim, textBox } from './helmet';
 import type { Aircraft } from '../../aircraft/aircraft';
 import { DEG, NM, FT, KT } from '../../core/constants';
 import { clamp, dirFromHeadingPitch, wrap360, bearingXZ } from '../../core/math';
@@ -14,12 +16,16 @@ import { AIRFIELDS, toRunwayLocal } from '../../world/islands';
 import { ONSPEED_AOA, fmtTtg, missionObjective } from '../../avionics/nav';
 import { hostile, RULES } from '../../game/rules';
 import { nearestCarrier } from '../../world/carriers';
+import { DropHold, HudColumn, HudLine, cueHeight, placeColumns } from './hudColumns';
 
 const GREEN = '#6cff9a';
 const GREEN_DIM = 'rgba(108,255,154,0.55)';
 const RED = '#ff5a48';
 const AMBER = '#ffc94a';
 const WHITE = '#f0f6ff';
+
+/** px at the glass's right edge, under the altitude box, kept for the launch zone scale while it shows */
+const ZONE_GUTTER = 18;
 
 const _v = new THREE.Vector3();
 const _v2 = new THREE.Vector3();
@@ -36,6 +42,10 @@ export class HudPainter {
   w = 1;
   h = 1;
   private losCache = new Map<number, { t: number; ok: boolean }>();
+  /** while the cockpit HUD is drawn: the jet's own axes on screen (turned round the nose), which project() answers in */
+  private frame: { x: number; y: number; cos: number; sin: number } | null = null;
+  /** the HUD lines left out for want of glass, left and right, kept steady */
+  private drops = [new DropHold(), new DropHold()];
 
   constructor(
     readonly canvas: HTMLCanvasElement,
@@ -61,7 +71,10 @@ export class HudPainter {
     const front = _v2.z < 0;
     const x = (_v.x * 0.5 + 0.5) * this.w;
     const y = (-_v.y * 0.5 + 0.5) * this.h;
-    return { x, y, front, on: front && x >= 0 && x <= this.w && y >= 0 && y <= this.h };
+    const on = front && x >= 0 && x <= this.w && y >= 0 && y <= this.h;
+    const f = this.frame;
+    if (f) return { x: f.x + (x - f.x) * f.cos + (y - f.y) * f.sin, y: f.y - (x - f.x) * f.sin + (y - f.y) * f.cos, front, on };
+    return { x, y, front, on };
   }
 
   projectDir(cam: THREE.PerspectiveCamera, dir: THREE.Vector3): ScreenPt {
@@ -331,6 +344,7 @@ export class HudPainter {
   drawCockpit(g: Game): void {
     // a jet without a head-up display (the X-15) flies on its panel instruments
     if (g.cockpitView.active?.layout.hud.style === 'none') return;
+    this.frame = null;
     const p = g.player!;
     const cam = g.renderer.camera;
     const c = this.ctx;
@@ -338,6 +352,13 @@ export class HudPainter {
     const pxr = this.pxPerRad(cam);
     const bore = this.projectDir(cam, fm.fwd);
     if (!bore.front) return;
+    // the glass as it shows on screen (for the carrier's ball, beside it)
+    const onScreen = this.glassOutline(g, cam);
+    // the head tilts against the jet in a turn, and the glass with it: the HUD is drawn in the jet's own axes,
+    // turned round the nose, so its text and boxes lean with the glass (the conformal symbols land where they did)
+    const side = this.projectDir(cam, _v3.copy(fm.fwd).addScaledVector(fm.right, 0.02).normalize());
+    const tilt = Math.atan2(side.y - bore.y, side.x - bore.x);
+    this.frame = { x: bore.x, y: bore.y, cos: Math.cos(tilt), sin: Math.sin(tilt) };
     let halfW = pxr * Math.tan(11.5 * DEG);
     let top = bore.y - pxr * Math.tan(6.5 * DEG);
     let bot = bore.y + pxr * Math.tan(14 * DEG);
@@ -354,6 +375,9 @@ export class HudPainter {
       halfW = Math.max(20, Math.min(halfW, bore.x - left, right - bore.x));
     }
     c.save();
+    c.translate(bore.x, bore.y);
+    c.rotate(tilt);
+    c.translate(-bore.x, -bore.y);
     c.strokeStyle = GREEN;
     c.fillStyle = GREEN;
     c.lineWidth = 1.5;
@@ -389,8 +413,9 @@ export class HudPainter {
     const fpx = clamp(fp.x, left, right), fpy = clamp(fp.y, top, bot);
     this.fpm(fpx, fpy);
 
-    // pitch ladder
-    const vHdg = Math.atan2(vdir.x, -vdir.z) / DEG;
+    // pitch ladder: slid along the horizon to stay on the glass in a hard turn (ladder.ts)
+    const lad = this.ladderLine(cam, fm, bore, fpx, fpy, glass ?? [left, top, right, top, right, bot, left, bot]);
+    const vHdg = lad.hdg;
     const pitchNow = fm.pitchAngle;
     const k0 = Math.ceil((pitchNow - 30) / 5) * 5;
     for (let k = k0; k <= pitchNow + 30 && k <= 90; k += 5) {
@@ -423,6 +448,7 @@ export class HudPainter {
       c.restore();
     }
     c.setLineDash([]);
+    if (glass) this.ghostHorizon(cam, lad, fm.pitchAngle, glass);
 
     // heading tape
     const hdg = fm.heading;
@@ -452,24 +478,43 @@ export class HudPainter {
       else c.stroke();
     }
 
-    // speed & altitude boxes
-    const midY = by + 10;
-    const cas = Math.round(fm.cas / KT);
-    c.strokeRect(left - 2, midY - 10, 52, 20);
-    this.text(String(cas), left + 46, midY, GREEN, 15, 'right', true);
-    this.text(`M ${fm.mach.toFixed(2)}`, left, midY + 22, GREEN, 12);
-    this.text(`G ${fm.nz.toFixed(1)}`, left, midY + 38, fm.nz > p.spec.gLimit - 0.3 ? AMBER : GREEN, 12);
-    this.text(`α ${(fm.alpha / DEG).toFixed(1)}`, left, midY + 54, GREEN, 12);
-    if (g.gOverride) this.text(p.spec.tvcDeg > 0 ? 'SMV · TVC' : 'G LIM OVRD', left, midY + 70, AMBER, 11);
+    // speed & altitude boxes, and the two columns of text: moved up and thinned out when the glass runs short
+    // below the nose (a hard pull), never over each other (hudColumns.ts)
     const alt = Math.round(fm.pos.y / FT);
     const altS = alt >= 1000 ? `${Math.floor(alt / 1000)},${String(alt % 1000).padStart(3, '0')}` : String(alt);
+    const lines = this.weaponLines(p);
+    const lcol: HudColumn = {
+      upper: [
+        { s: `M ${fm.mach.toFixed(2)}`, color: GREEN, size: 12, dy: 22, keep: 3 },
+        { s: `G ${fm.nz.toFixed(1)}`, color: fm.nz > p.spec.gLimit - 0.3 ? AMBER : GREEN, size: 12, dy: 38, keep: 7 },
+        { s: `α ${(fm.alpha / DEG).toFixed(1)}`, color: GREEN, size: 12, dy: 54, keep: 4 },
+      ],
+      lower: lines.left,
+    };
+    if (g.gOverride) lcol.upper.push({ s: p.spec.tvcDeg > 0 ? 'SMV · TVC' : 'G LIM OVRD', color: AMBER, size: 11, dy: 70, keep: 6 });
+    const rcol: HudColumn = { upper: [], lower: lines.right };
+    if (fm.agl < 5000 * FT) rcol.upper.push({ s: `R ${Math.round(fm.agl / FT)}`, color: fm.agl < 150 ? AMBER : GREEN, size: 12, dy: 22, keep: 7 });
+    rcol.upper.push({ s: `${Math.round(fm.vs / FT * 60 / 100) * 100}`, color: GREEN_DIM, size: 11, dy: 38, keep: 4 });
+    if (nav) {
+      const sp = nav.current;
+      rcol.upper.push({ s: `${sp.num} ${sp.short}`, color: GREEN, size: 11, dy: 58, keep: 2 });
+      rcol.upper.push({ s: `${(nav.rangeTo(fm.pos.x, fm.pos.z) / NM).toFixed(1)} ${fmtTtg(nav.fuelPlan(p).ttgSec)}`, color: GREEN, size: 11, dy: 72, keep: 3 });
+    }
+    // (under the heading tape's caret, with the box's own half height)
+    const now = performance.now();
+    const placed = placeColumns(by + 10, top + 18, bot, lcol, rcol, (side, k) => this.drops[side].step(k, now));
+    const midY = placed.boxY;
+    c.strokeRect(left - 2, midY - 10, 52, 20);
+    this.text(String(Math.round(fm.cas / KT)), left + 46, midY, GREEN, 15, 'right', true);
     c.strokeRect(right - 62, midY - 10, 64, 20);
     this.text(altS, right, midY, GREEN, 15, 'right', true);
-    if (fm.agl < 5000 * FT) this.text(`R ${Math.round(fm.agl / FT)}`, right, midY + 22, fm.agl < 150 ? AMBER : GREEN, 12, 'right');
-    this.text(`${Math.round(fm.vs / FT * 60 / 100) * 100}`, right, midY + 38, GREEN_DIM, 11, 'right');
+    for (const l of placed.left) this.text(l.line.s, left, l.y, l.line.color, l.line.size);
+    // (the launch zone scale has the right edge to itself: it used to run through this column)
+    const zone = this.hudTarget(p) !== null && p.selectedWeapon !== 'GUN';
+    for (const l of placed.right) this.text(l.line.s, zone ? right - ZONE_GUTTER : right, l.y, l.line.color, l.line.size, 'right');
 
-    // weapon & target block
-    this.weaponBlock(g, p, left, bot - 34, right, bot - 34, bx, by, cam, fpx, fpy);
+    // target, launch zone, seeker and gun symbols
+    this.weaponSymbols(p, right, bx, by, midY + 16, bot, cam);
 
     // ground collision "break X"
     const tti = fm.vel.y < -5 ? fm.agl / -fm.vel.y : Infinity;
@@ -481,27 +526,62 @@ export class HudPainter {
       c.lineWidth = 1.5;
     }
 
-    // steerpoint: conformal diamond and distance / time-to-go
+    // steerpoint: conformal diamond (its name, distance and time-to-go are in the right column)
     if (nav) {
       const sp = nav.current;
       _v2.set(sp.x, sp.elev, sp.z);
       const spt = this.project(cam, _v2.clone());
       if (spt.front) this.diamond(spt.x, spt.y, 7);
-      const dist = nav.rangeTo(fm.pos.x, fm.pos.z) / NM;
-      const plan = nav.fuelPlan(p);
-      this.text(`${sp.num} ${sp.short}`, right, midY + 58, GREEN, 11, 'right');
-      this.text(`${dist.toFixed(1)} ${fmtTtg(plan.ttgSec)}`, right, midY + 72, GREEN, 11, 'right');
-      if (plan.belowBingo) this.text('BINGO', bx, top + 18, Math.floor(performance.now() / 400) % 2 ? AMBER : GREEN, 14, 'center', true);
+      if (nav.fuelPlan(p).belowBingo) this.text('BINGO', bx, top + 18, Math.floor(performance.now() / 400) % 2 ? AMBER : GREEN, 14, 'center', true);
     }
 
     // landing aids: ILS needles and the AoA bracket
     if (fm.gearPos > 0.5 && !fm.onGround) this.approachCues(g, p, bx, by, fpx, fpy, halfW, top);
     c.restore();
+    this.frame = null;
     // carrier: the meatball and line-up, as a repeater just left of the glass, so it never
     // sits on top of the HUD's own speed / G / weapon text
     let gx = left;
-    if (glass) for (let i = 0; i < glass.length; i += 2) gx = Math.min(gx, glass[i]);
+    if (onScreen) for (let i = 0; i < onScreen.length; i += 2) gx = Math.min(gx, onScreen[i]);
     this.carrierBall(p, Math.max(46, gx - 44), by + 10);
+  }
+
+  /**
+   * The upright line the ladder's rungs stand on: the flight path marker's, moved in far enough for a rung to fit.
+   * `x`, `y`: its middle on screen; `ang`: how the horizon leans there; `hdg`: the heading it stands at.
+   */
+  private ladderLine(cam: THREE.PerspectiveCamera, fm: Aircraft['fm'], bore: ScreenPt, fpx: number, fpy: number, glass: number[]): { x: number; y: number; ang: number; hdg: number } {
+    const hdg = Math.atan2(fm.fwd.x, -fm.fwd.z) / DEG;
+    const pitch = Math.asin(clamp(fm.fwd.y, -1, 1)) / DEG;
+    const a = this.projectDir(cam, dirFromHeadingPitch(hdg - 2, pitch)), b = this.projectDir(cam, dirFromHeadingPitch(hdg + 2, pitch));
+    const ang = Math.atan2(b.y - a.y, b.x - a.x);
+    const at = ladderAnchor(fpx, fpy, ang, glass);
+    // the direction seen at that point, from how the jet's own axes lie on screen
+    const e = 0.05;
+    const r = this.projectDir(cam, _v3.copy(fm.fwd).addScaledVector(fm.right, e)), u = this.projectDir(cam, _v3.copy(fm.fwd).addScaledVector(fm.up, e));
+    const rx = r.x - bore.x, ry = r.y - bore.y, ux = u.x - bore.x, uy = u.y - bore.y;
+    const det = rx * uy - ry * ux;
+    const dx = at.x - bore.x, dy = at.y - bore.y;
+    const d = _v3.copy(fm.fwd).addScaledVector(fm.right, (e * (dx * uy - dy * ux)) / det).addScaledVector(fm.up, (e * (rx * dy - ry * dx)) / det);
+    return { x: at.x, y: at.y, ang, hdg: Math.atan2(d.x, -d.z) / DEG };
+  }
+
+  /** With the horizon off the glass: a short dashed line at the edge it is beyond, level with it. */
+  private ghostHorizon(cam: THREE.PerspectiveCamera, lad: { x: number; y: number; ang: number; hdg: number }, pitch: number, glass: number[]): void {
+    const c = this.ctx;
+    // towards the horizon: down the ladder when the nose is above it
+    const s = pitch >= 0 ? 1 : -1;
+    const nx = -Math.sin(lad.ang) * s, ny = Math.cos(lad.ang) * s;
+    const room = reach(lad.x, lad.y, nx, ny, glass) - GHOST_GAP;
+    const h = this.projectDir(cam, dirFromHeadingPitch(lad.hdg, 0));
+    if (!Number.isFinite(room) || (h.front && (h.x - lad.x) * nx + (h.y - lad.y) * ny <= room)) return;
+    c.save();
+    c.translate(lad.x + nx * room, lad.y + ny * room);
+    c.rotate(lad.ang);
+    c.setLineDash([6, 4]);
+    this.line(-70, 0, -26, 0);
+    this.line(26, 0, 70, 0);
+    c.restore();
   }
 
   /**
@@ -594,9 +674,15 @@ export class HudPainter {
     this.text(state, ex - 6, ey - 20, state === 'ON SPEED' ? GREEN : AMBER, 10, 'right');
   }
 
+  /** the helmet display's symbols fading out where they may not be, and the rim of the cockpit it was last drawn in */
+  private blanking = new Blanking();
+  private rim: Rim | null = null;
+  private rimOf: object | null = null;
+
   /**
    * Helmet-mounted display (JHMCS / Striker II): symbology fixed to the
-   * pilot's view while looking off-boresight. Blanked over the HUD.
+   * pilot's view while looking off-boresight. Blanked over the HUD, and
+   * while the pilot looks down into the cockpit; never over a screen (helmet.ts).
    */
   drawHmd(g: Game): void {
     const p = g.player;
@@ -616,6 +702,31 @@ export class HudPainter {
     c.lineWidth = 1.5;
     c.shadowColor = 'rgba(80,255,140,0.6)';
     c.shadowBlur = 3;
+    // what it must keep clear of: the screens, and everything below the cockpit's rim
+    const now = performance.now();
+    const screens = this.screenOutlines(g, cam);
+    const onScreen = (b: Box, gap: number) => screens.some((q) => boxTouches(b, q, gap));
+    const inside = this.belowRim(g, cam, p.headLos);
+    const ret: Box = { x0: cx - 28, y0: cy - 28, x1: cx + 28, y1: cy + 28 };
+    const all = this.blanking.step('all', inside > BELOW_RIM || onScreen(ret, 0), inside < BELOW_RIM - COMEBACK_RAD && !onScreen(ret, COMEBACK_PX), now);
+    // lines stop at a screen's edge; a text that would lie on one is left out whole
+    for (const q of screens) {
+      c.beginPath();
+      c.rect(0, 0, this.w, this.h);
+      c.moveTo(q[0], q[1]);
+      for (let k = 2; k < q.length; k += 2) c.lineTo(q[k], q[k + 1]);
+      c.closePath();
+      c.clip('evenodd');
+    }
+    const put = (key: string, s: string, x: number, y: number, color: string, size: number, align: 'left' | 'right' | 'center', bold = false) => {
+      const b = textBox(s, x, y, size, align);
+      const a = all * this.blanking.step(key, onScreen(b, SCREEN_GAP), !onScreen(b, SCREEN_GAP + COMEBACK_PX), now);
+      if (a <= 0.01) return;
+      c.globalAlpha = a;
+      this.text(s, x, y, color, size, align, bold);
+      c.globalAlpha = all;
+    };
+    c.globalAlpha = all;
     // aiming reticle
     this.circle(cx, cy, 16);
     for (const [dx, dy] of [
@@ -630,20 +741,20 @@ export class HudPainter {
       c.setLineDash([6, 6]);
       this.circle(cx, cy, r9);
       c.setLineDash([]);
-      this.text(p.seekerTarget ? 'SEEKER LOCK' : 'SEEKER SEARCH', cx, cy + r9 + 14, p.seekerTarget ? col : GREEN_DIM, 12, 'center', true);
+      put('seeker', p.seekerTarget ? 'SEEKER LOCK' : 'SEEKER SEARCH', cx, cy + r9 + 14, p.seekerTarget ? col : GREEN_DIM, 12, 'center', true);
     }
     // data around the reticle
     const hdgLos = (Math.atan2(p.headLos.x, -p.headLos.z) / DEG + 360) % 360;
     const elLos = Math.asin(clamp(p.headLos.y, -1, 1)) / DEG;
-    this.text(String(Math.round(hdgLos) % 360).padStart(3, '0'), cx, cy + 118, col, 15, 'center', true);
-    this.text(`${elLos >= 0 ? '+' : ''}${elLos.toFixed(0)}°`, cx, cy + 136, GREEN_DIM, 12, 'center');
-    this.text(String(Math.round(fm.cas / KT)), cx - 120, cy, col, 15, 'right', true);
-    this.text(`${Math.round(fm.pos.y / FT / 100) * 100}`, cx + 120, cy, col, 15, 'left', true);
-    this.text(`${fm.nz.toFixed(1)}G`, cx - 120, cy + 20, fm.nz > p.spec.gLimit - 0.3 ? AMBER : GREEN_DIM, 12, 'right');
+    put('hdg', String(Math.round(hdgLos) % 360).padStart(3, '0'), cx, cy + 118, col, 15, 'center', true);
+    put('el', `${elLos >= 0 ? '+' : ''}${elLos.toFixed(0)}°`, cx, cy + 136, GREEN_DIM, 12, 'center');
+    put('cas', String(Math.round(fm.cas / KT)), cx - 120, cy, col, 15, 'right', true);
+    put('alt', `${Math.round(fm.pos.y / FT / 100) * 100}`, cx + 120, cy, col, 15, 'left', true);
+    put('g', `${fm.nz.toFixed(1)}G`, cx - 120, cy + 20, fm.nz > p.spec.gLimit - 0.3 ? AMBER : GREEN_DIM, 12, 'right');
     const w = p.selectedWeapon;
-    this.text(w === 'GUN' ? `GUN ${p.gunAmmo}` : `${weaponCode(w)} ${p.countOf(w)}`, cx + 120, cy + 20, GREEN_DIM, 12, 'left');
+    put('wpn', w === 'GUN' ? `GUN ${p.gunAmmo}` : `${weaponCode(w)} ${p.countOf(w)}`, cx + 120, cy + 20, GREEN_DIM, 12, 'left');
     const name = p.type === 'TYPHOON' ? 'STRIKER II' : p.type === 'F15EX' ? 'JHMCS II' : p.type === 'SU35' || p.type === 'MIG31' || p.type === 'SU57' ? 'NSTs-T' : p.type === 'RAFALE' ? 'SCORPION' : p.type === 'GRIPEN' ? 'TARGO II' : p.type === 'J20' ? 'HMD' : 'JHMCS';
-    this.text(name, cx, cy - 118, GREEN_DIM, 11, 'center');
+    put('name', name, cx, cy - 118, GREEN_DIM, 11, 'center');
     // nose cue: where the jet is pointing
     const nose = this.projectDir(cam, fm.fwd);
     let ax = nose.x - cx, ay = nose.y - cy;
@@ -663,13 +774,15 @@ export class HudPainter {
     c.closePath();
     c.stroke();
     c.restore();
-    this.text(`NOSE ${Math.round(offDeg)}°`, cx + Math.cos(a) * rr, cy + Math.sin(a) * rr - 14, GREEN_DIM, 11, 'center');
-    // helmet cue: the target look-and-lock would take
+    put('nose', `NOSE ${Math.round(offDeg)}°`, cx + Math.cos(a) * rr, cy + Math.sin(a) * rr - 14, GREEN_DIM, 11, 'center');
+    c.globalAlpha = 1;
+    // helmet cue: the target look-and-lock would take (also while the rest is blanked, if the target itself is in view)
     if (!p.lockedTarget) {
       const t = p.helmetTarget(g.sim, p.headLos);
       if (t) {
         const tp = this.project(cam, t.fm.pos);
-        if (tp.front) {
+        const cue: Box = { x0: tp.x - 20, y0: tp.y - 12, x1: tp.x + 20, y1: tp.y + 30 };
+        if (tp.front && !onScreen(cue, 0) && this.belowRim(g, cam, _v3.subVectors(t.fm.pos, cam.position).normalize()) < BELOW_RIM) {
           c.setLineDash([3, 3]);
           c.strokeRect(tp.x - 12, tp.y - 12, 24, 24);
           c.setLineDash([]);
@@ -678,6 +791,40 @@ export class HudPainter {
       }
     }
     c.restore();
+  }
+
+  /** How far (rad) below the cockpit's rim a world direction from the pilot's eyes points (outside the cockpit: never). */
+  private belowRim(g: Game, cam: THREE.PerspectiveCamera, dir: THREE.Vector3): number {
+    const ck = g.cockpitView.active;
+    const p = g.player;
+    if (!ck || !p) return -Infinity;
+    if (this.rimOf !== ck) {
+      this.rimOf = ck;
+      this.rim = cockpitRim(ck.layout, ck.eye, ck.v.canopySections);
+    }
+    const inv = p.fm.quat.clone().invert();
+    const at = cam.position.clone().sub(p.fm.pos).applyQuaternion(inv).sub(ck.eye);
+    return belowRim(this.rim!, at, dir.clone().applyQuaternion(inv));
+  }
+
+  /** The cockpit's screens as outlines on the window, those in view. */
+  private screenOutlines(g: Game, cam: THREE.PerspectiveCamera): number[][] {
+    const ck = g.cockpitView.active;
+    const p = g.player;
+    const out: number[][] = [];
+    if (!ck || !p) return out;
+    const win: Box = { x0: 0, y0: 0, x1: this.w, y1: this.h };
+    for (const { mount, screen } of ck.slots) {
+      const q: number[] = [];
+      for (const [sx, sy] of [[-0.5, 0.5], [0.5, 0.5], [0.5, -0.5], [-0.5, -0.5]]) {
+        _v3.set(sx * mount.sw, sy * mount.sh, 0).applyQuaternion(screen.quaternion).add(screen.position).applyQuaternion(p.fm.quat).add(p.fm.pos);
+        const sp = this.project(cam, _v3);
+        if (!sp.front) break;
+        q.push(sp.x, sp.y);
+      }
+      if (q.length === 8 && boxTouches(win, q)) out.push(q);
+    }
+    return out;
   }
 
   /** Screen outline of the HUD combiner glass, or null outside the cockpit (the shape of the jet's own combiner). */
@@ -711,7 +858,9 @@ export class HudPainter {
       const bh = ufc.sh + 2 * margin;
       edge = -L.glareDrop + 0.07 + (-0.03 + (bh + 0.08) / 2) * Math.cos(0.22);
     }
-    const floor = (edge * h.dist) / zGlare + 0.006;
+    // (seen from where the eyes are: G sinks the head, and the box in front then hides more of the glass)
+    const sink = _v.copy(cam.position).sub(eye).dot(p.fm.up);
+    const floor = sink + ((edge - sink) * h.dist) / zGlare + 0.006;
     for (const c of corners) c[1] = Math.max(c[1], floor);
     const pts: number[] = [];
     for (const [x, y] of corners) {
@@ -749,24 +898,40 @@ export class HudPainter {
     return { l, r, t, b };
   }
 
-  private weaponBlock(g: Game, p: Aircraft, lx: number, ly: number, rx: number, ry: number, bx: number, by: number, cam: THREE.PerspectiveCamera, fpx: number, fpy: number): void {
+  /** the HUD's target: the locked one, or what the IR seeker sees */
+  private hudTarget(p: Aircraft): Aircraft | null {
+    return p.lockedTarget ?? (p.selectedWeapon === p.irMissile ? p.seekerTarget : null) ?? null;
+  }
+
+  /** The lines at the foot of the HUD: the weapon and radar on the left, the target on the right. */
+  private weaponLines(p: Aircraft): { left: HudLine[]; right: HudLine[] } {
     const w = p.selectedWeapon;
-    const sim = g.sim;
-    const c = this.ctx;
     const count = w === 'GUN' ? p.gunAmmo : p.countOf(w);
     const wname = w === 'GUN' ? `GUN ${p.spec.gun.caliberMm}` : weaponShort(w);
-    this.text(`${wname} ${count}`, lx, ly, GREEN, 12);
-    this.text(`${p.radar.mode}${p.radar.lock ? ' STT' : ''}${p.irst?.lock ? ' IRST' : ''}`, lx, ly + 15, GREEN, 11);
-    this.text(`ARM`, lx, ly + 30, GREEN, 11);
+    const left: HudLine[] = [
+      { s: `${wname} ${count}`, color: GREEN, size: 12, keep: 5 },
+      { s: `${p.radar.mode}${p.radar.lock ? ' STT' : ''}${p.irst?.lock ? ' IRST' : ''}`, color: GREEN, size: 11, keep: 2 },
+      { s: 'ARM', color: GREEN, size: 11, keep: 1 },
+    ];
+    const t = this.hudTarget(p);
+    if (!t) return { left, right: [] };
+    const closure = -t.fm.vel.clone().sub(p.fm.vel).dot(t.fm.pos.clone().sub(p.fm.pos).normalize());
+    const right: HudLine[] = [
+      { s: `${(p.distanceTo(t) / NM).toFixed(1)} NM`, color: GREEN, size: 12, keep: 6 },
+      { s: `${Math.round(closure / KT)}C`, color: GREEN, size: 11, keep: 5 },
+      { s: t.spec.shortName.toUpperCase(), color: GREEN, size: 11, keep: 1 },
+    ];
+    return { left, right };
+  }
 
-    const t = p.lockedTarget ?? (w === p.irMissile ? p.seekerTarget : null);
+  /** The target box or locator line, the launch zone, the IR seeker and the gun sight (the HUD's text is weaponLines). */
+  private weaponSymbols(p: Aircraft, rx: number, bx: number, by: number, zoneTop: number, bot: number, cam: THREE.PerspectiveCamera): void {
+    const w = p.selectedWeapon;
+    const c = this.ctx;
+    const t = this.hudTarget(p);
     if (t) {
       const range = p.distanceTo(t);
       const tp = this.project(cam, t.fm.pos);
-      const closure = -t.fm.vel.clone().sub(p.fm.vel).dot(t.fm.pos.clone().sub(p.fm.pos).normalize());
-      this.text(`${(range / NM).toFixed(1)} NM`, rx, ry, GREEN, 12, 'right');
-      this.text(`${Math.round(closure / KT)}C`, rx, ry + 15, GREEN, 11, 'right');
-      this.text(t.spec.shortName.toUpperCase(), rx, ry + 30, GREEN, 11, 'right');
       if (tp.front && Math.abs(tp.x - bx) < 400 && Math.abs(tp.y - by) < 300) {
         // target designator box
         c.strokeRect(tp.x - 11, tp.y - 11, 22, 22);
@@ -780,7 +945,8 @@ export class HudPainter {
       // launch zone scale
       if (w !== 'GUN') {
         const lz = p.launchZoneFor(w, t);
-        const sx = rx - 8, sTop = by - 40, sBot = by + 90;
+        // (from under the altitude box to the foot of the glass, at most 130 px as before)
+        const sx = rx - 8, sTop = zoneTop, sBot = Math.min(bot, zoneTop + 130);
         const maxR = lz.rmax * 1.3;
         const yOf = (r: number) => sBot - (clamp(r, 0, maxR) / maxR) * (sBot - sTop);
         this.line(sx, yOf(lz.rmax), sx, yOf(lz.rmin));
@@ -795,8 +961,8 @@ export class HudPainter {
         c.closePath();
         c.stroke();
         const inRange = range < lz.rmax && range > lz.rmin && (w !== p.irMissile || p.seekerTarget === t);
-        if (inRange && Math.floor(performance.now() / 300) % 2 === 0) this.text('SHOOT', bx, by + 70, GREEN, 15, 'center', true);
-        else if (range < lz.rmin) this.text('MIN RNG', bx, by + 70, AMBER, 13, 'center');
+        if (inRange && Math.floor(performance.now() / 300) % 2 === 0) this.text('SHOOT', bx, cueHeight(by, 70, bot), GREEN, 15, 'center', true);
+        else if (range < lz.rmin) this.text('MIN RNG', bx, cueHeight(by, 70, bot), AMBER, 13, 'center');
       }
     }
 
@@ -833,13 +999,10 @@ export class HudPainter {
           c.arc(px, py, 22, -Math.PI / 2, -Math.PI / 2 + frac * Math.PI * 2);
           c.stroke();
           this.text('•', px, py, GREEN, 10, 'center');
-          if (sol.range < 1300) this.text('IN RNG', bx, by + 88, GREEN, 12, 'center', true);
+          if (sol.range < 1300) this.text('IN RNG', bx, cueHeight(by, 88, bot), GREEN, 12, 'center', true);
         }
       }
     }
-    void sim;
-    void fpx;
-    void fpy;
   }
 
   // -------------------------------------------------------------------------

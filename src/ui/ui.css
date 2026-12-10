@@ -969,6 +969,10 @@ body.touch-mode .weapon-bar { bottom: auto; top: calc(96px + env(safe-area-inset
 #hud.cockpit-clean .hud-left, #hud.cockpit-clean .hud-right { opacity: 0; pointer-events: none; transition: opacity 0.35s; }
 #hud .hud-left, #hud .hud-right { transition: opacity 0.35s; }
 body:has(#hud.cockpit-clean) .wx-widget { opacity: 0; pointer-events: none; }
+/* the weapon bar: a column in the corner the panels leave free (bottom centre it lay on the middle screens of every jet;
+   here on none: tests/air/weaponBar.test.ts). Touch screens keep theirs at the top. */
+body:not(.touch-mode) #hud.cockpit-clean .weapon-bar { left: 10px; transform: none; flex-direction: column; }
+body:not(.touch-mode) #hud.cockpit-clean .wslot { width: 104px; }
 
 /* not getting the graphics card / very low frame rate */
 .perf-warn { position: fixed; top: 16px; left: 50%; transform: translateX(-50%); z-index: 9000; width: min(620px, calc(100vw - 32px)); box-sizing: border-box; padding: 14px 16px 12px; background: rgba(40, 10, 6, 0.94); border: 1px solid #ff7a3d; color: #ffe9dc; font-size: 13px; line-height: 1.45; box-shadow: 0 8px 30px rgba(0, 0, 0, 0.6); }

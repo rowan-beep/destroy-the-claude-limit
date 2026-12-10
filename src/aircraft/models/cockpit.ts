@@ -14,7 +14,7 @@ import { AIRFIELDS, activeMap } from '../../world/islands';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { AirframeVisual } from './visual';
-import { COCKPIT_LAYOUTS, CockpitLayout, DisplayMount } from './cockpitLayouts';
+import { COCKPIT_LAYOUTS, CockpitLayout, DisplayMount, GEAR_PLATE } from './cockpitLayouts';
 import { Section, sectionAt, sectionArch, sectionHalfWidthAt, sectionPoint, loft } from './builder';
 import { consoleTexture, panelTexture, keypadTexture, stripeTexture, legendTexture, cushionTexture, canopyScratchTexture, PanelControl } from './cockpitTextures';
 import { osbPosition } from '../../avionics/draw';
@@ -552,7 +552,7 @@ export class Cockpit {
         if (h < 0.35) continue;
         if (!clear(x, y)) continue;
         if (notch > 0 && Math.abs(x) < 0.15 && y > H - notch - 0.02) continue; // the knee notch
-        if (x < -W + 0.12 && y > H - 0.17) continue; // the gear handle
+        if (Math.abs(x - L.gear.px) < GEAR_PLATE.w / 2 + 0.024 && Math.abs(y - L.gear.py) < GEAR_PLATE.h / 2 + 0.024) continue; // the gear handle
         if (L.panelShape === 'arch' && y < 0.42 * H * Math.pow(Math.abs(x) / W, 2.2) + 0.03) continue;
         out.push({ px: x, py: y, kind: kinds[Math.floor(h * 997) % kinds.length], label: labels[Math.floor(h * 7919) % labels.length] });
       }
@@ -654,7 +654,9 @@ export class Cockpit {
     const heavy = look === 'heavy';
     // projector housing on the glare shield (the low-profile HUD's is slim; a Russian one a big box)
     const bw = h.halfW * (look === 'lphud' ? 1.0 : heavy ? 1.5 : 1.25);
-    const bh = look === 'lphud' ? 0.035 : heavy ? 0.075 : 0.05;
+    // (the big one lower where a control panel stands under the HUD: the box swallowed the foot of its screen)
+    const panelUnder = L.displays.some((d) => d.onGlare && d.px === 0);
+    const bh = look === 'lphud' ? 0.035 : heavy && !panelUnder ? 0.075 : 0.05;
     const box = new THREE.BoxGeometry(bw, bh, heavy ? 0.2 : 0.16);
     box.translate(0, gy + bh / 2 - 0.005, z + 0.02);
     this.addStatic(box, M.dark);
@@ -867,8 +869,7 @@ export class Cockpit {
   }
 
   private buildGear(M: ReturnType<Cockpit['makeMaterials']>): void {
-    const L = this.layout;
-    const px = -L.panelHalfWidth + 0.06, py = L.panelHeight - 0.1;
+    const { px, py } = this.layout.gear;
     // lever pivots on the panel; the handle wheel sits at its end
     const lever = this.gearLever;
     this.placeOnPanel(lever, px, py, 0.01);
@@ -887,20 +888,15 @@ export class Cockpit {
     lever.add(red);
     this.gearRed = { mesh: red, mat: redMat };
     this.root.add(lever);
-    const plate = new THREE.BoxGeometry(0.06, 0.1, 0.008);
+    const plate = new THREE.BoxGeometry(GEAR_PLATE.w, GEAR_PLATE.h, 0.008);
     this.addStatic(this.toPanel(plate, px, py, 0.002), M.dark);
-    // three greens
+    // three greens, across the top of the plate: clear of the handle when it is down, which is when they light
     for (let i = 0; i < 3; i++) {
       const gm = new THREE.MeshStandardMaterial({ color: 0x113311, emissive: 0x22ff44, emissiveIntensity: 0 });
       this.materials.push(gm);
       const g = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.006, 10), gm);
       g.rotation.x = Math.PI / 2;
-      const pp = [
-        [0.045, -0.03],
-        [0.035, -0.045],
-        [0.055, -0.045],
-      ][i];
-      this.placeOnPanel(g, px + pp[0], py - pp[1] - 0.04, 0.01);
+      this.placeOnPanel(g, px + (i - 1) * 0.015, py - 0.041, 0.01);
       g.rotateX(Math.PI / 2);
       this.root.add(g);
       this.gearGreens.push({ mesh: g, mat: gm });
@@ -1002,47 +998,52 @@ export class Cockpit {
     const eye = this.eye;
     const s = this.stick;
     const grip = this.layout.grip ?? 'us';
+    const short = this.layout.stickShort ?? 0;
     s.position.set(0, this.floorY + 0.12, eye.z - 0.36);
     const boot = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.1, 16, 1, true), M.rubber);
     boot.position.y = 0.03;
     this.root.add(boot);
     boot.position.copy(s.position).add(new THREE.Vector3(0, 0.03, 0));
-    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.016, 0.34, 10), M.metal);
-    shaft.position.y = 0.17;
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.016, 0.34 - short, 10), M.metal);
+    shaft.position.y = (0.34 - short) / 2;
     s.add(shaft);
+    // the grip and the hand on it, at the top of the shaft
+    const hand = new THREE.Group();
+    hand.position.y = -short;
+    s.add(hand);
     const gr = new THREE.Mesh(new THREE.CapsuleGeometry(grip === 'classic' ? 0.03 : 0.026, 0.1, 4, 12), M.grip);
     gr.position.set(0, 0.39, -0.01);
     gr.rotation.x = -0.2;
-    s.add(gr);
+    hand.add(gr);
     if (grip === 'ru') {
       // the Russian RUS grip: a head that bends forward over the hand, a big trigger guard under it
       const head = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.035, 0.07), M.grip);
       head.position.set(0, 0.465, -0.03);
       head.rotation.x = 0.35;
-      s.add(head);
+      hand.add(head);
       const guard = new THREE.Mesh(new THREE.TorusGeometry(0.025, 0.004, 6, 12, Math.PI), M.metal);
       guard.rotation.set(0, Math.PI / 2, Math.PI);
       guard.position.set(0, 0.38, -0.045);
-      s.add(guard);
+      hand.add(guard);
     } else if (grip === 'classic') {
       // a 1960s grip: a rounded knob-topped handle
       const knob = new THREE.Mesh(new THREE.SphereGeometry(0.034, 12, 10), M.grip);
       knob.position.set(0, 0.47, -0.02);
-      s.add(knob);
+      hand.add(knob);
     }
     const trig = new THREE.Mesh(new THREE.BoxGeometry(0.01, 0.03, 0.012), M.metal);
     trig.position.set(0, 0.38, -0.04);
-    s.add(trig);
+    hand.add(trig);
     const hat = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.012, 8), M.metal);
     hat.position.set(0, 0.46, -0.02);
-    s.add(hat);
+    hand.add(hat);
     const pickle = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.01, 8), new THREE.MeshStandardMaterial({ color: 0x8a1a12, roughness: 0.5 }));
     pickle.position.set(0.015, 0.455, 0.0);
-    s.add(pickle);
+    hand.add(pickle);
     const glove = new THREE.Mesh(new THREE.SphereGeometry(0.05, 12, 10), M.glove);
     glove.scale.set(0.95, 1.2, 0.9);
     glove.position.set(0.012, 0.39, 0.012);
-    s.add(glove);
+    hand.add(glove);
     this.root.add(s);
   }
 

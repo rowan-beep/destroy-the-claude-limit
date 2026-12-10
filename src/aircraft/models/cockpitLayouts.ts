@@ -56,6 +56,9 @@ export interface CockpitLayout {
   glareLip: number;
   hud: { dist: number; halfW: number; top: number; bottom: number; style: 'single' | 'wide' | 'dual' | 'none' | 'hmd' };
   consoleDrop: number;
+  /** centre of the landing gear handle's plate on the panel (GEAR_PLATE): clear of every display and its bezel,
+   *  and the handle must not stand in front of a screen, up or down (tests/air/gearHandle.test.ts; GUESS: the spots) */
+  gear: { px: number; py: number };
   displays: DisplayMount[];
   /** colours */
   tub: number;
@@ -71,6 +74,8 @@ export interface CockpitLayout {
   lockShoot: boolean;
   /** the control stick: between the knees, or a side-stick on the right console (F-16, F-22, Rafale) */
   stick?: 'center' | 'side';
+  /** how much shorter than usual the centre stick is (m), where a full-length one would stand in front of a screen */
+  stickShort?: number;
   /** the stick grip: US (B-8 style), Russian (RUS), European, the F-16's side grip, or the 1960s grips */
   grip?: 'us' | 'ru' | 'euro' | 'side' | 'classic';
   /** the colour of the stick and throttle grips (the Rafale's are light grey) */
@@ -91,6 +96,9 @@ export interface CockpitLayout {
   /** panels of square lit keys on the glare shield either side of the HUD (the Typhoon's) */
   glareKeys?: boolean;
 }
+
+/** the landing gear handle's plate (m): as narrow as the handle's wheel, to fit beside the MiG-31's dials */
+export const GEAR_PLATE = { w: 0.046, h: 0.1 };
 
 const CANVAS_MFD = 512;
 
@@ -120,6 +128,7 @@ export const COCKPIT_LAYOUTS: Record<AircraftType, CockpitLayout> = {
     lockShoot: false,
     stick: 'center',
     grip: 'us',
+    gear: { px: -0.195, py: 0.335 },
     displays: [
       {
         def: {
@@ -162,6 +171,7 @@ export const COCKPIT_LAYOUTS: Record<AircraftType, CockpitLayout> = {
     hud: { dist: 0.6, halfW: 0.15, top: 0.1, bottom: -0.2, style: 'wide' },
     hudLook: 'heavy',
     consoleDrop: 0.5,
+    stickShort: 0.1, // GUESS: just enough to see the whole lower display over the grip
     tub: 0x3f8c90,
     panel: 0x3b8387,
     console: 0x367a7e,
@@ -174,6 +184,7 @@ export const COCKPIT_LAYOUTS: Record<AircraftType, CockpitLayout> = {
     lockShoot: false,
     stick: 'center',
     grip: 'ru',
+    gear: { px: -0.378, py: 0.17 },
     displays: [
       {
         def: { id: 'mfi-l', kind: 'mfd', w: CANVAS_MFD, h: CANVAS_MFD, hz: 8, portals: [{ x: 0, y: 0, w: CANVAS_MFD, h: CANVAS_MFD, page: 'TSD' }], slots: [0] },
@@ -203,7 +214,7 @@ export const COCKPIT_LAYOUTS: Record<AircraftType, CockpitLayout> = {
       },
       // the control panel under the HUD
       { def: { id: 'pui', kind: 'ufc', w: 512, h: 160, hz: 4 }, px: 0, py: 0.0, sw: 0.1, sh: 0.034, bezel: 'plain', onGlare: true },
-      { def: { id: 'sfd', kind: 'standby', w: 256, h: 256, hz: 15 }, px: 0.37, py: 0.07, sw: 0.06, sh: 0.06, bezel: 'plain' },
+      { def: { id: 'sfd', kind: 'standby', w: 256, h: 256, hz: 15 }, px: 0.37, py: 0.09, sw: 0.06, sh: 0.06, bezel: 'plain' },
       { def: { id: 'cau', kind: 'dwp', w: 256, h: 384, hz: 4 }, px: -0.37, py: 0.32, sw: 0.05, sh: 0.075, bezel: 'plain' },
     ],
   },
@@ -232,6 +243,7 @@ export const COCKPIT_LAYOUTS: Record<AircraftType, CockpitLayout> = {
     lockShoot: false,
     stick: 'center',
     grip: 'euro',
+    gear: { px: -0.33, py: 0.18 },
     displays: [
       {
         def: {
@@ -284,6 +296,7 @@ export const COCKPIT_LAYOUTS: Record<AircraftType, CockpitLayout> = {
     lockShoot: true,
     stick: 'center',
     grip: 'us',
+    gear: { px: -0.35, py: 0.165 },
     displays: [
       {
         def: {
@@ -335,6 +348,7 @@ export const COCKPIT_LAYOUTS: Record<AircraftType, CockpitLayout> = {
     lockShoot: true,
     stick: 'center',
     grip: 'us',
+    gear: { px: -0.185, py: 0.29 },
     displays: [
       {
         def: { id: 'lddi', kind: 'mfd', w: CANVAS_MFD, h: CANVAS_MFD, hz: 8, portals: [{ x: 0, y: 0, w: CANVAS_MFD, h: CANVAS_MFD, page: 'RDR' }], slots: [0] },
@@ -399,6 +413,7 @@ export const COCKPIT_LAYOUTS: Record<AircraftType, CockpitLayout> = {
     lockShoot: false,
     stick: 'side',
     grip: 'side',
+    gear: { px: -0.325, py: 0.22 },
     displays: [
       {
         def: { id: 'mfd-l', kind: 'mfd', w: CANVAS_MFD, h: CANVAS_MFD, hz: 8, portals: [{ x: 0, y: 0, w: CANVAS_MFD, h: CANVAS_MFD, page: 'RDR' }], slots: [0] },
@@ -459,6 +474,7 @@ export const COCKPIT_LAYOUTS: Record<AircraftType, CockpitLayout> = {
     lockShoot: false,
     stick: 'center',
     grip: 'euro',
+    gear: { px: -0.35, py: 0.275 },
     displays: [
       {
         def: { id: 'mhdd-l', kind: 'mfd', w: CANVAS_MFD, h: CANVAS_MFD, hz: 8, portals: [{ x: 0, y: 0, w: CANVAS_MFD, h: CANVAS_MFD, page: 'TSD' }], slots: [0] },
@@ -521,6 +537,7 @@ export const COCKPIT_LAYOUTS: Record<AircraftType, CockpitLayout> = {
     stick: 'side',
     grip: 'side',
     gripColor: 0xb9b5aa,
+    gear: { px: -0.195, py: 0.315 },
     displays: [
       // the head-level display: deep in its hood in the middle
       {
@@ -580,6 +597,7 @@ export const COCKPIT_LAYOUTS: Record<AircraftType, CockpitLayout> = {
     lockShoot: false,
     stick: 'side',
     grip: 'side',
+    gear: { px: -0.195, py: 0.32 },
     displays: [
       {
         def: { id: 'pmfd', kind: 'mfd', w: CANVAS_MFD, h: CANVAS_MFD, hz: 8, portals: [{ x: 0, y: 0, w: CANVAS_MFD, h: CANVAS_MFD, page: 'TSD' }], slots: [1] },
@@ -649,6 +667,7 @@ export const COCKPIT_LAYOUTS: Record<AircraftType, CockpitLayout> = {
     lockShoot: false,
     stick: 'center',
     grip: 'classic',
+    gear: { px: -0.175, py: 0.325 },
     displays: [
       { def: { id: 'adi', kind: 'gauge', gauge: 'adi', w: 256, h: 256, hz: 20, bg: '#8fa3ad' }, px: 0, py: 0.115, sw: 0.12, sh: 0.12, bezel: 'plain' },
       { def: { id: 'mach', kind: 'gauge', gauge: 'mach', w: 256, h: 256, hz: 12, bg: '#8fa3ad' }, px: -0.13, py: 0.12, sw: 0.075, sh: 0.075, bezel: 'plain' },
@@ -691,6 +710,7 @@ export const COCKPIT_LAYOUTS: Record<AircraftType, CockpitLayout> = {
     lockShoot: false,
     stick: 'center',
     grip: 'classic',
+    gear: { px: -0.355, py: 0.255 },
     displays: [
       { def: { id: 'adi', kind: 'gauge', gauge: 'adi', w: 256, h: 256, hz: 20 }, px: 0, py: 0.12, sw: 0.11, sh: 0.11, bezel: 'plain' },
       { def: { id: 'hsi', kind: 'gauge', gauge: 'hdg', w: 256, h: 256, hz: 12 }, px: 0, py: 0.27, sw: 0.1, sh: 0.1, bezel: 'plain' },
@@ -743,6 +763,7 @@ export const COCKPIT_LAYOUTS: Record<AircraftType, CockpitLayout> = {
     lockShoot: false,
     stick: 'center',
     grip: 'ru',
+    gear: { px: -0.393, py: 0.3 },
     displays: [
       // the BM's two colour MFIs, low in the middle
       {
@@ -807,6 +828,7 @@ export const COCKPIT_LAYOUTS: Record<AircraftType, CockpitLayout> = {
     lockShoot: false,
     stick: 'center',
     grip: 'ru',
+    gear: { px: -0.365, py: 0.29 },
     displays: [
       {
         def: { id: 'mfi-l', kind: 'mfd', w: CANVAS_MFD, h: CANVAS_MFD, hz: 8, portals: [{ x: 0, y: 0, w: CANVAS_MFD, h: CANVAS_MFD, page: 'TSD' }], slots: [0] },

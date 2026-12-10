@@ -4,6 +4,29 @@ Every update gets a version number and notes here. The game shows the same
 notes under **NOTES** in each menu: the air combat menu lists the air combat
 updates and the space menu the space updates.
 
+## v7.16.1 (2026-12-10)
+
+### Air Combat: A clearer cockpit
+
+- **Fixed: HUD stays put in turns**
+  - In the cockpit, the horizon line and pitch ladder used to slide off the HUD in a hard turn. They now stay on the glass, and a dashed line shows which way the horizon is when it is out of view.
+- **Improved: Smoother cockpit screens**
+  - The attitude displays, flight gauges and big screens now update up to four times as often, so they no longer jump in a fast roll.
+- **Fixed: Weapon bar off the cockpit screens**
+  - In the cockpit, the weapon bar now stands in the bottom left corner, so it no longer covers the middle screens.
+- **Fixed: Helmet display keeps off the screens**
+  - In the cockpit, the green helmet display used to cover the map and radar when you looked down at them. It now fades out when you look into the cockpit and comes back when you look outside, as the real ones do.
+- **Fixed: Su-57 screens in full view**
+  - In the Su-57 cockpit, the stick no longer stands in front of the lower centre screen, and the control panel under the HUD and the standby display are no longer cut off.
+- **Fixed: Gear handle out of the way**
+  - In the cockpit, the landing gear handle no longer stands in front of the displays. Every jet now has it in a clear spot on the left of the panel, with its three green lights right above it.
+- **Fixed: Steadier cockpit view in rolls**
+  - In the cockpit, your head used to lean the wrong way as a roll began and swing too far when it stopped. It now lags the roll slightly and settles smoothly.
+- **Fixed: The HUD stays readable in hard turns**
+  - In a hard pull the weapon, G and speed readouts on the cockpit HUD used to slide over each other. They now move up the glass and make room, the least important lines stepping aside first, and speed, altitude and G always stay.
+- **Improved: The HUD leans with its glass**
+  - When your head tilts in a turn, the HUD text tilts with the glass it is on. The missile range scale has its own space too, instead of running through the numbers.
+
 ## v7.16.0 (2026-12-09)
 
 ### Air Combat: Build your own loadout

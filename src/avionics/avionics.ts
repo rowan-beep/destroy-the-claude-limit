@@ -22,6 +22,7 @@ import { fcsPage } from './pages/fcsPage';
 import { menuPage } from './pages/menuPage';
 import { drawUfc, drawStandby, drawWarningPanel, drawEfd } from './special';
 import { drawGauge, GaugeId } from './gauges';
+import { FrameWatch, RedrawTimer, plainHz, smoothHz } from './redraw';
 import { audio } from '../audio/audio';
 
 export const PAGES: Record<PageId, MfdPage> = {
@@ -71,7 +72,7 @@ export interface DisplayDef {
   w: number;
   h: number;
   portals?: PortalDef[];
-  /** redraws per second */
+  /** redraws per second (at least: redraw.ts) */
   hz?: number;
   /** keyboard cycling slot (0 = left, 1 = centre, 2 = right), per portal */
   slots?: number[];
@@ -102,13 +103,15 @@ export class MfdDisplay {
   readonly texture: THREE.CanvasTexture;
   readonly pen: Pen;
   readonly portals: Portal[] = [];
-  private timer = Math.random() * 0.1;
+  private timer = new RedrawTimer(Math.random() * 0.1);
 
   constructor(readonly def: DisplayDef) {
     this.canvas = document.createElement('canvas');
     this.canvas.width = def.w;
     this.canvas.height = def.h;
-    this.ctx = this.canvas.getContext('2d')!;
+    // (kept in main memory: the picture goes to the graphics card on every redraw, and from a canvas that lives on the
+    // card that took about 1.4 ms each time)
+    this.ctx = this.canvas.getContext('2d', { willReadFrequently: true })!;
     this.texture = new THREE.CanvasTexture(this.canvas);
     this.texture.colorSpace = THREE.SRGBColorSpace;
     this.texture.anisotropy = 4;
@@ -120,14 +123,11 @@ export class MfdDisplay {
 
   /** Redraw on the next frame (after a button press). */
   redrawSoon(): void {
-    this.timer = 0;
+    this.timer.soon();
   }
 
-  due(dt: number): boolean {
-    this.timer -= dt;
-    if (this.timer > 0) return false;
-    this.timer = 1 / (this.def.hz ?? 8);
-    return true;
+  due(dt: number, smooth: boolean): boolean {
+    return this.timer.due(dt, smooth ? smoothHz(this.def, this.portals.some((p) => p.st.page === 'TSD')) : plainHz(this.def));
   }
 
   dispose(): void {
@@ -142,6 +142,7 @@ export class Avionics {
   lastLockLoss: { reason: string; time: number } | null = null;
   readonly names: PageNames;
   private wall = 0;
+  private frames = new FrameWatch();
   /** display power: dark until the first draw after a (re)bind */
   powered = true;
 
@@ -173,9 +174,10 @@ export class Avionics {
     this.wall += dt;
     const p = this.p;
     if (p.alive) this.peakG = Math.max(this.peakG, p.fm.nz);
+    const smooth = this.frames.step(dt);
     if (!drawNow) return;
     for (const d of this.displays) {
-      if (!d.due(dt)) continue;
+      if (!d.due(dt, smooth)) continue;
       this.drawDisplay(d);
       d.texture.needsUpdate = true;
     }

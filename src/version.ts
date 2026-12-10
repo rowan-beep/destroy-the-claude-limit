@@ -41,6 +41,24 @@ const note = (h: string, ...d: string[]): Note => ({ h, d });
 
 export const RELEASES: Release[] = [
   {
+    version: '7.16.1',
+    date: '2026-12-10',
+    air: {
+      title: 'A clearer cockpit',
+      notes: [
+        fixed('HUD stays put in turns', 'In the cockpit, the horizon line and pitch ladder used to slide off the HUD in a hard turn. They now stay on the glass, and a dashed line shows which way the horizon is when it is out of view.'),
+        improved('Smoother cockpit screens', 'The attitude displays, flight gauges and big screens now update up to four times as often, so they no longer jump in a fast roll.'),
+        fixed('Weapon bar off the cockpit screens', 'In the cockpit, the weapon bar now stands in the bottom left corner, so it no longer covers the middle screens.'),
+        fixed('Helmet display keeps off the screens', 'In the cockpit, the green helmet display used to cover the map and radar when you looked down at them. It now fades out when you look into the cockpit and comes back when you look outside, as the real ones do.'),
+        fixed('Su-57 screens in full view', 'In the Su-57 cockpit, the stick no longer stands in front of the lower centre screen, and the control panel under the HUD and the standby display are no longer cut off.'),
+        fixed('Gear handle out of the way', 'In the cockpit, the landing gear handle no longer stands in front of the displays. Every jet now has it in a clear spot on the left of the panel, with its three green lights right above it.'),
+        fixed('Steadier cockpit view in rolls', 'In the cockpit, your head used to lean the wrong way as a roll began and swing too far when it stopped. It now lags the roll slightly and settles smoothly.'),
+        fixed('The HUD stays readable in hard turns', 'In a hard pull the weapon, G and speed readouts on the cockpit HUD used to slide over each other. They now move up the glass and make room, the least important lines stepping aside first, and speed, altitude and G always stay.'),
+        improved('The HUD leans with its glass', 'When your head tilts in a turn, the HUD text tilts with the glass it is on. The missile range scale has its own space too, instead of running through the numbers.'),
+      ],
+    },
+  },
+  {
     version: '7.16.0',
     date: '2026-12-09',
     air: {
