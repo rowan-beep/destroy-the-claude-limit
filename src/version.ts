@@ -41,6 +41,16 @@ const note = (h: string, ...d: string[]): Note => ({ h, d });
 
 export const RELEASES: Release[] = [
   {
+    version: '7.18.2',
+    date: '2026-12-13',
+    air: {
+      title: 'A quieter sleigh',
+      notes: [
+        improved('A quieter sleigh', "Santa's Sleigh no longer rings its bells in normal flight: they only ring on boost and through a warp."),
+      ],
+    },
+  },
+  {
     version: '7.18.1',
     date: '2026-12-13',
     air: {

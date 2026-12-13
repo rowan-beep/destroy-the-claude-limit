@@ -1630,7 +1630,8 @@ export class Game implements ModeHost {
       const i = sleigh && !this.reducedEffects() ? this.sleighWarp.intensity : 0;
       this.warpFx.update(dt, i, cam.position, cam.quaternion);
     }
-    if (sleigh && p.alive && dt > 0) audio.sleighBells(dt, p.fm.tas / 250, p.fm.magicBoost, this.cam.mode === 'cockpit');
+    // (the bells ring only on boost and through a warp: flying normally the sleigh is quiet)
+    if (sleigh && p.alive && dt > 0 && (p.fm.magicBoost > 0.05 || this.sleighWarp.state === 'warping')) audio.sleighBells(dt, p.fm.tas / 250, p.fm.magicBoost, this.cam.mode === 'cockpit');
   }
 
   eyeWorld(): THREE.Vector3 | null {

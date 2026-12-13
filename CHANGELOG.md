@@ -4,6 +4,13 @@ Every update gets a version number and notes here. The game shows the same
 notes under **NOTES** in each menu: the air combat menu lists the air combat
 updates and the space menu the space updates.
 
+## v7.18.2 (2026-12-13)
+
+### Air Combat: A quieter sleigh
+
+- **Improved: A quieter sleigh**
+  - Santa's Sleigh no longer rings its bells in normal flight: they only ring on boost and through a warp.
+
 ## v7.18.1 (2026-12-13)
 
 ### Air Combat: The sleigh flies properly
