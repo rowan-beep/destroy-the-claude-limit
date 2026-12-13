@@ -46,8 +46,8 @@ import { hostile, resetRules, RULES } from './rules';
 import { ZoneWall } from '../render/zoneWall';
 import { Spectator } from './spectator';
 import type { SpectatorUi } from '../ui/spectatorUi';
-import { PHYSICS_DT, DEG, FT, KT, MAP_HALF } from '../core/constants';
-import { SleighWarp, WarpWorld, WARP_MAX_SPEED } from '../aircraft/sleighWarp';
+import { PHYSICS_DT, DEG, FT, KT } from '../core/constants';
+import { SleighWarp, WarpWorld, WARP_MAX_SPEED, WARP_IMPACT_SPEED } from '../aircraft/sleighWarp';
 import { createWarpFx, WarpFx } from '../aircraft/models/warpFx';
 import { groundSurface } from '../world/ground';
 import { clamp, damp } from '../core/math';
@@ -147,12 +147,9 @@ export class Game implements ModeHost {
   /** Santa's sleigh's warp jump (free flight only) */
   readonly sleighWarp = new SleighWarp();
   private warpFx: WarpFx | null = null;
-  /** the terrain and map bounds the warp checks its destination against */
+  /** the ground and sea the warp can run into */
   private readonly warpWorld: WarpWorld = {
     heightAt: (x, z) => groundSurface(x, z).h,
-    get mapHalf() {
-      return MAP_HALF;
-    },
   };
   private throttleHoldAtMil = 0;
   gOverride = false;
@@ -1586,13 +1583,13 @@ export class Game implements ModeHost {
     const was = w.state;
     // (wherever you look: the mouse-aim circle with mouse aim, else the nose; up into the sky too)
     const warpDir = this.settings.input.mouseMode === 'mouseaim' && !this.input.touch.active ? this.aimDir : p.fm.fwd;
-    if (w.press(p.fm.pos, warpDir, p.fm.onGround ? 0 : p.fm.agl, this.warpWorld)) {
+    if (w.press(p.fm.pos, warpDir, p.fm.onGround ? 0 : p.fm.agl)) {
       if (was === 'idle') {
         this.message('WARP CHARGING', 'info', 1.5);
         audio.warp(true, 1);
       } else this.message('WARP CANCELLED', 'warn', 2);
     } else {
-      const why = w.refused === 'TOO LOW' ? 'ON THE GROUND (LIFT OFF FIRST)' : w.refused === 'COOLDOWN' ? 'COOLING DOWN' : w.refused === 'BUSY' ? 'ALREADY UNDER WAY' : 'THE EDGE OF THE MAP IS RIGHT AHEAD';
+      const why = w.refused === 'COOLDOWN' ? 'COOLING DOWN' : w.refused === 'BUSY' ? 'ALREADY UNDER WAY' : 'NO DIRECTION TO GO';
       this.message(`WARP UNAVAILABLE: ${why}`, 'warn', 2.5);
     }
   }
@@ -1616,6 +1613,8 @@ export class Game implements ModeHost {
       p.fm.pos.set(at.x, at.y, at.z);
       if (p.fm.vel.length() > WARP_MAX_SPEED) p.fm.vel.setLength(WARP_MAX_SPEED);
       p.fm.onGround = false;
+      // it ran into the ground or the sea: it hits at speed along the warp (the next step crashes it)
+      if (w.hit) p.fm.vel.set(w.dir.x, w.dir.y, w.dir.z).multiplyScalar(WARP_IMPACT_SPEED);
     }
     if (before === 'warping' && w.state === 'exiting') audio.warp(false, 1);
   }

@@ -1,8 +1,10 @@
-// Santa's sleigh warp: a cinematic jump of up to 144 km wherever the nose points, up into the sky too
-// (as far as the map allows sideways). Pure logic: the
-// caller passes the terrain height and map bounds. The physics never sees warp speeds:
-// during the warp the position is driven directly along an eased path and the velocity
-// stays the ordinary flight velocity (capped at the boost speed).
+// Santa's sleigh warp: a cinematic jump of 144 km wherever you aim, with no limits (the owner: "i
+// want to be able to warp anywhere, no limitation, i dont care if i crash or go to the end of the
+// map"): straight up into space, past the edge of the map, from the ground, and into the ground or
+// the sea if that is where it points (the warp ends there, in a crash). Pure logic: the caller
+// passes the terrain height. The physics never sees warp speeds: during the warp the position is
+// driven directly along an eased path and the velocity stays the ordinary flight velocity (capped
+// at the boost speed).
 
 import { SLEIGH_BOOST } from './specs';
 
@@ -15,26 +17,22 @@ export interface Vec3 {
 }
 
 export interface WarpWorld {
-  /** terrain or sea surface height (m) at x, z */
+  /** terrain or sea surface height (m) at x, z (anywhere: past the map's edge too) */
   heightAt(x: number, z: number): number;
-  /** half the map's side (m): the map spans -half..half on x and z */
-  mapHalf: number;
 }
 
 export const WARP_CHARGE = 1;
 export const WARP_TIME = 6;
 export const WARP_EXIT = 1;
 export const WARP_COOLDOWN = 8;
-/** it only needs to be off the ground (the owner: "allow me to warp wherever") */
-export const WARP_MIN_AGL = 20;
-export const WARP_SAFE_AGL = 300;
-export const WARP_MARGIN = 2000;
+/** starting on the ground, the first stretch of the path slides along it instead of hitting a bump */
+export const WARP_GROUND_GRACE = 200;
+/** the speed it hits the ground or the sea at when the warp runs into it (a crash, whatever the sleigh was doing) */
+export const WARP_IMPACT_SPEED = 900;
 /** the ordinary flight speed is never more than the sleigh's own top speed during a warp */
 export const WARP_MAX_SPEED = SLEIGH_BOOST;
-/** how far a warp goes (m): 12 times the first version's 12 km (240 km cut by 40 %), shortened to stay inside the map */
+/** how far a warp goes (m): 12 times the first version's 12 km (240 km cut by 40 %), always the whole way */
 export const WARP_RANGE = 144000;
-/** the highest a warp goes (m): the edge of space (the atmosphere model runs to 200 km) */
-export const WARP_CEILING = 180000;
 
 export function easeInOut(t: number): number {
   const x = Math.min(1, Math.max(0, t));
@@ -42,43 +40,28 @@ export function easeInOut(t: number): number {
 }
 
 /**
- * A safe destination ahead, or null if there is none. `aim` is where to go: the nose's direction
- * (a vector, so the warp goes up into the sky or down too) or a heading (deg, 0 = -z, 90 = +x)
- * for a level jump. WARP_RANGE along it, shortened to stay inside the map sideways and under
- * WARP_CEILING, and the end lifted to at least WARP_SAFE_AGL above the surface there.
+ * Where the warp goes: WARP_RANGE along `aim`, the way you look (a vector, so up into the sky or
+ * down too) or a heading (deg, 0 = -z, 90 = +x) for a level jump. No limits: past the map's edge,
+ * as high as it goes, and under the ground if that is where it points (the warp then stops where
+ * it hits). Null only for an aim that is no direction at all.
  */
-export function warpDestination(from: Vec3, aim: number | Vec3, w: WarpWorld): Vec3 | null {
-  const lim = w.mapHalf - WARP_MARGIN;
-  if (!(lim > 0)) return null;
+export function warpDestination(from: Vec3, aim: number | Vec3): Vec3 | null {
   let fx: number, fy: number, fz: number;
   if (typeof aim === 'number') {
+    if (!Number.isFinite(aim)) return null;
     const h = (aim * Math.PI) / 180;
     fx = Math.sin(h);
     fy = 0;
     fz = -Math.cos(h);
   } else {
     const l = Math.hypot(aim.x, aim.y, aim.z);
-    if (!(l > 1e-6)) return null;
+    if (!(l > 1e-6) || !Number.isFinite(l)) return null;
     fx = aim.x / l;
     fy = aim.y / l;
     fz = aim.z / l;
   }
-  // the furthest along it that stays inside the bounds and under the ceiling
-  let room = WARP_RANGE;
-  if (Math.abs(fx) > 1e-9) room = Math.min(room, ((fx > 0 ? lim : -lim) - from.x) / fx);
-  if (Math.abs(fz) > 1e-9) room = Math.min(room, ((fz > 0 ? lim : -lim) - from.z) / fz);
-  if (fy > 1e-9) room = Math.min(room, (WARP_CEILING - from.y) / fy);
-  // shorten the jump until it lands somewhere valid (and at least 1 km long)
-  for (let d = room; d >= 1000; d *= 0.75) {
-    const x = from.x + fx * d, z = from.z + fz * d;
-    if (Math.abs(x) > lim || Math.abs(z) > lim) continue;
-    const ground = w.heightAt(x, z);
-    if (!Number.isFinite(ground)) continue;
-    // (pointed at the ground, it stops a safe height above it)
-    const y = Math.min(WARP_CEILING, Math.max(from.y + fy * d, ground + WARP_SAFE_AGL));
-    return { x, y, z };
-  }
-  return null;
+  if (!Number.isFinite(from.x + from.y + from.z)) return null;
+  return { x: from.x + fx * WARP_RANGE, y: from.y + fy * WARP_RANGE, z: from.z + fz * WARP_RANGE };
 }
 
 export class SleighWarp {
@@ -89,6 +72,12 @@ export class SleighWarp {
   intensity = 0;
   /** why the last request was refused ('' if it was not) */
   refused = '';
+  /** the warp ran into the ground or the sea (set the step it hits; cleared by the next warp) */
+  hit = false;
+  /** the warp's direction (unit), for the speed it hits at */
+  readonly dir: Vec3 = { x: 0, y: 0, z: 0 };
+  /** it started on the ground (the first stretch slides along it) */
+  private fromGround = false;
   private from: Vec3 = { x: 0, y: 0, z: 0 };
   private to: Vec3 = { x: 0, y: 0, z: 0 };
   private last: Vec3 = { x: 0, y: 0, z: 0 };
@@ -102,11 +91,12 @@ export class SleighWarp {
     this.t = 0;
     this.intensity = 0;
     this.refused = '';
+    this.hit = false;
     this.cancelP = -1;
   }
 
   /** The warp key: engage, or cancel during charge and warp. Returns whether it acted. */
-  press(pos: Vec3, aim: number | Vec3, agl: number, w: WarpWorld): boolean {
+  press(pos: Vec3, aim: number | Vec3, agl: number): boolean {
     this.refused = '';
     if (this.state === 'charging') {
       this.state = 'cooldown';
@@ -123,15 +113,16 @@ export class SleighWarp {
       this.refused = this.state === 'cooldown' ? 'COOLDOWN' : 'BUSY';
       return false;
     }
-    if (!(agl >= WARP_MIN_AGL)) {
-      this.refused = 'TOO LOW';
-      return false;
-    }
-    const d = warpDestination(pos, aim, w);
+    const d = warpDestination(pos, aim);
     if (!d) {
-      this.refused = 'NO SAFE DESTINATION';
+      this.refused = 'NO DIRECTION';
       return false;
     }
+    this.fromGround = !(agl > 20);
+    this.hit = false;
+    this.dir.x = (d.x - pos.x) / WARP_RANGE;
+    this.dir.y = (d.y - pos.y) / WARP_RANGE;
+    this.dir.z = (d.z - pos.z) / WARP_RANGE;
     this.from = { ...pos };
     this.last = { ...pos };
     this.to = d;
@@ -156,8 +147,8 @@ export class SleighWarp {
 
   /**
    * Advance the warp. While warping, returns the position the sleigh must be put at
-   * (the caller keeps its ordinary velocity); otherwise null. `heightAt` validates the
-   * final point: if it is under the surface the warp ends at the last safe point.
+   * (the caller keeps its ordinary velocity); otherwise null. If the path runs into the ground
+   * or the sea, the warp ends right there (`hit`): the caller crashes the sleigh into it.
    */
   update(dt: number, w: WarpWorld): Vec3 | null {
     if (!(dt > 0)) dt = 0;
@@ -177,17 +168,20 @@ export class SleighWarp {
       case 'warping': {
         const p = this.progress();
         this.intensity = 0.5 + 0.5 * Math.sin(Math.PI * Math.min(1, p));
-        const q = {
-          x: this.from.x + (this.to.x - this.from.x) * p,
-          y: this.from.y + (this.to.y - this.from.y) * p,
-          z: this.from.z + (this.to.z - this.from.z) * p,
-        };
-        const ground = w.heightAt(q.x, q.z);
-        if (Number.isFinite(ground) && q.y < ground + 50) q.y = ground + WARP_SAFE_AGL;
-        const lim = w.mapHalf - WARP_MARGIN * 0.5;
-        const ok = Number.isFinite(q.x + q.y + q.z) && Math.abs(q.x) <= lim && Math.abs(q.z) <= lim;
-        if (!ok) {
+        const q = this.at(p);
+        if (!Number.isFinite(q.x + q.y + q.z)) {
           out = { ...this.last };
+          this.state = 'exiting';
+          this.t = 0;
+          break;
+        }
+        // into the ground or the sea on the way (checked every 50 m along this step's stretch, so
+        // a thin ridge is not skipped): the warp ends where it hits
+        const strike = this.strike(this.last, q, w);
+        if (strike) {
+          this.last = strike;
+          out = strike;
+          this.hit = true;
           this.state = 'exiting';
           this.t = 0;
           break;
@@ -217,6 +211,36 @@ export class SleighWarp {
         break;
     }
     return out;
+  }
+
+  /** the point at progress p along the path */
+  private at(p: number): Vec3 {
+    return {
+      x: this.from.x + (this.to.x - this.from.x) * p,
+      y: this.from.y + (this.to.y - this.from.y) * p,
+      z: this.from.z + (this.to.z - this.from.z) * p,
+    };
+  }
+
+  /**
+   * The first point between a and b that is under the surface, put just under it, or null. Starting
+   * on the ground, the first WARP_GROUND_GRACE m only slide along it (b is lifted onto the surface).
+   */
+  private strike(a: Vec3, b: Vec3, w: WarpWorld): Vec3 | null {
+    const len = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z);
+    const n = Math.max(1, Math.min(400, Math.ceil(len / 50)));
+    for (let i = 1; i <= n; i++) {
+      const f = i / n;
+      const x = a.x + (b.x - a.x) * f, y = a.y + (b.y - a.y) * f, z = a.z + (b.z - a.z) * f;
+      const g = w.heightAt(x, z);
+      if (!Number.isFinite(g) || y >= g) continue;
+      if (this.fromGround && Math.hypot(x - this.from.x, y - this.from.y, z - this.from.z) < WARP_GROUND_GRACE) {
+        if (i === n) b.y = g;
+        continue;
+      }
+      return { x, y: g - 0.5, z };
+    }
+    return null;
   }
 
   /** HUD label */

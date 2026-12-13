@@ -4,6 +4,17 @@ Every update gets a version number and notes here. The game shows the same
 notes under **NOTES** in each menu: the air combat menu lists the air combat
 updates and the space menu the space updates.
 
+## v7.19.1 (2026-12-13)
+
+### Air Combat: Sleigh warp: more bending, no limits
+
+- **Improved: Sleigh warp: the screen really bends**
+  - Santa's Sleigh's warp now bends the whole picture much harder: the charge shakes the screen and starts it swirling, a glassy shock ring bends everything as you jump, then the view twists like a whirlpool, waves of bent space run in toward the point ahead and the tunnel's walls wobble like jelly, and a ring collapses in from the edges as you drop out. REDUCED EFFECTS still keeps it gentle.
+- **Improved: Sleigh warp: no limits**
+  - The warp always goes the full 144 km wherever you aim: straight up into space as high as you like, past the edge of the map, and right from the ground. Aim it at the ground or the sea and you go straight into it, and crash.
+- **Fixed: Sleigh: the right top speed in the hangar**
+  - The hangar and the free-flight briefing now say the sleigh boosts to Mach 11.2 (they still said 1,200 m/s), and explain the new warp.
+
 ## v7.19.0 (2026-12-13)
 
 ### Air Combat: A new Jade Archipelago

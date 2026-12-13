@@ -41,6 +41,18 @@ const note = (h: string, ...d: string[]): Note => ({ h, d });
 
 export const RELEASES: Release[] = [
   {
+    version: '7.19.1',
+    date: '2026-12-13',
+    air: {
+      title: 'Sleigh warp: more bending, no limits',
+      notes: [
+        improved('Sleigh warp: the screen really bends', "Santa's Sleigh's warp now bends the whole picture much harder: the charge shakes the screen and starts it swirling, a glassy shock ring bends everything as you jump, then the view twists like a whirlpool, waves of bent space run in toward the point ahead and the tunnel's walls wobble like jelly, and a ring collapses in from the edges as you drop out. REDUCED EFFECTS still keeps it gentle."),
+        improved('Sleigh warp: no limits', 'The warp always goes the full 144 km wherever you aim: straight up into space as high as you like, past the edge of the map, and right from the ground. Aim it at the ground or the sea and you go straight into it, and crash.'),
+        fixed('Sleigh: the right top speed in the hangar', 'The hangar and the free-flight briefing now say the sleigh boosts to Mach 11.2 (they still said 1,200 m/s), and explain the new warp.'),
+      ],
+    },
+  },
+  {
     version: '7.19.0',
     date: '2026-12-13',
     air: {

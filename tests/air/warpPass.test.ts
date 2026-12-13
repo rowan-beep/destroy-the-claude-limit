@@ -5,12 +5,12 @@ import assert from 'node:assert/strict';
 import { SleighWarp, WarpWorld, WARP_RANGE, WARP_CHARGE, WARP_TIME, WARP_EXIT } from '../../src/aircraft/sleighWarp';
 import { WarpPass, warpPostParams, WARP_PULSE_TIME, WARP_SNAP_TIME } from '../../src/render/warpPass';
 
-const world: WarpWorld = { mapHalf: 370000, heightAt: () => 0 };
+const world: WarpWorld = { heightAt: () => 0 };
 
 test('warp: the range is 144 km (240 km cut by 40 %)', () => {
   assert.equal(WARP_RANGE, 144000);
   const w = new SleighWarp();
-  assert.ok(w.press({ x: 0, y: 3000, z: 0 }, 90, 3000, world));
+  assert.ok(w.press({ x: 0, y: 3000, z: 0 }, 90, 3000));
   let last = { x: 0, y: 0, z: 0 };
   for (let i = 0; i < 20 * 60; i++) {
     const at = w.update(1 / 60, world);
@@ -38,7 +38,7 @@ test('warp screen pass: skipped at intensity 0, in every state', () => {
 test('warp screen pass: on through a whole warp, with the ripple on engaging, the snap on dropping out and the fov kick', () => {
   const pass = new WarpPass();
   const w = new SleighWarp();
-  assert.ok(w.press({ x: 0, y: 3000, z: 0 }, 0, 3000, world));
+  assert.ok(w.press({ x: 0, y: 3000, z: 0 }, 0, 3000));
   let sawPulse = false, sawSnap = false, maxFov = -1e9, minFov = 1e9, maxK = 0;
   const T = WARP_CHARGE + WARP_TIME + WARP_EXIT + 1;
   for (let i = 0; i < T * 60; i++) {

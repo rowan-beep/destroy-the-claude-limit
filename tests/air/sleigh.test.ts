@@ -10,7 +10,7 @@ import { SPECS, COMBAT_TYPES, jetAllowedIn, SLEIGH_CRUISE, SLEIGH_MACH } from '.
 import { groundSurface } from '../../src/world/ground';
 import { sleighReadout } from '../../src/ui/hud/sleighHud';
 import { DEFAULT_BINDINGS } from '../../src/core/input';
-import { SleighWarp, warpDestination, WarpWorld, WARP_COOLDOWN, WARP_MARGIN, WARP_SAFE_AGL, WARP_RANGE, WARP_TIME, WARP_CEILING } from '../../src/aircraft/sleighWarp';
+import { SleighWarp, warpDestination, WarpWorld, WARP_COOLDOWN, WARP_RANGE, WARP_TIME, WARP_GROUND_GRACE } from '../../src/aircraft/sleighWarp';
 
 const DT = 1 / 60;
 
@@ -202,18 +202,24 @@ test('hovering: rolling turns it on the spot, and it rights itself when let go',
 // ---------------------------------------------------------------------------
 // warp
 // ---------------------------------------------------------------------------
-const bumpy: WarpWorld = { mapHalf: 50000, heightAt: (x, z) => 800 + 700 * Math.sin(x / 3000) * Math.cos(z / 2000) };
+const bumpy: WarpWorld = { heightAt: (x, z) => 800 + 700 * Math.sin(x / 3000) * Math.cos(z / 2000) };
+/** a world with the ground far below: nothing to hit */
+const deep: WarpWorld = { heightAt: () => -1e6 };
 
-test('warp destination: always inside the bounds with a margin and above the terrain', () => {
+test('warp destination: always the whole 144 km along the aim, past the edge of the map too', () => {
+  assert.equal(WARP_RANGE, 144000);
   for (let i = 0; i < 500; i++) {
-    const p = { x: (Math.random() * 2 - 1) * 47000, y: 500 + Math.random() * 5000, z: (Math.random() * 2 - 1) * 47000 };
-    const d = warpDestination(p, Math.random() * 360, bumpy);
-    if (!d) continue;
-    assert.ok(Math.abs(d.x) <= bumpy.mapHalf - WARP_MARGIN && Math.abs(d.z) <= bumpy.mapHalf - WARP_MARGIN);
-    assert.ok(d.y >= bumpy.heightAt(d.x, d.z) + WARP_SAFE_AGL - 1e-6);
+    const p = { x: (Math.random() * 2 - 1) * 400000, y: Math.random() * 300000, z: (Math.random() * 2 - 1) * 400000 };
+    const aim = { x: Math.random() * 2 - 1, y: Math.random() * 2 - 1, z: Math.random() * 2 - 1 };
+    const d = warpDestination(p, aim);
+    assert.ok(d);
+    assert.ok(Math.abs(Math.hypot(d.x - p.x, d.y - p.y, d.z - p.z) - WARP_RANGE) < 1e-6);
+    const h = warpDestination(p, Math.random() * 360)!;
+    assert.ok(Math.abs(Math.hypot(h.x - p.x, h.z - p.z) - WARP_RANGE) < 1e-6 && h.y === p.y);
   }
-  // at the edge heading out there is nowhere to go
-  assert.equal(warpDestination({ x: 0, y: 3000, z: -47900 }, 0, bumpy), null);
+  // only an aim that is no direction at all goes nowhere
+  assert.equal(warpDestination({ x: 0, y: 3000, z: 0 }, { x: 0, y: 0, z: 0 }), null);
+  assert.equal(warpDestination({ x: 0, y: 3000, z: 0 }, NaN), null);
 });
 
 function fullWarp(w: SleighWarp, world: WarpWorld): { x: number; y: number; z: number } | null {
@@ -221,67 +227,58 @@ function fullWarp(w: SleighWarp, world: WarpWorld): { x: number; y: number; z: n
   for (let i = 0; i < 20 / DT; i++) {
     const p = w.update(DT, world);
     if (p) {
-      assert.ok(p.y >= world.heightAt(p.x, p.z), 'never under the ground');
+      // above the ground all the way, except the very point where it hits
+      if (!w.hit) assert.ok(p.y >= world.heightAt(p.x, p.z), 'not under the ground while it is still going');
       last = p;
     }
   }
   return last;
 }
 
-test('warp: charges, jumps up to 144 km ahead (as far as the map allows), exits and cools down', () => {
-  // a big map: the whole 144 km (240 km cut by 40 %)
-  const big: WarpWorld = { mapHalf: 370000, heightAt: bumpy.heightAt };
+test('warp: charges, jumps 144 km ahead, exits and cools down', () => {
   const b = new SleighWarp();
-  assert.ok(b.press({ x: 0, y: 3000, z: 0 }, 90, 2000, big));
-  const far = fullWarp(b, big);
-  assert.ok(far && Math.abs(far.x - WARP_RANGE) < 1 && Math.abs(far.z) < 1, `jumped to ${far?.x}`);
-  assert.equal(WARP_RANGE, 144000);
-  // a small map: as far as it goes, short of the edge
-  const w = new SleighWarp();
-  assert.ok(w.press({ x: 0, y: 3000, z: 0 }, 90, 2000, bumpy));
-  assert.equal(w.state, 'charging');
+  assert.ok(b.press({ x: 0, y: 3000, z: 0 }, 90, 2000));
+  assert.equal(b.state, 'charging');
   // no re-entry during the transition
-  w.update(0.2, bumpy);
-  const end = fullWarp(w, bumpy);
-  assert.ok(end);
-  const dist = Math.hypot(end.x, end.z);
-  assert.ok(Math.abs(dist - (bumpy.mapHalf - WARP_MARGIN)) < 1, `dist ${dist}`);
-  assert.ok(end.x > 0 && Math.abs(end.z) < 1, 'along the heading');
-  assert.ok(w.state === 'cooldown' || w.state === 'idle');
+  b.update(0.2, bumpy);
+  const far = fullWarp(b, bumpy);
+  assert.ok(far && Math.abs(far.x - WARP_RANGE) < 1 && Math.abs(far.z) < 1, `jumped to ${far?.x}`);
+  assert.ok(!b.hit);
+  assert.ok(b.state === 'cooldown' || b.state === 'idle');
 });
 
 test('warp: no activation during a transition or the cooldown', () => {
   const w = new SleighWarp();
-  w.press({ x: 0, y: 3000, z: 0 }, 0, 2000, bumpy);
+  w.press({ x: 0, y: 3000, z: 0 }, 0, 2000);
   w.update(1.1, bumpy);
   assert.equal(w.state, 'warping');
   for (let i = 0; i < (WARP_TIME + 0.05) / DT; i++) w.update(DT, bumpy);
   assert.equal(w.state, 'exiting');
-  assert.ok(!w.press({ x: 0, y: 3000, z: 0 }, 0, 2000, bumpy));
+  assert.ok(!w.press({ x: 0, y: 3000, z: 0 }, 0, 2000));
   w.update(1.1, bumpy);
   assert.equal(w.state, 'cooldown');
-  assert.ok(!w.press({ x: 0, y: 3000, z: 0 }, 0, 2000, bumpy));
+  assert.ok(!w.press({ x: 0, y: 3000, z: 0 }, 0, 2000));
   assert.equal(w.refused, 'COOLDOWN');
   w.update(WARP_COOLDOWN + 0.1, bumpy);
   assert.equal(w.state, 'idle');
-  assert.ok(w.press({ x: 0, y: 3000, z: 0 }, 0, 2000, bumpy));
+  assert.ok(w.press({ x: 0, y: 3000, z: 0 }, 0, 2000));
 });
 
 test('warp: cancel while charging, and while warping it eases to a stop where it is', () => {
   const w = new SleighWarp();
-  w.press({ x: 0, y: 3000, z: 0 }, 0, 2000, bumpy);
+  w.press({ x: 0, y: 3000, z: 0 }, 0, 2000);
   w.update(0.5, bumpy);
-  assert.ok(w.press({ x: 0, y: 3000, z: 0 }, 0, 2000, bumpy));
+  assert.ok(w.press({ x: 0, y: 3000, z: 0 }, 0, 2000));
   assert.equal(w.state, 'cooldown');
 
   const v = new SleighWarp();
-  v.press({ x: 0, y: 3000, z: 0 }, 0, 2000, bumpy);
+  v.press({ x: 0, y: 3000, z: 0 }, 0, 2000);
   v.update(1.05, bumpy);
   let p = null;
   for (let i = 0; i < 2 / DT; i++) p = v.update(DT, bumpy) ?? p;
   assert.ok(p);
   const at = -p.z;
-  v.press({ x: 0, y: 3000, z: 0 }, 0, 2000, bumpy);
+  v.press({ x: 0, y: 3000, z: 0 }, 0, 2000);
   let q = p;
   for (let i = 0; i < 3 / DT; i++) q = v.update(DT, bumpy) ?? q;
   const stop = -q.z;
@@ -289,32 +286,62 @@ test('warp: cancel while charging, and while warping it eases to a stop where it
   assert.ok(stop < 40000, 'did not finish the jump');
 });
 
-test('warp: wherever the nose points, straight up into the sky too, and never under the ground', () => {
-  const big: WarpWorld = { mapHalf: 370000, heightAt: bumpy.heightAt };
-  // straight up: 144 km higher
-  const up = warpDestination({ x: 0, y: 3000, z: 0 }, { x: 0, y: 1, z: 0 }, big);
-  assert.ok(up && Math.abs(up.y - (3000 + WARP_RANGE)) < 1 && Math.abs(up.x) < 1e-6 && Math.abs(up.z) < 1e-6, `up to ${up?.y}`);
+test('warp: anywhere, no limits: straight up into space, past the edge of the map, from the ground', () => {
+  // straight up: 144 km higher, and again from high up (no ceiling)
+  for (const y0 of [3000, 170000]) {
+    const w = new SleighWarp();
+    assert.ok(w.press({ x: 0, y: y0, z: 0 }, { x: 0, y: 1, z: 0 }, y0));
+    const up = fullWarp(w, bumpy)!;
+    assert.ok(Math.abs(up.y - (y0 + WARP_RANGE)) < 1 && Math.abs(up.x) < 1e-6 && Math.abs(up.z) < 1e-6, `up to ${up.y}`);
+  }
   // climbing at 45 degrees: up and along
-  const c = warpDestination({ x: 0, y: 3000, z: 0 }, { x: Math.SQRT1_2, y: Math.SQRT1_2, z: 0 }, big)!;
-  assert.ok(Math.abs(c.x - WARP_RANGE * Math.SQRT1_2) < 1 && Math.abs(c.y - (3000 + WARP_RANGE * Math.SQRT1_2)) < 1);
-  // near the ceiling it stops under it
-  const hi = warpDestination({ x: 0, y: WARP_CEILING - 20000, z: 0 }, { x: 0, y: 1, z: 0 }, big)!;
-  assert.ok(hi.y <= WARP_CEILING + 1e-6);
-  // diving at the ground: it ends a safe height above the surface, not under it
-  const dn = warpDestination({ x: 0, y: 3000, z: 0 }, { x: 0.3, y: -1, z: 0 }, big)!;
-  assert.ok(dn.y >= big.heightAt(dn.x, dn.z) + WARP_SAFE_AGL - 1e-6);
-  // at the edge of a small map, pointing up and out: it still goes up (shortened to stay inside)
-  const edge = warpDestination({ x: 0, y: 3000, z: -47000 }, { x: 0, y: 0.8, z: -0.6 }, bumpy);
-  assert.ok(edge && Math.abs(edge.z) <= bumpy.mapHalf - WARP_MARGIN && edge.y > 3000);
-  // a low sleigh can warp too, once it is off the ground
-  assert.ok(new SleighWarp().press({ x: 0, y: 1000, z: 0 }, { x: 0, y: 1, z: 0 }, 40, big));
+  const c = new SleighWarp();
+  c.press({ x: 0, y: 3000, z: 0 }, { x: Math.SQRT1_2, y: Math.SQRT1_2, z: 0 }, 2000);
+  const ce = fullWarp(c, bumpy)!;
+  assert.ok(Math.abs(ce.x - WARP_RANGE * Math.SQRT1_2) < 1 && Math.abs(ce.y - (3000 + WARP_RANGE * Math.SQRT1_2)) < 1);
+  // from right at the edge of an 80 NM map, out past it: the whole way (the sea goes on out there)
+  const e = new SleighWarp();
+  assert.ok(e.press({ x: 0, y: 3000, z: -73000 }, 0, 3000));
+  const out = fullWarp(e, { heightAt: () => 0 })!;
+  assert.ok(Math.abs(out.z - (-73000 - WARP_RANGE)) < 1, `to ${out.z}`);
+  // from the ground, pointing up: away it goes
+  const g = new SleighWarp();
+  assert.ok(g.press({ x: 0, y: bumpy.heightAt(0, 0), z: 0 }, { x: 0.2, y: 1, z: 0 }, 0));
+  assert.equal(g.refused, '');
+  const gu = fullWarp(g, bumpy)!;
+  assert.ok(!g.hit && gu.y > 100000, `from the ground to ${gu.y}`);
+  // from flat ground, level: the first stretch slides along it, and it goes the whole way
+  const flat: WarpWorld = { heightAt: () => 50 };
+  const f = new SleighWarp();
+  assert.ok(f.press({ x: 0, y: 50, z: 0 }, 90, 0));
+  const fe = fullWarp(f, flat)!;
+  assert.ok(!f.hit && Math.abs(fe.x - WARP_RANGE) < 1);
 });
 
-test('warp: refused on the ground', () => {
+test('warp: pointed into the ground or the sea it goes, and ends where it hits', () => {
+  // diving 45 degrees from 3 km at a flat sea: hits it about 4.2 km along
+  const sea: WarpWorld = { heightAt: () => 0 };
   const w = new SleighWarp();
-  assert.ok(!w.press({ x: 0, y: 900, z: 0 }, 0, 5, bumpy));
-  assert.equal(w.refused, 'TOO LOW');
-  assert.equal(w.state, 'idle');
+  assert.ok(w.press({ x: 0, y: 3000, z: 0 }, { x: Math.SQRT1_2, y: -Math.SQRT1_2, z: 0 }, 3000));
+  const end = fullWarp(w, sea)!;
+  assert.ok(w.hit, 'it hit the sea');
+  assert.ok(end.y < 0 && end.y > -1, `at the surface (${end.y})`);
+  assert.ok(Math.abs(end.x - 3000) < 60, `where the line meets the sea (${end.x.toFixed(0)})`);
+  assert.ok(Math.abs(w.dir.x - Math.SQRT1_2) < 1e-9 && Math.abs(w.dir.y + Math.SQRT1_2) < 1e-9, 'it knows which way it was going');
+  assert.notEqual(w.state, 'warping');
+  // level at 1 km across hills that reach 1.5 km: it runs into the first one in the way
+  const h = new SleighWarp();
+  h.press({ x: 0, y: 1000, z: 0 }, 90, 200);
+  const hill = fullWarp(h, bumpy)!;
+  assert.ok(h.hit && hill.x > 0 && hill.x < WARP_RANGE);
+  assert.ok(Math.abs(hill.y - (bumpy.heightAt(hill.x, hill.z) - 0.5)) < 1e-6);
+  // nothing in the way: never a hit
+  const d = new SleighWarp();
+  d.press({ x: 0, y: 1000, z: 0 }, { x: 0, y: -1, z: 0.1 }, 1000);
+  fullWarp(d, deep);
+  assert.ok(!d.hit);
+  // from the ground, the first bit only slides along it
+  assert.ok(WARP_GROUND_GRACE > 0);
 });
 
 // ---------------------------------------------------------------------------
