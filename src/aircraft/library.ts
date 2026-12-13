@@ -303,7 +303,7 @@ export const LIBRARY: Record<AircraftType, LibraryEntry> = {
       'A red and gold sleigh on steel runners, drawn by nine reindeer: Dasher, Dancer, Prancer, Vixen, Comet, Cupid, Donner and Blitzen, with Rudolph in the lead, his red nose lighting the way through the snow. It flies on Christmas magic rather than wings, so it hovers, rises straight up and sets down on its runners anywhere.',
     strengths: ['Hovers, takes off and lands vertically, anywhere', 'Boosts to Mach 11.2 and can warp 144 km anywhere you aim', 'Unlimited range: the reindeer never tire'],
     weaknesses: ['Unarmed: it carries only gifts', 'Magic, not aerodynamics: it will not out-turn a fighter', 'Hit the ground fast and the gifts go everywhere'],
-    tactics: 'Throttle sets the speed: closed, it hovers and holds its height; the stick (or PAGE UP / PAGE DOWN) climbs and descends. Push to 100 % for a 250 m/s cruise and through the detent (or TAB) to boost. Press 7 to warp 144 km wherever you aim: straight up into space, past the edge of the map, from the ground, even into the ground or the sea (then you crash). To land, close the throttle, brake, and let it down gently onto the snow.',
+    tactics: 'Throttle sets the speed: closed, it hovers and holds its height; the stick (or PAGE UP / PAGE DOWN) climbs and descends. Push to 100 % for a 250 m/s cruise and through the detent (or TAB) to boost. Press 7 to warp 144 km wherever you aim: straight up into space, past the edge of the map, from the ground, even into the ground or the sea (then you crash). Hold SHIFT and tap 7 for a nonstop warp that keeps going, steering where you aim, until you let go of SHIFT. To land, close the throttle, brake, and let it down gently onto the snow.',
   },
 };
 

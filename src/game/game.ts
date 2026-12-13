@@ -152,6 +152,8 @@ export class Game implements ModeHost {
     heightAt: (x, z) => groundSurface(x, z).h,
   };
   private throttleHoldAtMil = 0;
+  /** the throttle when SHIFT went down (the nonstop warp puts it back: SHIFT is SPEED + too) */
+  private throttleBeforeShift = 0;
   gOverride = false;
   /** heartbeats already played (G-LOC) */
   private heardBeats = 0;
@@ -1581,17 +1583,32 @@ export class Game implements ModeHost {
     }
     const w = this.sleighWarp;
     const was = w.state;
-    // (wherever you look: the mouse-aim circle with mouse aim, else the nose; up into the sky too)
-    const warpDir = this.settings.input.mouseMode === 'mouseaim' && !this.input.touch.active ? this.aimDir : p.fm.fwd;
-    if (w.press(p.fm.pos, warpDir, p.fm.onGround ? 0 : p.fm.agl)) {
+    const wasHold = w.hold && was === 'warping';
+    // SHIFT held: the nonstop warp, which keeps going until SHIFT is let go
+    const hold = this.shiftHeld();
+    if (w.press(p.fm.pos, this.warpAim(p), p.fm.onGround ? 0 : p.fm.agl, hold)) {
       if (was === 'idle') {
-        this.message('WARP CHARGING', 'info', 1.5);
+        if (w.hold) {
+          // (SHIFT is also SPEED +: the throttle goes back to where it was before SHIFT went down)
+          this.throttleCmd = this.throttleBeforeShift;
+          this.message('NONSTOP WARP: KEEP HOLDING SHIFT, LET GO TO STOP', 'info', 2.5);
+        } else this.message('WARP CHARGING', 'info', 1.5);
         audio.warp(true, 1);
-      } else this.message('WARP CANCELLED', 'warn', 2);
+      } else if (wasHold) this.message('NONSTOP WARP: STOPPING', 'info', 1.5);
+      else this.message('WARP CANCELLED', 'warn', 2);
     } else {
       const why = w.refused === 'COOLDOWN' ? 'COOLING DOWN' : w.refused === 'BUSY' ? 'ALREADY UNDER WAY' : 'NO DIRECTION TO GO';
       this.message(`WARP UNAVAILABLE: ${why}`, 'warn', 2.5);
     }
+  }
+
+  /** where the warp goes: the mouse-aim circle with mouse aim, else the nose (up into the sky too) */
+  private warpAim(p: Aircraft): THREE.Vector3 {
+    return this.settings.input.mouseMode === 'mouseaim' && !this.input.touch.active ? this.aimDir : p.fm.fwd;
+  }
+
+  private shiftHeld(): boolean {
+    return this.input.codeHeld('ShiftLeft') || this.input.codeHeld('ShiftRight');
   }
 
   /**
@@ -1804,8 +1821,10 @@ export class Game implements ModeHost {
       }
     }
 
-    // throttle
-    const up = inp.held('throttleUp'), dn = inp.held('throttleDown');
+    // throttle (SHIFT is SPEED + too: what it was when SHIFT went down, for the nonstop warp, which ignores it)
+    if (inp.codePressed('ShiftLeft') || inp.codePressed('ShiftRight')) this.throttleBeforeShift = this.throttleCmd;
+    const nonstop = this.sleighWarp.hold && (this.sleighWarp.state === 'charging' || this.sleighWarp.state === 'warping');
+    const up = inp.held('throttleUp') && !nonstop, dn = inp.held('throttleDown');
     if (up) {
       if (this.throttleCmd < 1) {
         this.throttleCmd = Math.min(1, this.throttleCmd + dt * 0.55);
@@ -1822,6 +1841,8 @@ export class Game implements ModeHost {
     }
     if (inp.pressed('afterburner')) this.throttleCmd = this.throttleCmd > 1.0 ? 1.0 : 1.1;
     if (inp.pressed('warp')) this.pressWarp();
+    // the nonstop warp: going while SHIFT is held, steering toward where you aim
+    if (this.sleighWarp.hold && this.player) this.sleighWarp.holdInput(this.shiftHeld(), this.warpAim(this.player));
     if (inp.gp.active && Math.abs(inp.gp.throttle) > 0.05) this.throttleCmd = clamp(this.throttleCmd + inp.gp.throttle * dt * 0.6, 0, 1.1);
 
     // weapons

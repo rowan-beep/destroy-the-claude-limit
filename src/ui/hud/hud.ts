@@ -230,6 +230,7 @@ export class Hud {
       ['CLIMB / DESCEND', ['sleighUp', 'sleighDown']],
       ['BRAKE', ['speedbrake']],
       ['WARP', ['warp']],
+      ['NONSTOP WARP (HOLD SHIFT)', ['throttleUp', 'warp']],
       ['COCKPIT / CHASE', ['camCockpit', 'camChase']],
       ['MAP', ['map']],
       ['PAUSE', ['pause']],

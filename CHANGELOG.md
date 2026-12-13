@@ -4,6 +4,13 @@ Every update gets a version number and notes here. The game shows the same
 notes under **NOTES** in each menu: the air combat menu lists the air combat
 updates and the space menu the space updates.
 
+## v7.20.0 (2026-12-13)
+
+### Air Combat: Nonstop sleigh warp
+
+- **New: Sleigh: nonstop warp**
+  - Hold SHIFT and tap 7: Santa's Sleigh warps and keeps on warping for as long as you hold SHIFT, steering wherever you aim. Let go of SHIFT (or tap 7 again) and it slows down and drops out. Let go before the jump and it is an ordinary 144 km warp. It crashes into the ground or the sea like any warp, and SHIFT does not change your speed while it runs.
+
 ## v7.19.1 (2026-12-13)
 
 ### Air Combat: Sleigh warp: more bending, no limits

@@ -41,6 +41,16 @@ const note = (h: string, ...d: string[]): Note => ({ h, d });
 
 export const RELEASES: Release[] = [
   {
+    version: '7.20.0',
+    date: '2026-12-13',
+    air: {
+      title: 'Nonstop sleigh warp',
+      notes: [
+        added('Sleigh: nonstop warp', "Hold SHIFT and tap 7: Santa's Sleigh warps and keeps on warping for as long as you hold SHIFT, steering wherever you aim. Let go of SHIFT (or tap 7 again) and it slows down and drops out. Let go before the jump and it is an ordinary 144 km warp. It crashes into the ground or the sea like any warp, and SHIFT does not change your speed while it runs."),
+      ],
+    },
+  },
+  {
     version: '7.19.1',
     date: '2026-12-13',
     air: {

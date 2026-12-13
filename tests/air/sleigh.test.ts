@@ -10,7 +10,7 @@ import { SPECS, COMBAT_TYPES, jetAllowedIn, SLEIGH_CRUISE, SLEIGH_MACH } from '.
 import { groundSurface } from '../../src/world/ground';
 import { sleighReadout } from '../../src/ui/hud/sleighHud';
 import { DEFAULT_BINDINGS } from '../../src/core/input';
-import { SleighWarp, warpDestination, WarpWorld, WARP_COOLDOWN, WARP_RANGE, WARP_TIME, WARP_GROUND_GRACE } from '../../src/aircraft/sleighWarp';
+import { SleighWarp, warpDestination, WarpWorld, WARP_COOLDOWN, WARP_RANGE, WARP_TIME, WARP_GROUND_GRACE, WARP_HOLD_SPEED, WARP_HOLD_STOP } from '../../src/aircraft/sleighWarp';
 
 const DT = 1 / 60;
 
@@ -316,6 +316,76 @@ test('warp: anywhere, no limits: straight up into space, past the edge of the ma
   assert.ok(f.press({ x: 0, y: 50, z: 0 }, 90, 0));
   const fe = fullWarp(f, flat)!;
   assert.ok(!f.hit && Math.abs(fe.x - WARP_RANGE) < 1);
+});
+
+test('nonstop warp (hold SHIFT, tap 7): keeps going while SHIFT is held, stops soon after it is let go', () => {
+  const w = new SleighWarp();
+  assert.ok(w.press({ x: 0, y: 5000, z: 0 }, 90, 5000, true));
+  assert.ok(w.hold);
+  assert.equal(w.label, 'NONSTOP WARP CHARGING');
+  let at = { x: 0, y: 5000, z: 0 };
+  // 20 s held: far past the 144 km of an ordinary warp
+  for (let i = 0; i < 21 / DT; i++) {
+    w.holdInput(true, null);
+    at = w.update(DT, deep) ?? at;
+  }
+  assert.equal(w.state, 'warping');
+  assert.equal(w.label, 'NONSTOP WARP (HOLD SHIFT)');
+  assert.ok(at.x > 500000, `went ${(at.x / 1000).toFixed(0)} km`);
+  assert.ok(Math.abs(at.y - 5000) < 1e-6 && Math.abs(at.z) < 1e-6, 'straight along the heading');
+  assert.ok(w.intensity > 0.99, 'full strength while it goes');
+  // let go: it slows down and drops out within a second or so, not much further on
+  const x0 = at.x;
+  let t = 0;
+  while (w.state === 'warping' && t < 5) {
+    w.holdInput(false, null);
+    at = w.update(DT, deep) ?? at;
+    t += DT;
+  }
+  assert.equal(w.state, 'exiting');
+  assert.ok(t <= WARP_HOLD_STOP + 0.05, `stopped after ${t.toFixed(2)} s`);
+  assert.ok(at.x - x0 < WARP_HOLD_SPEED * WARP_HOLD_STOP, `coasted ${((at.x - x0) / 1000).toFixed(1)} km`);
+  // (holding SHIFT again does not start it again)
+  w.holdInput(true, null);
+  w.update(DT, deep);
+  assert.notEqual(w.state, 'warping');
+  for (let i = 0; i < (WARP_COOLDOWN + 2) / DT; i++) w.update(DT, deep);
+  assert.equal(w.state, 'idle');
+});
+
+test('nonstop warp: it steers toward where you aim, tapping 7 again stops it, letting go while it charges makes it an ordinary warp', () => {
+  // going east, aiming north: it turns north
+  const w = new SleighWarp();
+  w.press({ x: 0, y: 5000, z: 0 }, 90, 5000, true);
+  for (let i = 0; i < 6 / DT; i++) {
+    w.holdInput(true, { x: 0, y: 0, z: -1 });
+    w.update(DT, deep);
+  }
+  assert.ok(w.dir.z < -0.99 && Math.abs(w.dir.x) < 0.1, `heading ${JSON.stringify(w.dir)}`);
+  // the key again: it stops
+  assert.ok(w.press({ x: 0, y: 5000, z: 0 }, 0, 5000, false));
+  let t = 0;
+  while (w.state === 'warping' && t < 5) {
+    w.holdInput(true, null);
+    w.update(DT, deep);
+    t += DT;
+  }
+  assert.equal(w.state, 'exiting');
+  // SHIFT let go before the jump: an ordinary 144 km warp
+  const o = new SleighWarp();
+  o.press({ x: 0, y: 3000, z: 0 }, 90, 3000, true);
+  o.holdInput(false, null);
+  assert.ok(!o.hold);
+  const end = fullWarp(o, bumpy)!;
+  assert.ok(Math.abs(end.x - WARP_RANGE) < 1);
+  // and into the sea it crashes, like any warp
+  const c = new SleighWarp();
+  c.press({ x: 0, y: 3000, z: 0 }, { x: 1, y: -0.2, z: 0 }, 3000, true);
+  for (let i = 0; i < 10 / DT && !c.hit; i++) {
+    c.holdInput(true, null);
+    c.update(DT, { heightAt: () => 0 });
+  }
+  assert.ok(c.hit, 'it hit the sea');
 });
 
 test('warp: pointed into the ground or the sea it goes, and ends where it hits', () => {
