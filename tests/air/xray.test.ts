@@ -38,7 +38,7 @@ const load = async () => {
 
 test('every jet: the x-ray parts sit inside the model', async () => {
   const { visual, common, builder, xray, specs, m } = await load();
-  for (const type of specs.AIRCRAFT_TYPES) {
+  for (const type of specs.JET_TYPES) {
     const spec = specs.SPECS[type];
     const ac = { type, spec, callsign: 'T', stations: [], team: 'blue' } as never;
     const v = new visual.AirframeVisual(ac);

@@ -162,7 +162,8 @@ export class SpotterMode extends GameMode {
     const p = h.createPlayer();
     // (parked: the ordinary model, not the cockpit-and-all one the player's own jet gets)
     p.plainModel = true;
-    const pool = AIRCRAFT_TYPES.filter((t) => t !== 'X15' && t !== cfg.aircraft);
+    // (neither the X-15 nor Santa's sleigh flies at the airshow)
+    const pool = AIRCRAFT_TYPES.filter((t) => t !== 'X15' && t !== 'SLEIGH' && t !== cfg.aircraft);
     for (let i = pool.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
       [pool[i], pool[j]] = [pool[j], pool[i]];
@@ -195,8 +196,8 @@ export class SpotterMode extends GameMode {
     this.spotI = 0;
     this.goTo(0);
     // the programme: the jet picked in the menu first, then everyone else
-    const first: AircraftType = cfg.aircraft === 'X15' ? 'F22' : cfg.aircraft;
-    const rest = AIRCRAFT_TYPES.filter((t) => t !== first && t !== 'X15');
+    const first: AircraftType = cfg.aircraft === 'X15' || cfg.aircraft === 'SLEIGH' ? 'F22' : cfg.aircraft;
+    const rest = AIRCRAFT_TYPES.filter((t) => t !== first && t !== 'X15' && t !== 'SLEIGH');
     for (let i = rest.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
       [rest[i], rest[j]] = [rest[j], rest[i]];

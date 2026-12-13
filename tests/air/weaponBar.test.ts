@@ -31,8 +31,8 @@ async function cockpits(): Promise<[AircraftType, Cockpit][]> {
     ['GRIPEN', (await import('../../src/aircraft/models/gripen')).buildGripen],
     ['J20', (await import('../../src/aircraft/models/j20')).buildJ20],
   ];
-  // (the SR-71 and the X-15 are unarmed: no weapon bar)
-  assert.equal(build.length, AIRCRAFT_TYPES.filter((t) => t !== 'SR71' && t !== 'X15').length);
+  // (the SR-71, the X-15 and Santa's sleigh are unarmed: no weapon bar)
+  assert.equal(build.length, AIRCRAFT_TYPES.filter((t) => t !== 'SR71' && t !== 'X15' && t !== 'SLEIGH').length);
   return build.map(([type, make]) => {
     const v = new AirframeVisual({ type, spec: SPECS[type], callsign: 'T', stations: [], team: 'blue' } as never);
     make(v);

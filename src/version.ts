@@ -41,6 +41,20 @@ const note = (h: string, ...d: string[]): Note => ({ h, d });
 
 export const RELEASES: Release[] = [
   {
+    version: '7.17.0',
+    date: '2026-12-13',
+    air: {
+      title: "Santa's Sleigh",
+      notes: [
+        added("Santa's Sleigh", 'A new flyable aircraft for free flight: a red and gold sleigh pulled by nine reindeer, Rudolph in the lead. Pick it in the hangar. It hovers, takes off and lands straight up, cruises at 250 m/s and boosts to 1,200 m/s. Nothing on board but gifts.'),
+        added('Reindeer and a sleigh with real detail', 'Nine reindeer with fur, antlers, harnesses, bells and fairy lights that gallop in the air, breathe, blink and shed sparkles, and a sleigh with carved panels, lanterns, a sack of presents and toys that all move.'),
+        added('Sleigh warp', 'Press 8 in the sleigh to charge a warp: a tunnel of stars carries you 6 to 12 km ahead across the map, always to a safe spot. Press 8 again to cancel. It will not start near the ground, and it needs a few seconds to cool down.'),
+        added('Sleigh controls', 'Page Up and Page Down climb and descend (rebindable), B brakes, Tab boosts, and a throttle of zero hovers. The HUD shows speed, height, heading, hover or flight, boost and warp.'),
+        added('Reduced effects', 'A new setting thins the sleigh trail and turns off the warp tunnel and its view stretch. It also follows your system setting for reduced motion.'),
+      ],
+    },
+  },
+  {
     version: '7.16.2',
     date: '2026-12-13',
     air: {

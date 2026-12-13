@@ -646,11 +646,11 @@ export class MainMenu {
       }
       const tx = el('div', 'mm-jet-t', r);
       el('div', 'mm-jet-n', tx, s.shortName.toUpperCase());
-      el('div', 'mm-jet-s', tx, `${L.nickname.toUpperCase()} · ${L.generation} GEN · ${L.nation.toUpperCase()}`);
+      el('div', 'mm-jet-s', tx, t === 'SLEIGH' ? 'NINE REINDEER · MAGIC · NORTH POLE' : `${L.nickname.toUpperCase()} · ${L.generation} GEN · ${L.nation.toUpperCase()}`);
       const q = el('div', 'mm-jet-q', tx);
       el('span', '', q, `M${s.maxMach.toFixed(1)}`);
       el('span', '', q, `T/W ${tw(s).toFixed(2)}`);
-      el('span', '', q, t === 'SR71' ? 'RECON ONLY' : t === 'X15' ? 'RESEARCH ONLY' : `${s.maxAAM} AAM`);
+      el('span', '', q, t === 'SR71' ? 'RECON ONLY' : t === 'X15' ? 'RESEARCH ONLY' : t === 'SLEIGH' ? 'GIFTS ONLY' : `${s.maxAAM} AAM`);
       r.addEventListener('click', () => this.selectJet(t));
     }
   }
@@ -694,7 +694,8 @@ export class MainMenu {
       });
     }
     el('div', 'mm-h', p, 'PERFORMANCE');
-    const all = AIRCRAFT_TYPES.map((x) => SPECS[x]);
+    // (measured against the real jets: Santa's sleigh runs on magic and would flatten every bar)
+    const all = AIRCRAFT_TYPES.filter((x) => x !== 'SLEIGH').map((x) => SPECS[x]);
     // (two to a row, so the panel fits a laptop screen without cutting rows off)
     const bars = el('div', 'mm-bars', p);
     const bar = (label: string, v: number, max: number, text: string) => {
@@ -703,12 +704,12 @@ export class MainMenu {
       el('span', '', top, label);
       el('span', 'mm-bar-v', top, text);
       const tr = el('div', 'mm-bar-track', r);
-      el('div', 'mm-bar-fill', tr).style.width = `${Math.round((v / max) * 100)}%`;
+      el('div', 'mm-bar-fill', tr).style.width = `${Math.round(Math.min(1, v / max) * 100)}%`;
     };
     bar('TOP SPEED', s.maxMach, Math.max(...all.map((x) => x.maxMach)), `MACH ${s.maxMach}`);
     bar('THRUST / WEIGHT', tw(s), Math.max(...all.map(tw)), tw(s).toFixed(2));
     bar('ROLL RATE', s.rollRate, Math.max(...all.map((x) => x.rollRate)), `${s.rollRate}°/S`);
-    bar('COMBAT RANGE', s.combatRangeNm, Math.max(...all.map((x) => x.combatRangeNm)), `${s.combatRangeNm.toLocaleString('en-US')} NM`);
+    bar('COMBAT RANGE', s.combatRangeNm, Math.max(...all.map((x) => x.combatRangeNm)), t === 'SLEIGH' ? 'UNLIMITED' : `${s.combatRangeNm.toLocaleString('en-US')} NM`);
     bar('RADAR RANGE', s.radar.rangeNm, Math.max(...all.map((x) => x.radar.rangeNm)), `${s.radar.rangeNm} NM`);
     const facts = el('div', 'mm-facts', p);
     const fact = (k: string, v: string) => {
@@ -716,6 +717,16 @@ export class MainMenu {
       el('span', 'mm-fact-k', r, k);
       el('span', 'mm-fact-v', r, v);
     };
+    if (t === 'SLEIGH') {
+      // Santa's sleigh: no weapons, sensors or paint shop; what it is and how it flies
+      fact('PROPULSION', 'NINE REINDEER · MAGIC');
+      fact('SPEED', 'CRUISE 250 M/S · BOOST 1,200 M/S');
+      fact('FLIGHT', 'HOVER · VERTICAL TAKEOFF · WARP');
+      fact('PAYLOAD', 'GIFTS — UNARMED');
+      fact('FLIES IN', 'FREE FLIGHT');
+      el('div', 'mm-note', p, s.description);
+      return;
+    }
     if (s.maxAAM > 0) {
       fact('MISSILES', `${MISSILES[s.missiles.radar].short} · ${MISSILES[s.missiles.ir].short}`);
       fact('CANNON', s.gun.rounds > 0 ? `${s.gun.name.split(' ').slice(0, 2).join(' ')} · ${s.gun.rounds} rds` : 'NONE');
@@ -816,7 +827,7 @@ export class MainMenu {
   }
 
   selectJet(t: AircraftType): void {
-    if (t !== 'SR71' && t !== 'X15') this.lastFighter = t;
+    if (t !== 'SR71' && t !== 'X15' && t !== 'SLEIGH') this.lastFighter = t;
     // a jet without a gun cannot fly GUNS ONLY
     if (!hasGun(t) && this.cfg.duelRules === 'guns') this.cfg.duelRules = 'all';
     if (!jetAllowedIn(t, this.cfg.mode)) this.cfg.mode = t === 'SR71' ? 'recon' : 'free';

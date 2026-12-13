@@ -86,6 +86,8 @@ export interface MissileSound {
 
 /** Continuous state for the player's jet, sent every frame. */
 export interface FlightSound {
+  /** no engine at all (Santa's sleigh): the engine voices stay silent */
+  noEngine?: boolean;
   rpm: number;
   ab: number;
   qbar: number;
@@ -785,6 +787,8 @@ export class AudioEngine {
     this.setWarningSet(type);
     const v = VOICES[type];
     const on = s.alive ? 1 : 0;
+    // (Santa's sleigh has no engine: only the air and the bells)
+    const eon = s.noEngine ? 0 : on;
     const rpm = clamp01(s.rpm);
     const ab = clamp01(s.ab);
     const cockpit = s.inCockpit;
@@ -818,28 +822,28 @@ export class AudioEngine {
     if (cockpit) {
       // through the airframe: a deep, felt roar (quieter once the jet outruns its own noise)
       const sup = mach > 1 ? 0.7 : 1;
-      P(this.roar.gain.gain, on * (0.03 + 0.16 * r2) * (1 + 0.5 * ab) * sup);
+      P(this.roar.gain.gain, eon * (0.03 + 0.16 * r2) * (1 + 0.5 * ab) * sup);
       P(this.roar.f[0].frequency, 480, 0.2);
-      P(this.body.gain.gain, on * (0.07 + 0.22 * r2) * (1 + 0.4 * ab));
-      P(this.crack.gain.gain, on * v.crackle * CRACKLE * 0.05 * ab);
+      P(this.body.gain.gain, eon * (0.07 + 0.22 * r2) * (1 + 0.4 * ab));
+      P(this.crack.gain.gain, eon * v.crackle * CRACKLE * 0.05 * ab);
       P(this.crack.f[1].frequency, 1400, 0.2);
     } else {
-      const roarG = on * zone * (0.05 + 0.55 * r2) * (0.25 + 0.75 * rear) * dk * (1 + 0.3 * ab);
+      const roarG = eon * zone * (0.05 + 0.55 * r2) * (0.25 + 0.75 * rear) * dk * (1 + 0.3 * ab);
       P(this.roar.gain.gain, roarG);
       P(this.roar.f[0].frequency, Math.min(absorb, 1300 + 7000 * Math.pow(rpm, 1.5) + 3000 * ab), 0.2);
-      P(this.body.gain.gain, on * zone * (0.08 + 0.35 * r2) * (0.5 + 0.5 * rear) * dk);
+      P(this.body.gain.gain, eon * zone * (0.08 + 0.35 * r2) * (0.5 + 0.5 * rear) * dk);
       // crackle: only near full power, violently in reheat, beamed aft
-      P(this.crack.gain.gain, on * zone * v.crackle * CRACKLE * (0.35 * Math.pow(rpm, 4) + 0.8 * ab) * Math.pow(0.15 + 0.85 * rear, 1.3) * dk);
+      P(this.crack.gain.gain, eon * zone * v.crackle * CRACKLE * (0.35 * Math.pow(rpm, 4) + 0.8 * ab) * Math.pow(0.15 + 0.85 * rear, 1.3) * dk);
       P(this.crack.f[1].frequency, Math.min(absorb, 12000), 0.2);
     }
 
     // --- afterburner ---
-    const abW = on * ab * v.ab;
+    const abW = eon * ab * v.ab;
     P(this.abRoar.gain.gain, abW * (cockpit ? 0.42 : 0.9 * zone * (0.5 + 0.5 * rear) * dk), 0.12);
     P(this.abRoar.f[0].frequency, cockpit ? 340 : Math.min(absorb, 900 + 900 * ab), 0.2);
     P(this.abSub.gain.gain, abW * (cockpit ? 0.6 : 0.6 * zone * dk), 0.12);
-    if (on && ab > 0.08 && this.lastAb <= 0.08) this.abLight(cockpit ? 0.45 : dk * (0.5 + 0.5 * rear));
-    if (on && ab <= 0.04 && this.lastAb > 0.04) this.abOff(cockpit ? 0.4 : dk * (0.4 + 0.6 * rear));
+    if (eon && ab > 0.08 && this.lastAb <= 0.08) this.abLight(cockpit ? 0.45 : dk * (0.5 + 0.5 * rear));
+    if (eon && ab <= 0.04 && this.lastAb > 0.04) this.abOff(cockpit ? 0.4 : dk * (0.4 + 0.6 * rear));
     this.lastAb = ab;
 
     // --- fan and compressor: the tones ride on the spool speeds ---
@@ -856,21 +860,21 @@ export class AudioEngine {
     P(this.fanBpfG.gain, 1 - 0.7 * buzz, 0.2);
     P(this.fanBuzzG.gain, 0.2 + 0.9 * buzz, 0.2);
     if (cockpit) {
-      P(this.fanGain.gain, on * v.whine * 0.011 * (0.4 + 0.6 * n1), 0.2);
+      P(this.fanGain.gain, eon * v.whine * 0.011 * (0.4 + 0.6 * n1), 0.2);
       P(this.fanLp.frequency, 2400, 0.2);
-      P(this.whineGain.gain, on * v.whine * 0.006, 0.2);
+      P(this.whineGain.gain, eon * v.whine * 0.006, 0.2);
       P(this.whineLp.frequency, 6000, 0.2);
-      P(this.intake.gain.gain, on * 0.02 * r2, 0.2);
+      P(this.intake.gain.gain, eon * 0.02 * r2, 0.2);
     } else {
-      P(this.fanGain.gain, on * zone * v.whine * (0.02 + 0.05 * n1) * (0.15 + 0.85 * front) * dk, 0.2);
+      P(this.fanGain.gain, eon * zone * v.whine * (0.02 + 0.05 * n1) * (0.15 + 0.85 * front) * dk, 0.2);
       P(this.fanLp.frequency, Math.min(absorb, 11000), 0.2);
       // the compressor whine stands out at idle, drowned by the roar at power
-      P(this.whineGain.gain, on * zone * v.whine * 0.02 * (0.2 + 0.8 * front) * dk * (1.25 - 0.55 * rpm), 0.2);
+      P(this.whineGain.gain, eon * zone * v.whine * 0.02 * (0.2 + 0.8 * front) * dk * (1.25 - 0.55 * rpm), 0.2);
       P(this.whineLp.frequency, Math.min(absorb, 16000), 0.2);
-      P(this.intake.gain.gain, on * zone * 0.07 * r2 * front * dk, 0.2);
+      P(this.intake.gain.gain, eon * zone * 0.07 * r2 * front * dk, 0.2);
     }
     // spool-up swell of the roar
-    if (on && rpm - this.lastRpm > 0.012) this.roar.gain.gain.setTargetAtTime((0.05 + 0.55 * r2) * (cockpit ? 0.25 : dk), t, 0.05);
+    if (eon && rpm - this.lastRpm > 0.012) this.roar.gain.gain.setTargetAtTime((0.05 + 0.55 * r2) * (cockpit ? 0.25 : dk), t, 0.05);
     this.lastRpm = rpm;
 
     // --- airflow ---
@@ -1486,6 +1490,30 @@ export class AudioEngine {
     this.burst(this.brownB, { type: 'lowpass', f0: 600, f1: 120, dur: 0.16, vol: 0.42, delay: 0.88, bus: this.uiBus });
     this.tone(130, 60, 0.14, 0.38, 'sine', 0.89, this.uiBus);
     this.burst(this.whiteB, { type: 'bandpass', f0: 3000, f1: 2200, q: 3, dur: 0.02, vol: 0.12, delay: 0.9, bus: this.uiBus });
+  }
+
+  private bellT = 0;
+  /**
+   * Santa's sleigh: the harness bells jingle with the reindeer's gallop (more often the faster
+   * they go), a little brighter on boost. Called every frame while the sleigh is flown.
+   */
+  sleighBells(dt: number, speed01: number, boost01: number, cockpit: boolean): void {
+    if (!this.ctx || this.paused) return;
+    this.bellT -= dt;
+    if (this.bellT > 0) return;
+    const sp = clamp01(speed01);
+    this.bellT = (0.32 + Math.random() * 0.25) / (0.6 + 0.9 * sp);
+    const vol = (cockpit ? 0.02 : 0.012) * (0.6 + 0.4 * sp) * (1 + 0.4 * clamp01(boost01));
+    // a shake of the harness: a few small bells, each a bright fundamental and two inharmonic partials
+    const hits = 2 + Math.floor(Math.random() * 3);
+    for (let i = 0; i < hits; i++) {
+      const f = 2200 + Math.random() * 900 + 300 * clamp01(boost01);
+      const d = i * (0.035 + Math.random() * 0.04);
+      const dur = 0.25 + Math.random() * 0.2;
+      this.tone(f, f * 0.995, dur, vol, 'sine', d, this.fxBus);
+      this.tone(f * 2.76, f * 2.75, dur * 0.6, vol * 0.45, 'sine', d, this.fxBus);
+      this.tone(f * 5.4, f * 5.38, dur * 0.35, vol * 0.25, 'sine', d, this.fxBus);
+    }
   }
 
   /** Time warp: a rising whoosh and shimmer going in; a falling one and a soft thump coming out. */

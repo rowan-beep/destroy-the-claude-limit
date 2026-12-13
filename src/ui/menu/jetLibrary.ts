@@ -7,7 +7,10 @@
 // main menu.
 
 import { el, button, clearEl } from '../dom';
-import { AIRCRAFT_TYPES, AircraftType, AircraftSpec, SPECS, getSpec } from '../../aircraft/specs';
+import { AIRCRAFT_TYPES as ALL_TYPES, AircraftType, AircraftSpec, SPECS, getSpec } from '../../aircraft/specs';
+
+/** the library is the real aircraft: Santa's sleigh is not one */
+const AIRCRAFT_TYPES = ALL_TYPES.filter((t) => t !== 'SLEIGH');
 import { LIBRARY, REGION_NAME, Region } from '../../aircraft/library';
 import { findLoadout } from '../../aircraft/loadoutBuilder';
 import { MISSILES } from '../../weapons/weaponSpecs';

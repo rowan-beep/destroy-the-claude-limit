@@ -79,7 +79,7 @@ test('the probe: the highest face hit from above, back faces and anything above 
 test('every jet: the probe answers as the Raycaster did (wing fit rays, and a grid over each tailplane / canard)', async () => {
   const { models, specs, vapor } = await load();
   let asked = 0;
-  for (const type of specs.AIRCRAFT_TYPES) {
+  for (const type of specs.JET_TYPES) {
     const ac = { ...jet(type), spec: specs.SPECS[type] } as never;
     const v = models.createAirframe(ac);
     const parts = v.farLod!.parts;
@@ -130,7 +130,7 @@ test('F-16C and Gripen: the vapour prisms are the same as the Raycaster-fitted o
 
 test('every jet: fitted once per model as it is built; the first hard pull then costs next to nothing', async () => {
   const { models, specs, vapor } = await load();
-  for (const type of specs.AIRCRAFT_TYPES) {
+  for (const type of specs.JET_TYPES) {
     const ac = { ...jet(type), spec: specs.SPECS[type] } as never;
     const v1 = models.createAirframe(ac), v2 = models.createAirframe(ac);
     let t = performance.now();

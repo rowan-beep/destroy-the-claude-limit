@@ -16,6 +16,7 @@ import { buildX15 } from './x15';
 import { buildSr71 } from './sr71';
 import { buildSu57 } from './su57';
 import { buildGripen } from './gripen';
+import { buildSantaSleigh } from './santaSleigh';
 import { partMaterials } from './parts';
 import { takeMainWing } from './common';
 import { f15PlainLivery } from './f15ex';
@@ -150,6 +151,12 @@ function template(ac: Aircraft, hero: boolean): AirframeVisual {
  * `hero` builds the high-density airframe (the player's jet, the hangar).
  */
 export function createAirframe(ac: Aircraft, hero = false): AirframeVisual {
+  // Santa's sleigh is animated (the reindeer gallop): each one is built on its own, not cloned from a template
+  if (ac.type === 'SLEIGH') {
+    const s = new AirframeVisual(ac);
+    buildSantaSleigh(s);
+    return s;
+  }
   const t = template(ac, hero);
   const v = t.cloneFor(ac);
   v.buildStores();
@@ -196,12 +203,13 @@ export function releaseAirframe(v: AirframeVisual): void {
 
 /** Build templates ahead of time (so the first spawn of a type doesn't hitch). */
 export function prewarmAirframes(list: Aircraft[]): void {
-  for (const a of list) template(a, a.isPlayer);
+  for (const a of list) if (a.type !== 'SLEIGH') template(a, a.isPlayer);
 }
 
 /** The same, one jet at a time, letting the page draw (the loading screen, the music) in between. */
 export async function prewarmAirframesGently(list: Aircraft[], breathe: () => Promise<void>): Promise<void> {
   for (const a of list) {
+    if (a.type === 'SLEIGH') continue;
     template(a, a.isPlayer);
     await breathe();
   }

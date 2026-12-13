@@ -6,18 +6,25 @@
 import { FT, LB, LBF } from '../core/constants';
 import type { MissileType, BombType } from '../weapons/weaponSpecs';
 
-export type AircraftType = 'F15EX' | 'FA18EF' | 'F16C' | 'TYPHOON' | 'SU35' | 'RAFALE' | 'F22' | 'MIG31' | 'SR71' | 'X15' | 'SU57' | 'GRIPEN' | 'J20';
-export const AIRCRAFT_TYPES: AircraftType[] = ['F15EX', 'FA18EF', 'F16C', 'TYPHOON', 'SU35', 'RAFALE', 'F22', 'MIG31', 'SR71', 'X15', 'SU57', 'GRIPEN', 'J20'];
+export type AircraftType = 'F15EX' | 'FA18EF' | 'F16C' | 'TYPHOON' | 'SU35' | 'RAFALE' | 'F22' | 'MIG31' | 'SR71' | 'X15' | 'SU57' | 'GRIPEN' | 'J20' | 'SLEIGH';
+export const AIRCRAFT_TYPES: AircraftType[] = ['F15EX', 'FA18EF', 'F16C', 'TYPHOON', 'SU35', 'RAFALE', 'F22', 'MIG31', 'SR71', 'X15', 'SU57', 'GRIPEN', 'J20', 'SLEIGH'];
+/**
+ * The jets: every type with a jet airframe, a 3D cockpit and an x-ray. Santa's sleigh is not one
+ * (its own animated model, no cockpit interior).
+ */
+export const JET_TYPES: AircraftType[] = AIRCRAFT_TYPES.filter((t) => t !== 'SLEIGH');
 /**
  * The armed fighters: everything the AI flies and every combat mode allows.
  * The SR-71 is an unarmed reconnaissance jet still in testing: it only flies
  * Blackbird reconnaissance missions and free flight.
  */
-export const COMBAT_TYPES: AircraftType[] = AIRCRAFT_TYPES.filter((t) => t !== 'SR71' && t !== 'X15');
+export const COMBAT_TYPES: AircraftType[] = AIRCRAFT_TYPES.filter((t) => t !== 'SR71' && t !== 'X15' && t !== 'SLEIGH');
 /** jets only some modes may use */
 export function jetAllowedIn(t: AircraftType, mode: string): boolean {
   // (at the airshow the SR-71 flies a display like everyone else; the X-15 never does)
-  if (mode === 'spotter') return t !== 'X15';
+  if (mode === 'spotter') return t !== 'X15' && t !== 'SLEIGH';
+  // Santa's sleigh: a magical free-flight ship, unarmed
+  if (t === 'SLEIGH') return mode === 'free';
   if (t === 'SR71') return mode === 'free' || mode === 'recon';
   // the X-15 is a rocket research ship: dropped from its mothership in free flight only
   if (t === 'X15') return mode === 'free';
@@ -1820,6 +1827,71 @@ const J20: AircraftSpec = {
   paint: { top: '#7a828a', bottom: '#8e959c', accent: '#5c636a' },
 };
 
+// ---------------------------------------------------------------------------
+// Santa's sleigh (nine reindeer, magical thrust and lift)
+// ---------------------------------------------------------------------------
+/** cruise and boost speeds of the sleigh's magical flight model (m/s) */
+export const SLEIGH_CRUISE = 250;
+export const SLEIGH_BOOST = 1200;
+const SLEIGH: AircraftSpec = {
+  ...X15,
+  type: 'SLEIGH',
+  name: "Santa's Sleigh",
+  shortName: 'SLEIGH',
+  role: 'Magical gift-delivery sleigh drawn by nine reindeer (unarmed)',
+  description:
+    'A red and gold sleigh drawn by nine reindeer, Rudolph in the lead. Magical thrust and lift: it hovers, takes off and lands vertically, cruises at 250 m/s and boosts to 1,200 m/s on the afterburner detent. Throttle sets forward speed; with the throttle closed it hovers and the stick climbs and descends. Unlimited range; it carries only gifts. Flown in free flight only.',
+  // the whole rig: the sleigh (7.5 m) and the nine reindeer ahead of it
+  lengthFt: 74,
+  wingspanFt: 13,
+  heightFt: 18,
+  length: 22.5,
+  span: 4.0,
+  height: 5.5,
+  emptyMass: 1200,
+  // (never burned: the reindeer run on magic. Kept full so no fuel warning ever sounds)
+  internalFuel: 2000,
+  maxTakeoff: 1600,
+  maxTakeoffLb: 3530,
+  payloadLb: 400,
+  // (1,200 m/s at sea level)
+  maxMach: 3.5,
+  ceilingFt: 60000,
+  maxIasKts: 2400,
+  engineName: 'Nine reindeer (magical thrust and lift)',
+  thrustMil: 30000,
+  thrustAb: 60000,
+  thrustMilLbf: 6744,
+  thrustAbLbf: 13488,
+  tsfcMil: 0,
+  tsfcAb: 0,
+  rocket: undefined,
+  gLimit: 5,
+  gOverride: 6,
+  gStructural: 20,
+  gNeg: -3,
+  rollRate: 90,
+  pitchRate: 30,
+  rotateKts: 0,
+  approachKts: 40,
+  combatRangeNm: 99999,
+  hardpoints: 0,
+  stations: [],
+  loadouts: [{ id: 'sleigh-gifts', name: 'GIFTS — a sack of presents (decorative)', stores: {} }],
+  gun: { ...X15.gun, name: 'None (gifts only)' },
+  radar: { ...X15.radar, name: 'None (Rudolph\'s nose)' },
+  flightControl: 'Reins and Christmas magic: damped, capped thrust with hover and vertical flight',
+  gear: { nose: -3, main: 3, track: 3.2, height: 0 },
+  hitRadius: 8,
+  paint: { top: '#b3122a', bottom: '#7a0b1c', accent: '#d4af37' },
+  airLaunch: undefined,
+  reaction: undefined,
+  tank: undefined,
+  flares: 0,
+  chaff: 0,
+  irSignature: 0.3,
+};
+
 export const SPECS: Record<AircraftType, AircraftSpec> = {
   F15EX: F15EX,
   FA18EF: FA18,
@@ -1834,6 +1906,7 @@ export const SPECS: Record<AircraftType, AircraftSpec> = {
   MIG31: MIG31,
   SR71: SR71,
   X15: X15,
+  SLEIGH: SLEIGH,
 };
 
 export function getSpec(t: AircraftType): AircraftSpec {

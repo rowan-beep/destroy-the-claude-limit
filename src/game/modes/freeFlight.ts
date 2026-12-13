@@ -34,6 +34,14 @@ export class FreeFlightMode extends GameMode {
       );
       return;
     }
+    if (p.type === 'SLEIGH') {
+      h.order(
+        "SANTA'S SLEIGH",
+        `Nine reindeer and a sack of gifts over ${activeMap.name}. Throttle sets the speed: closed, the sleigh hovers and holds its height; 100 % is a 250 m/s cruise, and the afterburner detent (or TAB) boosts to 1,200 m/s. PAGE UP / PAGE DOWN climb and descend straight up and down (in a hover the stick does too); B brakes. Above 150 m press 8 to warp about 12 km along your heading. To land, slow to a hover and let it down gently onto its runners anywhere.`,
+        14,
+      );
+      return;
+    }
     h.order(
       'FREE FLIGHT',
       `${p.spec.name} at ${f.name}. The whole ${activeMap.sizeNm} x ${activeMap.sizeNm} NM theater of ${activeMap.name} is yours. Watch the afterburner fuel burn. Land on any BLUE runway and press [H] to rearm & refuel, or take fuel in the air from the KC-46 tanker orbiting 15 NM out at 22,000 ft: get within 45 m of its boom (or the basket) and the jet connects itself and holds there while you relax. AUTO-FLY (U) → KC-46 TANKER flies the whole join for you.`,
@@ -64,7 +72,7 @@ export class FreeFlightMode extends GameMode {
       spawnOnRunway(p, f);
     } else {
       const s = fromRunwayLocal(f, -12000, 0);
-      spawnInAir(p, new THREE.Vector3(s.x, f.elev + 3000, s.z), f.heading, 380);
+      spawnInAir(p, new THREE.Vector3(s.x, f.elev + 3000, s.z), f.heading, p.type === 'SLEIGH' ? 200 : 380);
     }
   }
 

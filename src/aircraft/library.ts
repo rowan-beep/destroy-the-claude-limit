@@ -268,6 +268,25 @@ export const LIBRARY: Record<AircraftType, LibraryEntry> = {
     weaknesses: ['When the propellant runs out it is a glider', 'Unarmed, and no radar', 'Lands without power, fast, on skids: there is no second chance'],
     tactics: 'Light the rocket, pull up to 40-45 degrees and climb: that is the way to the edge of space. For speed, level off at about 100,000 ft with the rocket burning. Above the air only the thrusters point the nose: keep it pointed along your path. Coming back down, hold 20-25 degrees angle of attack so the thickening air slows you before it crushes you, then glide home and pick your runway early.',
   },
+  // (not a real aircraft: kept out of the jet library's comparisons, see jetLibrary.ts)
+  SLEIGH: {
+    nation: 'North Pole',
+    region: 'europe',
+    flag: ['#b3122a', '#ffffff', '#1f6b3a'],
+    manufacturer: "Santa's workshop",
+    generation: '3',
+    firstFlight: '24 Dec, every year',
+    inService: 'Every Christmas Eve',
+    built: '1',
+    operators: 'Santa Claus',
+    carrier: false,
+    nickname: 'Nine reindeer',
+    history:
+      'A red and gold sleigh on steel runners, drawn by nine reindeer: Dasher, Dancer, Prancer, Vixen, Comet, Cupid, Donner and Blitzen, with Rudolph in the lead, his red nose lighting the way through the snow. It flies on Christmas magic rather than wings, so it hovers, rises straight up and sets down on its runners anywhere.',
+    strengths: ['Hovers, takes off and lands vertically, anywhere', 'Boosts to 1,200 m/s and can warp 12 km ahead', 'Unlimited range: the reindeer never tire'],
+    weaknesses: ['Unarmed: it carries only gifts', 'Magic, not aerodynamics: it will not out-turn a fighter', 'Hit the ground fast and the gifts go everywhere'],
+    tactics: 'Throttle sets the speed: closed, it hovers and holds its height; the stick (or PAGE UP / PAGE DOWN) climbs and descends. Push to 100 % for a 250 m/s cruise and through the detent (or TAB) to boost. Climb above 150 m and press 8 to warp along your heading. To land, close the throttle, brake, and let it down gently onto the snow.',
+  },
 };
 
 export const REGION_NAME: Record<Region, string> = { usa: 'USA', europe: 'EUROPE', russia: 'RUSSIA', china: 'CHINA' };

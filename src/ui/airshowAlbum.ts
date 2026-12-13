@@ -816,7 +816,7 @@ export class AirshowAlbum {
     this.io?.disconnect();
     const L = this.getLog();
     const r = rankOf(L.points);
-    const tot = AIRCRAFT_TYPES.filter((t) => t !== 'X15');
+    const tot = AIRCRAFT_TYPES.filter((t) => t !== 'X15' && t !== 'SLEIGH');
     let got = 0, all = 0;
     for (const t of tot) {
       const best = L.best[t] ?? {};

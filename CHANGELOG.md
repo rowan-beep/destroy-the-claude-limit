@@ -4,6 +4,21 @@ Every update gets a version number and notes here. The game shows the same
 notes under **NOTES** in each menu: the air combat menu lists the air combat
 updates and the space menu the space updates.
 
+## v7.17.0 (2026-12-13)
+
+### Air Combat: Santa's Sleigh
+
+- **New: Santa's Sleigh**
+  - A new flyable aircraft for free flight: a red and gold sleigh pulled by nine reindeer, Rudolph in the lead. Pick it in the hangar. It hovers, takes off and lands straight up, cruises at 250 m/s and boosts to 1,200 m/s. Nothing on board but gifts.
+- **New: Reindeer and a sleigh with real detail**
+  - Nine reindeer with fur, antlers, harnesses, bells and fairy lights that gallop in the air, breathe, blink and shed sparkles, and a sleigh with carved panels, lanterns, a sack of presents and toys that all move.
+- **New: Sleigh warp**
+  - Press 8 in the sleigh to charge a warp: a tunnel of stars carries you 6 to 12 km ahead across the map, always to a safe spot. Press 8 again to cancel. It will not start near the ground, and it needs a few seconds to cool down.
+- **New: Sleigh controls**
+  - Page Up and Page Down climb and descend (rebindable), B brakes, Tab boosts, and a throttle of zero hovers. The HUD shows speed, height, heading, hover or flight, boost and warp.
+- **New: Reduced effects**
+  - A new setting thins the sleigh trail and turns off the warp tunnel and its view stretch. It also follows your system setting for reduced motion.
+
 ## v7.16.2 (2026-12-13)
 
 ### Air Combat: Missile smoke trails

@@ -17,6 +17,7 @@ import { ONSPEED_AOA, fmtTtg, missionObjective } from '../../avionics/nav';
 import { hostile, RULES } from '../../game/rules';
 import { nearestCarrier } from '../../world/carriers';
 import { DropHold, HudColumn, HudLine, cueHeight, placeColumns } from './hudColumns';
+import { sleighReadout } from './sleighHud';
 
 const GREEN = '#6cff9a';
 const GREEN_DIM = 'rgba(108,255,154,0.55)';
@@ -1008,6 +1009,49 @@ export class HudPainter {
   // -------------------------------------------------------------------------
   // External-view overlay
   // -------------------------------------------------------------------------
+
+  /** Santa's sleigh: speed, altitude, heading, throttle, HOVER / FLIGHT, boost and warp, low in the view */
+  drawSleigh(g: Game): void {
+    const p = g.player!;
+    const fm = p.fm;
+    const r = sleighReadout({
+      tas: fm.tas,
+      alt: fm.pos.y,
+      heading: fm.heading,
+      throttle: g.throttleCmd,
+      mode: fm.magicMode,
+      boost: fm.magicBoost,
+      onGround: fm.onGround,
+      warp: g.config.mode === 'free' ? g.sleighWarp.label : '',
+      units: g.settings.gameplay.units,
+    });
+    const c = this.ctx;
+    const W = this.ctx.canvas.clientWidth || this.w;
+    const H = this.ctx.canvas.clientHeight || this.h;
+    const cx = W / 2;
+    const y0 = H - 118;
+    const GOLD = '#ffd66b';
+    const ICE = '#d8f0ff';
+    c.save();
+    c.shadowColor = 'rgba(0,0,0,0.85)';
+    c.shadowBlur = 4;
+    this.text(r.speed, cx - 150, y0, ICE, 15, 'right', true);
+    this.text(r.heading, cx, y0, ICE, 15, 'center', true);
+    this.text(r.alt, cx + 150, y0, ICE, 15, 'left', true);
+    this.text(r.mode, cx - 150, y0 + 24, r.mode === 'HOVER' ? GOLD : ICE, 13, 'right', true);
+    this.text(r.boost, cx + 150, y0 + 24, r.boost === 'BOOST READY' ? ICE : '#ff7a5c', 13, 'left', true);
+    if (r.warp) this.text(r.warp, cx, y0 + 48, r.warp === 'WARP READY' ? GOLD : r.warp === 'WARP COOLDOWN' ? 'rgba(216,240,255,0.6)' : '#9fe8ff', 13, 'center', true);
+    // the throttle bar (the boost detent marked at 100 %)
+    const bw = 180, bx = cx - bw / 2, by = y0 + 22;
+    c.strokeStyle = 'rgba(216,240,255,0.8)';
+    c.lineWidth = 1;
+    c.strokeRect(bx, by - 5, bw, 10);
+    c.fillStyle = r.throttleBar > 0.91 ? '#ff7a5c' : GOLD;
+    c.fillRect(bx + 1, by - 4, (bw - 2) * r.throttleBar, 8);
+    this.line(bx + bw / 1.1, by - 7, bx + bw / 1.1, by + 7);
+    this.text(r.throttle, cx, by + 15, ICE, 11, 'center');
+    c.restore();
+  }
 
   drawExternal(g: Game): void {
     const p = g.player!;

@@ -232,7 +232,19 @@ const LAYERS: { len: number; rad: number; prof: [number, number][] }[] = [
   { len: 1.15, rad: 1.35, prof: [[0.8, 0], [1.0, 0.12], [0.95, 0.4], [0.62, 0.75], [0.08, 1]] },
 ];
 
+/** an airframe with its own per-frame animation and effects (Santa's sleigh) */
+export interface MagicRig {
+  update(dt: number): void;
+  /** the camera's distance (m): animation is updated less often further off */
+  setDistance(d: number): void;
+  dispose(): void;
+}
+
 export class AirframeVisual {
+  /** per-frame animation and effects of an airframe that is not a jet (Santa's sleigh) */
+  magic: MagicRig | null = null;
+  /** no 3D cockpit interior: the cockpit view is the open seat of the model itself */
+  noCockpit = false;
   readonly root = new THREE.Group();
   readonly body = new THREE.Group();
   surfaces: ControlSurface[] = [];
@@ -791,6 +803,7 @@ export class AirframeVisual {
 
   /** Near / far switch from the camera distance (with hysteresis), scaled by the zoom. */
   updateLod(dist: number, tanHalfFov: number): void {
+    this.magic?.setDistance(dist);
     if (!this.farGroup) {
       this.setDetail(dist < 900);
       return;
@@ -1270,6 +1283,7 @@ export class AirframeVisual {
       this.navGlow.visible = show;
       this.strobeGlow!.visible = show && strobeOn;
     }
+    this.magic?.update(dt);
   }
 
   private buildNavGlow(): void {
@@ -1376,6 +1390,8 @@ export class AirframeVisual {
     this.customMat = null;
     this.cockpit?.dispose();
     this.cockpit = null;
+    this.magic?.dispose();
+    this.magic = null;
   }
 }
 

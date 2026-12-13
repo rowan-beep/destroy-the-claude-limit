@@ -53,7 +53,10 @@ export type Action =
   | 'cockpitCursor'
   | 'stptNext'
   | 'navRtb'
-  | 'xray';
+  | 'xray'
+  | 'sleighUp'
+  | 'sleighDown'
+  | 'warp';
 
 export const ACTION_LABELS: Record<Action, string> = {
   pitchDown: 'Pitch down (nose down)',
@@ -109,6 +112,9 @@ export const ACTION_LABELS: Record<Action, string> = {
   stptNext: 'Next steerpoint',
   navRtb: 'Steer to nearest friendly field',
   xray: 'X-ray view of your jet (specs and what is inside)',
+  sleighUp: "Santa's sleigh: climb (vertical lift)",
+  sleighDown: "Santa's sleigh: descend",
+  warp: "Santa's sleigh: warp jump / cancel",
 };
 
 export const DEFAULT_BINDINGS: Record<Action, string[]> = {
@@ -167,6 +173,9 @@ export const DEFAULT_BINDINGS: Record<Action, string[]> = {
   stptNext: ['Quote'],
   navRtb: ['End'],
   xray: ['Backquote'],
+  sleighUp: ['PageUp'],
+  sleighDown: ['PageDown'],
+  warp: ['Digit8'],
 };
 
 export type MouseMode = 'keyboard' | 'joystick' | 'mouseaim';

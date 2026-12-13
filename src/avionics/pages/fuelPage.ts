@@ -71,6 +71,11 @@ const TANKS: Record<AircraftType, TankDef[]> = {
     { name: 'LOX', frac: 0.55, box: [0.42, 0.22, 0.16, 0.26] },
     { name: 'NH3', frac: 0.45, box: [0.42, 0.5, 0.16, 0.22] },
   ],
+  // (Santa's sleigh has no cockpit displays: only satisfies the type)
+  SLEIGH: [
+    { name: 'LOX', frac: 0.55, box: [0.42, 0.22, 0.16, 0.26] },
+    { name: 'NH3', frac: 0.45, box: [0.42, 0.5, 0.16, 0.22] },
+  ],
   SR71: [
     { name: 'TK 1', frac: 0.17, box: [0.42, 0.04, 0.16, 0.16] },
     { name: 'TK 2', frac: 0.2, box: [0.42, 0.22, 0.16, 0.18] },

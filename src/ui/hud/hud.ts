@@ -215,7 +215,20 @@ export class Hud {
       ['EJECT (HOLD)', ['eject']],
       ['PAUSE', ['pause']],
     ];
-    for (const [label, acts] of rows) {
+    // Santa's sleigh: no weapons, radar or gear; climb, descend, boost and warp instead
+    const sleighRows: [string, Action[]][] = [
+      ['PITCH / ROLL', ['pitchDown', 'pitchUp', 'rollLeft', 'rollRight']],
+      ['TURN', ['yawLeft', 'yawRight']],
+      ['SPEED +/- (0 = HOVER)', ['throttleUp', 'throttleDown']],
+      ['BOOST', ['afterburner']],
+      ['CLIMB / DESCEND', ['sleighUp', 'sleighDown']],
+      ['BRAKE', ['speedbrake']],
+      ['WARP', ['warp']],
+      ['COCKPIT / CHASE', ['camCockpit', 'camChase']],
+      ['MAP', ['map']],
+      ['PAUSE', ['pause']],
+    ];
+    for (const [label, acts] of g.player?.type === 'SLEIGH' ? sleighRows : rows) {
       const r = el('div', 'row', this.help);
       el('span', 'key', r, acts.map((a) => keyName(b[a][0] ?? '?')).join(' '));
       el('span', 'act', r, label);
@@ -319,7 +332,10 @@ export class Hud {
     // canvas symbology
     const alive = p.alive && !p.pilot.unconscious;
     if (alive && !this.hidden) {
-      if (g.cam.mode === 'cockpit') {
+      if (p.type === 'SLEIGH' && g.cam.mode !== 'death') {
+        // Santa's sleigh has no HUD glass and no weapons: its own readout in every view
+        this.painter.drawSleigh(g);
+      } else if (g.cam.mode === 'cockpit') {
         this.painter.drawCockpit(g);
         this.painter.drawHmd(g);
         this.painter.contactMarkers(g, p, g.renderer.camera);

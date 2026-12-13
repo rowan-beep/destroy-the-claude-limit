@@ -435,5 +435,6 @@ export class SettingsModal {
     this.seg(f, 'CHASE CAMERA', undefined, [['level', 'HORIZON LEVEL'], ['roll', 'FOLLOWS ROLL']], g.cameraRoll ? 'roll' : 'level', (v) => (g.cameraRoll = v === 'roll'));
     this.toggle(f, 'INFO PANELS IN COCKPIT', 'Show the flight, engine and stores panels in the cockpit view. Off: a clean view with everything on the jet\'s own HUD and displays.', g.cockpitPanels, (v) => (g.cockpitPanels = v));
     this.slider(f, 'HEAD MOVEMENT', 'How much G, turbulence, the runway and the engines move your head in the cockpit.', 0, 1, 0.05, g.headMotion, (v) => (g.headMotion = v), (v) => (v < 0.01 ? 'OFF' : `${Math.round(v * 100)}%`));
+    this.toggle(f, 'REDUCED EFFECTS', "Calmer magic for Santa's sleigh: a light sparkle trail, and the warp without its star tunnel or camera kick.", g.reducedEffects, (v) => (g.reducedEffects = v));
   }
 }

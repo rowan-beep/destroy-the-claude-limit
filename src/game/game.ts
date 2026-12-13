@@ -46,7 +46,10 @@ import { hostile, resetRules, RULES } from './rules';
 import { ZoneWall } from '../render/zoneWall';
 import { Spectator } from './spectator';
 import type { SpectatorUi } from '../ui/spectatorUi';
-import { PHYSICS_DT, DEG, FT, KT } from '../core/constants';
+import { PHYSICS_DT, DEG, FT, KT, MAP_HALF } from '../core/constants';
+import { SleighWarp, WarpWorld, WARP_MAX_SPEED } from '../aircraft/sleighWarp';
+import { createWarpFx, WarpFx } from '../aircraft/models/warpFx';
+import { groundSurface } from '../world/ground';
 import { clamp, damp } from '../core/math';
 import { noseAim } from '../ai/noseAim';
 import { emptyVision } from '../render/vision';
@@ -136,6 +139,16 @@ export class Game implements ModeHost {
   /** the mouse-aim point's own up: level the right way up, upside down once the aim has gone over the top (no limit) */
   readonly aimUp = new THREE.Vector3(0, 1, 0);
   throttleCmd = 0.85;
+  /** Santa's sleigh's warp jump (free flight only) */
+  readonly sleighWarp = new SleighWarp();
+  private warpFx: WarpFx | null = null;
+  /** the terrain and map bounds the warp checks its destination against */
+  private readonly warpWorld: WarpWorld = {
+    heightAt: (x, z) => groundSurface(x, z).h,
+    get mapHalf() {
+      return MAP_HALF;
+    },
+  };
   private throttleHoldAtMil = 0;
   gOverride = false;
   /** heartbeats already played (G-LOC) */
@@ -404,7 +417,7 @@ export class Game implements ModeHost {
     await this.world.desertProps?.buildGently(p.fm.pos, breathe);
     // build the 3D cockpit now so the first switch to it doesn't hitch
     const pv = this.combat.aircraftVis.get(p);
-    const pit = pv?.getCockpit();
+    const pit = pv && !pv.noCockpit ? pv.getCockpit() : null;
     // compile every shader the opening scene (and the cockpit) needs while the loading
     // screen is up, in parallel where the browser can. On a slow graphics driver this
     // can take several seconds: the loading screen waits for it (up to 25 s), rather than
@@ -532,7 +545,8 @@ export class Game implements ModeHost {
     const p = this.player;
     if (on) {
       const vis = p && this.combat ? this.combat.aircraftVis.get(p) : undefined;
-      if (!p || !p.alive || !vis || this.state !== 'playing') return;
+      // (Santa's sleigh has no engines or tanks to see inside)
+      if (!p || !p.alive || !vis || this.state !== 'playing' || p.type === 'SLEIGH') return;
       this.xray.enable(vis, p.spec);
     } else this.xray.disable();
   }
@@ -663,6 +677,7 @@ export class Game implements ModeHost {
     this.deathHandled = false;
     // an air-launched rocket ship drops with its engine off: the pilot lights it
     this.throttleCmd = p.spec.airLaunch ? 0 : 0.85;
+    this.sleighWarp.reset();
     this.gOverride = false;
     this.aimDir.set(0, 0, -1);
     this.combat.playerAircraft = p;
@@ -1090,6 +1105,7 @@ export class Game implements ModeHost {
         this.picture.update(PHYSICS_DT, this.sim);
         this.interp.beforeStep(this.sim);
         this.sim.step(PHYSICS_DT);
+        this.stepWarp(PHYSICS_DT);
         this.recorder?.update();
         this.accumulator -= PHYSICS_DT;
         steps++;
@@ -1158,7 +1174,9 @@ export class Game implements ModeHost {
       const inCockpit = this.cam.mode === 'cockpit' && !!vis;
       vis?.setCockpitView(inCockpit);
       this.cam.autoCenter = p.alive;
+      this.cam.fovKick = this.warpFovKick();
       this.cam.update(dt, p, this.eyeWorld());
+      this.updateWarpFx(simOn ? dt : 0);
       // refresh the view matrices now: the HUD projects through this camera
       // before the frame is rendered, and a stale matrix lags a whole frame
       this.renderer.camera.updateMatrixWorld();
@@ -1381,7 +1399,8 @@ export class Game implements ModeHost {
     this.combat.update(0, cam);
     this.ground?.update(0, cam);
     const passes: [THREE.Scene, THREE.Camera][] = [[R.scene, cam]];
-    const pit = this.combat.aircraftVis.get(p)?.getCockpit();
+    const pv2 = this.combat.aircraftVis.get(p);
+    const pit = pv2 && !pv2.noCockpit ? pv2.getCockpit() : null;
     if (pit) passes.push([this.cockpitView.scene, this.cockpitView.camera]);
     const target = R.sceneTarget;
     // about this much vertex data a frame (bytes)
@@ -1452,7 +1471,8 @@ export class Game implements ModeHost {
       const look = new THREE.Vector3(0, 0, -1).applyQuaternion(cam.quaternion);
       p.headLos = inCockpit && p.alive && look.dot(p.fm.fwd) < Math.cos(4 * DEG) ? look : null;
     }
-    if (!p || !vis || !inCockpit || !this.avionics) {
+    // (Santa's sleigh has no cockpit interior: the view is from its open seat)
+    if (!p || !vis || !inCockpit || !this.avionics || vis.noCockpit) {
       this.renderer.setOverlay(null, null);
       return;
     }
@@ -1528,6 +1548,79 @@ export class Game implements ModeHost {
     if (ud.kind === 'osb' && hit.instanceId !== undefined) return av.press(disp, 0, hit.instanceId);
     if (ud.kind === 'screen' && hit.uv) return av.clickUv(disp, hit.uv.x, hit.uv.y);
     return false;
+  }
+
+  // ---------------------------------------------------------------------
+  // Santa's sleigh: warp
+  // ---------------------------------------------------------------------
+
+  /** the warp key: engage (or cancel a warp under way) */
+  private pressWarp(): void {
+    const p = this.player;
+    if (!p || p.type !== 'SLEIGH' || !p.alive) return;
+    if (this.config.mode !== 'free') {
+      this.message('WARP: FREE FLIGHT ONLY', 'warn', 2.5);
+      return;
+    }
+    const w = this.sleighWarp;
+    const was = w.state;
+    if (w.press(p.fm.pos, p.fm.heading, p.fm.onGround ? 0 : p.fm.agl, this.warpWorld)) {
+      if (was === 'idle') {
+        this.message('WARP CHARGING', 'info', 1.5);
+        audio.warp(true, 1);
+      } else this.message('WARP CANCELLED', 'warn', 2);
+    } else {
+      const why = w.refused === 'TOO LOW' ? 'TOO CLOSE TO THE GROUND (CLIMB ABOVE 150 M)' : w.refused === 'COOLDOWN' ? 'COOLING DOWN' : w.refused === 'BUSY' ? 'ALREADY UNDER WAY' : 'NO SAFE DESTINATION AHEAD';
+      this.message(`WARP UNAVAILABLE: ${why}`, 'warn', 2.5);
+    }
+  }
+
+  /**
+   * One physics step of the warp. While warping it puts the sleigh on the warp's eased path; the
+   * flight model keeps its ordinary velocity (never more than the boost speed), so the physics
+   * never sees warp speeds, and the ground contact runs as usual once the warp ends.
+   */
+  private stepWarp(dt: number): void {
+    const p = this.player;
+    const w = this.sleighWarp;
+    if (!p || p.type !== 'SLEIGH') return;
+    if (!p.alive) {
+      w.reset();
+      return;
+    }
+    const before = w.state;
+    const at = w.update(dt, this.warpWorld);
+    if (at) {
+      p.fm.pos.set(at.x, at.y, at.z);
+      if (p.fm.vel.length() > WARP_MAX_SPEED) p.fm.vel.setLength(WARP_MAX_SPEED);
+      p.fm.onGround = false;
+    }
+    if (before === 'warping' && w.state === 'exiting') audio.warp(false, 1);
+  }
+
+  private reducedEffects(): boolean {
+    return this.settings.gameplay.reducedEffects;
+  }
+
+  private warpFovKick(): number {
+    if (!this.warpFx || this.reducedEffects() || this.player?.type !== 'SLEIGH') return 0;
+    return this.warpFx.fovKick(this.sleighWarp.intensity);
+  }
+
+  /** the star-streak tunnel round the camera while warping, and the sleigh's bells */
+  private updateWarpFx(dt: number): void {
+    const p = this.player;
+    const sleigh = !!p && p.type === 'SLEIGH';
+    if (sleigh && !this.warpFx) {
+      this.warpFx = createWarpFx();
+      this.renderer.scene.add(this.warpFx.group);
+    }
+    if (this.warpFx) {
+      const cam = this.renderer.camera;
+      const i = sleigh && !this.reducedEffects() ? this.sleighWarp.intensity : 0;
+      this.warpFx.update(dt, i, cam.position, cam.quaternion);
+    }
+    if (sleigh && p.alive && dt > 0) audio.sleighBells(dt, p.fm.tas / 250, p.fm.magicBoost, this.cam.mode === 'cockpit');
   }
 
   eyeWorld(): THREE.Vector3 | null {
@@ -1690,6 +1783,7 @@ export class Game implements ModeHost {
       else this.throttleCmd = Math.max(0, this.throttleCmd - dt * 0.55);
     }
     if (inp.pressed('afterburner')) this.throttleCmd = this.throttleCmd > 1.0 ? 1.0 : 1.1;
+    if (inp.pressed('warp')) this.pressWarp();
     if (inp.gp.active && Math.abs(inp.gp.throttle) > 0.05) this.throttleCmd = clamp(this.throttleCmd + inp.gp.throttle * dt * 0.6, 0, 1.1);
 
     // weapons
@@ -2087,6 +2181,8 @@ export class Game implements ModeHost {
     c.throttle = this.throttleCmd;
     c.gOverride = this.gOverride;
     c.speedbrake = this.speedbrake;
+    // Santa's sleigh: the climb / descend keys lift it straight up or down at any speed
+    c.lift = p.type === 'SLEIGH' ? (inp.held('sleighUp') ? 1 : 0) - (inp.held('sleighDown') ? 1 : 0) : 0;
     if (p.fm.onGround) this.gearDown = true;
     c.gearDown = this.gearDown;
     c.flaps = this.flapsDown;
@@ -2162,8 +2258,10 @@ export class Game implements ModeHost {
     // touchdown grading (a runway spawn is not a touchdown)
     if (fm.touchdowns !== this.touchdownsSeen) {
       this.touchdownsSeen = fm.touchdowns;
+      // (the sleigh sets down on its runners anywhere: no runway to grade it against)
+      if (p.type === 'SLEIGH') this.message('THE SLEIGH IS DOWN — LANDED', 'good', 4);
       const gl = gradeLanding(p);
-      this.message(gl.text, gl.grade === 'HARD' || gl.grade === 'OFF RUNWAY' ? 'warn' : 'good', 7);
+      if (p.type !== 'SLEIGH') this.message(gl.text, gl.grade === 'HARD' || gl.grade === 'OFF RUNWAY' ? 'warn' : 'good', 7);
       this.sim.events.emit('landing', { aircraft: p, grade: gl });
     }
     // (each jet's own warning system: its tones, its voice's language and phrases; src/audio/warningSets.ts)
@@ -2336,6 +2434,7 @@ export class Game implements ModeHost {
     missiles.sort((a, b) => a.dist - b.dist);
     const lvl = p.rwr.level;
     audio.updateFlight({
+      noEngine: p.type === 'SLEIGH',
       others: others.slice(0, 4),
       missiles: missiles.slice(0, 4),
       agl: p.fm.agl,

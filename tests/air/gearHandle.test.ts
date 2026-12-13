@@ -27,7 +27,8 @@ interface Parts {
 
 async function cockpits() {
   const { AirframeVisual } = await import('../../src/aircraft/models/visual');
-  const { AIRCRAFT_TYPES, SPECS } = await import('../../src/aircraft/specs');
+  // (every jet: Santa's sleigh has no cockpit interior)
+  const { JET_TYPES: AIRCRAFT_TYPES, SPECS } = await import('../../src/aircraft/specs');
   const { GEAR_PLATE } = await import('../../src/aircraft/models/cockpitLayouts');
   const build: Record<AircraftType, (v: InstanceType<typeof AirframeVisual>) => void> = {
     F15EX: (await import('../../src/aircraft/models/f15ex')).buildF15EX,

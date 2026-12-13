@@ -22,6 +22,8 @@ export interface GameSettings {
     cockpitPanels: boolean;
     /** how much G, turbulence and the engines move the pilot's head, 0..1 */
     headMotion: number;
+    /** fewer particles and no warp tunnel or camera kick (the sleigh's sparkle trail, boost and warp effects) */
+    reducedEffects: boolean;
   };
   input: InputSettings;
   lastAircraft: string;
@@ -125,6 +127,7 @@ export function defaultSettings(): GameSettings {
       touchControls: 'auto',
       cockpitPanels: false,
       headMotion: 1,
+      reducedEffects: false,
     },
     input: defaultInputSettings(),
     lastAircraft: 'F15EX',

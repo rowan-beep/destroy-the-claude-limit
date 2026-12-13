@@ -16,7 +16,8 @@ const noop = (): unknown =>
 
 async function cockpits() {
   const { AirframeVisual } = await import('../../src/aircraft/models/visual');
-  const { AIRCRAFT_TYPES, SPECS } = await import('../../src/aircraft/specs');
+  // (every jet: Santa's sleigh has no cockpit interior)
+  const { JET_TYPES: AIRCRAFT_TYPES, SPECS } = await import('../../src/aircraft/specs');
   const build: Record<AircraftType, (v: InstanceType<typeof AirframeVisual>) => void> = {
     F15EX: (await import('../../src/aircraft/models/f15ex')).buildF15EX,
     FA18EF: (await import('../../src/aircraft/models/fa18')).buildFA18,

@@ -26,7 +26,8 @@ import { partMaterials } from '../aircraft/models/parts';
 const G = 9.81;
 /** jets that take fuel from the boom (the rest carry a probe; the X-15 neither) */
 const BOOM_JETS: AircraftType[] = ['F15EX', 'F16C', 'F22', 'SR71'];
-const NO_AAR: AircraftType[] = ['X15'];
+// (Santa's sleigh never needs fuel)
+const NO_AAR: AircraftType[] = ['X15', 'SLEIGH'];
 
 export type AarKind = 'boom' | 'probe' | 'none';
 export function aarKind(t: AircraftType): AarKind {

@@ -75,6 +75,8 @@ export class CameraRig {
   private liftSm = -1;
   chaseDist = 1;
   fovBase = 70;
+  /** degrees added to the field of view (the sleigh's warp) */
+  fovKick = 0;
   zoom = 1;
   private flybyPos = new THREE.Vector3();
   private flybyTimer = 0;
@@ -208,7 +210,7 @@ export class CameraRig {
       this.lookPitch -= turn;
       this.lookPitchSm -= turn;
     }
-    let fov = this.fovBase / this.zoom;
+    let fov = this.fovBase / this.zoom + this.fovKick;
 
     if (this.mode === 'weapon') {
       const m = this.weaponMissile;

@@ -11,7 +11,7 @@
 // runway the headwind), plus the wake and jet wash of other aircraft.
 
 import * as THREE from 'three';
-import { AircraftSpec, STORES, StoreType } from './specs';
+import { AircraftSpec, STORES, StoreType, SLEIGH_CRUISE, SLEIGH_BOOST } from './specs';
 import { atmosphere, AtmoState, casFromTas } from '../core/atmosphere';
 import { G0, DEG, FT, LBF } from '../core/constants';
 import { clamp, smoothstep, lerp } from '../core/math';
@@ -40,6 +40,8 @@ export interface FlightControls {
   wheelBrake: number;
   /** G-limiter override (paddle switch) */
   gOverride: boolean;
+  /** Santa's sleigh only: vertical lift, +1 climb .. -1 descend (the climb / descend keys) */
+  lift?: number;
 }
 
 /** calibrated airspeed (kt) above which lowered flaps retract by themselves */
@@ -68,6 +70,7 @@ const _tmp = new THREE.Vector3();
 const _tmp2 = new THREE.Vector3();
 const _qInv = new THREE.Quaternion();
 const _dq = new THREE.Quaternion();
+const _q2 = new THREE.Quaternion();
 const _surf: Surface = { h: 0, kind: 'terrain', field: null };
 const _air = new THREE.Vector3();
 const _euler = new THREE.Euler(0, 0, 0, 'YXZ');
@@ -630,6 +633,10 @@ export class FlightModel {
 
   step(dt: number, c: FlightControls): void {
     if (this.crashed) return;
+    if (this.spec.type === 'SLEIGH') {
+      this.stepMagic(dt, c);
+      return;
+    }
     const s = this.spec;
     const alt = this.pos.y;
     atmosphere(alt, _atm);
@@ -1447,6 +1454,147 @@ export class FlightModel {
         return;
       }
     }
+  }
+
+  /** 'HOVER' below about 40 m/s, 'FLIGHT' above (Santa's sleigh) */
+  magicMode: 'HOVER' | 'FLIGHT' = 'HOVER';
+  /** 0..1 how much of the sleigh's boost is lit */
+  magicBoost = 0;
+
+  /**
+   * Santa's sleigh: magical thrust and lift, not jet aerodynamics. The throttle sets the
+   * forward speed (0 = hover, MIL = 250 m/s cruise, afterburner = 1,200 m/s boost); the
+   * acceleration is capped and the rates damped. Lift blends from hover magic to
+   * speed-dependent lift; with the throttle closed the stick climbs and descends.
+   */
+  private stepMagic(dt: number, c: FlightControls): void {
+    dt = Math.min(Math.max(dt, 0), 0.1);
+    this.t += dt;
+    atmosphere(Math.max(0, this.pos.y), _atm);
+    this.rho = _atm.rho;
+    this.soundSpeed = _atm.a;
+    const lever = clamp(Number.isFinite(c.throttle) ? c.throttle : 0, 0, 1.1);
+    this.throttleLever = lever;
+    const boost = lever > 1.001 ? 1 : 0;
+    this.magicBoost += (boost - this.magicBoost) * Math.min(1, 2 * dt);
+    for (let i = 0; i < this.rpm.length; i++) {
+      this.rpm[i] = Math.min(lever, 1);
+      this.ab[i] = this.magicBoost;
+    }
+    this.fuelInternal = this.spec.internalFuel; // unlimited range
+    this.fuelFlow = 0;
+    this.gearPos = 1;
+    this.flapPos = 0;
+    this.speedbrakePos += clamp((c.speedbrake ? 1 : 0) - this.speedbrakePos, -dt / 0.5, dt / 0.5);
+
+    let targetV = boost ? lerp(SLEIGH_CRUISE, SLEIGH_BOOST, this.magicBoost) : Math.min(lever, 1) * SLEIGH_CRUISE;
+    // on the snow the runners only slide along at a sleigh's pace, until it lifts off
+    if (this.onGround && !((c.lift ?? 0) > 0 || c.pitch > 0.05)) targetV = Math.min(targetV, 30);
+    const fwdV = this.vel.dot(this.fwd);
+    // damped, capped attitude rates (rad/s)
+    const hoverish = 1 - smoothstep(20, 60, Math.abs(fwdV));
+    const k = Math.min(1, 4 * dt);
+    const onG = this.onGround;
+    this.qRate += ((onG ? 0 : clamp(c.pitch, -1, 1) * (1 - hoverish) * 0.9) - this.qRate) * k;
+    this.pRate += ((onG ? 0 : clamp(c.roll, -1, 1) * 1.6) - this.pRate) * k;
+    this.rRate += (clamp(c.yaw, -1, 1) * 0.7 - this.rRate) * k;
+    // self-levelling: in a hover the sleigh rights itself; in flight banking turns it
+    const lvl = Math.min(1, (hoverish * 2 + (Math.abs(c.roll) < 0.05 ? 0.6 : 0)) * dt);
+    this.pRate -= Math.asin(clamp(this.right.y, -1, 1)) * lvl * 4 * (Math.abs(c.roll) < 0.05 ? 1 : 0);
+    if (hoverish > 0.5) this.qRate -= Math.asin(clamp(this.fwd.y, -1, 1)) * lvl * 4;
+    // coordinated turn from bank
+    const bankYaw = -this.right.y * 0.6 * (1 - hoverish);
+
+    // velocity target: along the nose at the commanded speed (level in a hover), plus the
+    // vertical lift: the climb / descend keys at any speed, and the stick in a hover
+    const lift = clamp(c.lift ?? 0, -1, 1);
+    const climb = clamp((onG ? Math.max(0, c.pitch) : hoverish * clamp(c.pitch, -1, 1)) + lift, -1, 1) * 25;
+    const brake = this.speedbrakePos > 0.5 || c.wheelBrake > 0.5 ? 0 : 1;
+    _tmp.copy(this.fwd).multiplyScalar(targetV * brake);
+    if (hoverish <= 0) _tmp.y += lift * 25;
+    else {
+      // in a hover the speed is along the level heading and height holds (speed-dependent lift blend)
+      _tmp2.set(this.fwd.x, 0, this.fwd.z);
+      if (_tmp2.lengthSq() > 1e-6) _tmp2.normalize();
+      _tmp2.multiplyScalar(targetV * brake);
+      _tmp.lerp(_tmp2, hoverish);
+      _tmp.y += climb;
+    }
+    // capped acceleration: 30 m/s^2 (boost: 120) along the path, and as much again up and down
+    const aMax = 30 + 90 * this.magicBoost;
+    _tmp.sub(this.vel);
+    const dvy = clamp(_tmp.y, -aMax * dt, aMax * dt);
+    _tmp.y = 0;
+    const dv = _tmp.length();
+    const maxDv = aMax * dt;
+    if (dv > maxDv) _tmp.multiplyScalar(maxDv / dv);
+    _tmp.y = dvy;
+    this.accel.copy(_tmp).multiplyScalar(dt > 0 ? 1 / dt : 0);
+    this.vel.add(_tmp);
+    if (!Number.isFinite(this.vel.x + this.vel.y + this.vel.z)) this.vel.set(0, 0, 0);
+    if (this.vel.length() > SLEIGH_BOOST) this.vel.setLength(SLEIGH_BOOST);
+    this.pos.addScaledVector(this.vel, dt);
+
+    // rotation
+    const rr = this.rRate + bankYaw;
+    const wx = this.fwd.x * this.pRate + this.right.x * this.qRate - this.up.x * rr;
+    const wy = this.fwd.y * this.pRate + this.right.y * this.qRate - this.up.y * rr;
+    const wz = this.fwd.z * this.pRate + this.right.z * this.qRate - this.up.z * rr;
+    const wl = Math.sqrt(wx * wx + wy * wy + wz * wz);
+    if (wl > 1e-9 && Number.isFinite(wl)) {
+      _tmp.set(wx / wl, wy / wl, wz / wl);
+      _dq.setFromAxisAngle(_tmp, wl * dt);
+      this.quat.premultiply(_dq).normalize();
+    }
+    this.updateAxes();
+    this.pitchRate = this.qRate / DEG;
+    this.rollRate = this.pRate / DEG;
+    this.yawRate = rr / DEG;
+
+    // air data (no wind: magic)
+    const Vn = this.vel.length();
+    this.tas = Vn;
+    this.cas = casFromTas(Vn, Math.max(0, this.pos.y));
+    this.mach = Vn / _atm.a;
+    this.qbar = 0.5 * _atm.rho * Vn * Vn;
+    this.alpha = 0;
+    this.beta = 0;
+    this.nz = 1;
+    this.vs = this.vel.y;
+    this.gs = Math.hypot(this.vel.x, this.vel.z);
+    this.thrust = (this.mass * G0) * (1 + this.magicBoost);
+    this.stallWarning = false;
+    this.departed = false;
+    this.magicMode = Vn < 40 ? 'HOVER' : 'FLIGHT';
+
+    // ground contact stays active: runners on the ground, or a crash if flown in too fast
+    groundSurface(this.pos.x, this.pos.z, _surf);
+    this.groundHeight = _surf.h;
+    this.surfaceKind = _surf.kind;
+    this.surfaceField = _surf.field;
+    this.agl = this.pos.y - _surf.h;
+    if (this.agl <= 0) {
+      const sink = -this.vel.y;
+      // (already sliding on the runners it just follows the ground)
+      if (!this.onGround && (sink > 25 || this.gs > 120)) {
+        this.crashed = true;
+        this.crashCause = _surf.kind === 'water' ? 'IMPACTED THE SEA' : 'CONTROLLED FLIGHT INTO TERRAIN';
+        return;
+      }
+      this.pos.y = _surf.h;
+      this.agl = 0;
+      if (this.vel.y < 0) this.vel.y = 0;
+      if (!this.onGround) this.touchdowns++;
+      this.onGround = true;
+      // the runners drag: the sleigh stops on the snow
+      const f = Math.max(0, 1 - 1.5 * dt);
+      if (targetV < 1) this.vel.x *= f, this.vel.z *= f;
+      // runners sit level
+      _euler.set(0, -this.headingFromFwd() * DEG, 0, 'YXZ');
+      this.quat.slerp(_q2.setFromEuler(_euler), Math.min(1, 6 * dt));
+      this.updateAxes();
+    } else if (this.agl > 0.3) this.onGround = false;
+    this.computeAttitude();
   }
 
   private computeAttitude(): void {

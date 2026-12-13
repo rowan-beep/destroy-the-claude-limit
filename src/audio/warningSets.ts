@@ -300,6 +300,19 @@ export const WARNING_SETS: Record<AircraftType, WarningSet> = {
     tones: OLD_TONES,
     sources: 'A 1959 research aircraft, long before cockpit voice warnings (which came with the F-15 and F/A-18 era, per Wikipedia "Voice warning system"). Tones only.',
   },
+  // Santa's sleigh: tones only (it rarely has anything to warn about)
+  SLEIGH: {
+    system: 'None: the reindeer know the way. Tones only',
+    nation: 'United States',
+    lang: 'en-US',
+    voiceHint: FEMALE_EN_US,
+    say: {},
+    en: {},
+    launch: US_LAUNCH,
+    rate: 1,
+    tones: OLD_TONES,
+    sources: "Santa's sleigh is not a real aircraft: no warning system, the plain tones.",
+  },
 };
 
 /** the jet's warning set (the US set for anything unknown) */

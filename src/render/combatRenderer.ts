@@ -580,6 +580,8 @@ export class CombatRenderer {
 
   /** the vapour on the wings and tail in a hard pull, the vortex threads, and the cone near Mach 1 (low, damp air) */
   private vapor(a: Aircraft, v: AirframeVisual, dt: number, camera: THREE.Camera): void {
+    // (Santa's sleigh flies on magic: no wings to wet; its own sparkle trail instead, see santaSleigh.ts)
+    if (a.type === 'SLEIGH') return;
     const fm = a.fm;
     let vf = this.vapors.get(a);
     if (!vf) {
