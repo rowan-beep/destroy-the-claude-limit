@@ -41,6 +41,17 @@ const note = (h: string, ...d: string[]): Note => ({ h, d });
 
 export const RELEASES: Release[] = [
   {
+    version: '7.16.2',
+    date: '2026-12-13',
+    air: {
+      title: 'Missile smoke trails',
+      notes: [
+        fixed('Missile smoke trails', 'Missiles now leave an unbroken smoke trail from the moment the motor lights until it burns out, instead of a dotted line of puffs. The smoke is lit by the sky, so it no longer glows white at night.'),
+        fixed('Contrails follow the jet', 'Contrails, flare smoke and ejection smoke now follow the path they were laid along instead of a straight line.'),
+      ],
+    },
+  },
+  {
     version: '7.16.1',
     date: '2026-12-10',
     air: {

@@ -4,6 +4,15 @@ Every update gets a version number and notes here. The game shows the same
 notes under **NOTES** in each menu: the air combat menu lists the air combat
 updates and the space menu the space updates.
 
+## v7.16.2 (2026-12-13)
+
+### Air Combat: Missile smoke trails
+
+- **Fixed: Missile smoke trails**
+  - Missiles now leave an unbroken smoke trail from the moment the motor lights until it burns out, instead of a dotted line of puffs. The smoke is lit by the sky, so it no longer glows white at night.
+- **Fixed: Contrails follow the jet**
+  - Contrails, flare smoke and ejection smoke now follow the path they were laid along instead of a straight line.
+
 ## v7.16.1 (2026-12-10)
 
 ### Air Combat: A clearer cockpit

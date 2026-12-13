@@ -80,19 +80,21 @@ export class Trail {
   add(p: THREE.Vector3, t: number): void {
     const n = this.xs.length;
     if (n > 0) {
-      const dx = p.x - this.xs[n - 1], dy = p.y - this.ys[n - 1], dz = p.z - this.zs[n - 1];
-      if (dx * dx + dy * dy + dz * dz < this.style.spacing * this.style.spacing) {
-        // move the head point so the ribbon stays attached to the emitter
-        if (n > 1) {
-          const ax = p.x - this.xs[n - 2], ay = p.y - this.ys[n - 2], az = p.z - this.zs[n - 2];
-          this.ls[n - 1] = this.ls[n - 2] + Math.sqrt(ax * ax + ay * ay + az * az);
-          this.xs[n - 1] = p.x;
-          this.ys[n - 1] = p.y;
-          this.zs[n - 1] = p.z;
-        }
+      // the head (the newest point) follows the emitter; a new point is laid once the emitter is
+      // `spacing` past the last point laid -- measured from that point, not from the moving head,
+      // or a trail whose emitter moves less than `spacing` a frame never grows past two points
+      const f = n > 1 ? n - 2 : 0;
+      const dx = p.x - this.xs[f], dy = p.y - this.ys[f], dz = p.z - this.zs[f];
+      if (n > 1 && dx * dx + dy * dy + dz * dz < this.style.spacing * this.style.spacing) {
+        this.ls[n - 1] = this.ls[f] + Math.sqrt(dx * dx + dy * dy + dz * dz);
+        this.xs[n - 1] = p.x;
+        this.ys[n - 1] = p.y;
+        this.zs[n - 1] = p.z;
         return;
       }
-      this.ls.push(this.ls[n - 1] + Math.sqrt(dx * dx + dy * dy + dz * dz));
+      const hx = p.x - this.xs[n - 1], hy = p.y - this.ys[n - 1], hz = p.z - this.zs[n - 1];
+      if (hx * hx + hy * hy + hz * hz < 1e-6) return;
+      this.ls.push(this.ls[n - 1] + Math.sqrt(hx * hx + hy * hy + hz * hz));
     } else this.ls.push(0);
     this.xs.push(p.x);
     this.ys.push(p.y);
