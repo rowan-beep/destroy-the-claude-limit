@@ -8,6 +8,8 @@ import type { Environment } from './environment';
 import type { Cockpit } from '../aircraft/models/cockpit';
 import type { Aircraft } from '../aircraft/aircraft';
 import { loadSettings } from '../core/settings';
+import { DasMirror, dasMask } from './dasView';
+import { REVERSED_Z } from './renderer';
 
 /**
  * Sun glare as seen through the canopy: a hot core, a soft veiling bloom and
@@ -56,6 +58,9 @@ export class CockpitView {
   private glareAmt = 0;
   /** panel floodlights, warm, for dawn, dusk and night */
   private flood = new THREE.PointLight(0xffd9b0, 0, 1.6, 2);
+  /** the F-35A's see-through view: the mask (made on first use) and the jet's outside model drawn in this pass */
+  private dasMaskMesh: THREE.Mesh | null = null;
+  private dasMirror: DasMirror | null = null;
 
   constructor() {
     this.scene.add(this.anchor);
@@ -88,6 +93,33 @@ export class CockpitView {
     return this.cockpit;
   }
 
+  /** the outside model the see-through view is on (null: off) */
+  get seeThrough(): THREE.Object3D | null {
+    return this.dasMirror?.root ?? null;
+  }
+
+  /**
+   * The see-through view: `root` is the player's outside model (its root group, in the jet's body
+   * frame), or null to turn it off and put the model back in the world pass.
+   */
+  setSeeThrough(root: THREE.Object3D | null): void {
+    if ((this.dasMirror?.root ?? null) === root) return;
+    if (this.dasMirror) {
+      this.dasMirror.dispose();
+      this.dasMirror = null;
+    }
+    if (!this.dasMaskMesh) {
+      this.dasMaskMesh = dasMask(REVERSED_Z);
+      this.dasMaskMesh.visible = false;
+      this.scene.add(this.dasMaskMesh);
+    }
+    this.dasMaskMesh.visible = !!root;
+    if (root) {
+      this.dasMirror = new DasMirror(root);
+      this.anchor.add(this.dasMirror.group);
+    }
+  }
+
   attach(c: Cockpit | null): void {
     if (this.cockpit === c) return;
     if (this.cockpit) this.anchor.remove(this.cockpit.root);
@@ -112,6 +144,10 @@ export class CockpitView {
     this.anchor.position.set(ac.fm.pos.x - mainCam.position.x, ac.fm.pos.y - mainCam.position.y, ac.fm.pos.z - mainCam.position.z);
     this.anchor.quaternion.copy(ac.fm.quat);
     this.anchor.updateMatrixWorld(true);
+    if (this.dasMirror) {
+      this.dasMirror.update();
+      ((this.dasMaskMesh!.material as THREE.ShaderMaterial).uniforms.aspect.value as number) = cam.aspect;
+    }
     // lighting
     this.sun.color.copy(env.sun.color);
     this.sun.intensity = env.sun.intensity;

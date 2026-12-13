@@ -38,6 +38,7 @@ export type Action =
   | 'eject'
   | 'rearm'
   | 'nvg'
+  | 'das'
   | 'dropTanks'
   | 'labels'
   | 'help'
@@ -96,6 +97,7 @@ export const ACTION_LABELS: Record<Action, string> = {
   eject: 'Eject (hold)',
   rearm: 'Rearm & refuel (parked on a friendly base or carrier) / tailhook (in the air) / disconnect from the tanker',
   nvg: 'Night-vision goggles',
+  das: 'F-35A see-through view (look through the cockpit)',
   dropTanks: 'Jettison fuel tanks',
   labels: 'Toggle aircraft labels',
   help: 'Toggle controls panel',
@@ -157,6 +159,7 @@ export const DEFAULT_BINDINGS: Record<Action, string[]> = {
   eject: ['KeyJ'],
   rearm: ['KeyH'],
   nvg: ['Digit9'],
+  das: ['Digit8'],
   dropTanks: ['KeyK'],
   labels: ['KeyO'],
   help: ['F9'],
@@ -175,7 +178,7 @@ export const DEFAULT_BINDINGS: Record<Action, string[]> = {
   xray: ['Backquote'],
   sleighUp: ['PageUp'],
   sleighDown: ['PageDown'],
-  warp: ['Digit8'],
+  warp: ['Digit7'],
 };
 
 export type MouseMode = 'keyboard' | 'joystick' | 'mouseaim';

@@ -59,6 +59,13 @@ const TANKS: Record<AircraftType, TankDef[]> = {
     { name: 'WING R', frac: 0.2, box: [0.64, 0.42, 0.2, 0.24] },
     { name: 'F-3', frac: 0.2, box: [0.41, 0.6, 0.18, 0.24] },
   ],
+  F35A: [
+    { name: 'F-1', frac: 0.18, box: [0.41, 0.06, 0.18, 0.18] },
+    { name: 'F-2', frac: 0.2, box: [0.41, 0.27, 0.18, 0.2] },
+    { name: 'WING L', frac: 0.21, box: [0.16, 0.42, 0.2, 0.24] },
+    { name: 'WING R', frac: 0.21, box: [0.64, 0.42, 0.2, 0.24] },
+    { name: 'F-3', frac: 0.2, box: [0.41, 0.5, 0.18, 0.22] },
+  ],
   RAFALE: [
     { name: 'FUS FWD', frac: 0.24, box: [0.41, 0.06, 0.18, 0.2] },
     { name: 'FUS AFT', frac: 0.22, box: [0.41, 0.66, 0.18, 0.2] },

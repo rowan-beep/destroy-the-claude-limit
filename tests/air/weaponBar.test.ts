@@ -30,6 +30,7 @@ async function cockpits(): Promise<[AircraftType, Cockpit][]> {
     ['SU57', (await import('../../src/aircraft/models/su57')).buildSu57],
     ['GRIPEN', (await import('../../src/aircraft/models/gripen')).buildGripen],
     ['J20', (await import('../../src/aircraft/models/j20')).buildJ20],
+    ['F35A', (await import('../../src/aircraft/models/f35a')).buildF35A],
   ];
   // (the SR-71, the X-15 and Santa's sleigh are unarmed: no weapon bar)
   assert.equal(build.length, AIRCRAFT_TYPES.filter((t) => t !== 'SR71' && t !== 'X15' && t !== 'SLEIGH').length);

@@ -1536,3 +1536,69 @@ function ws10Shape(s: NozzleSpec, N: number, shroud: number): { outer: THREE.Buf
   const can = burnerCan(s, rTh, div.z, { spokes: 20, spokeR: 0.9, rings: [0.5], cone: 0.03 });
   return { outer: out.geometry(), inner: merge([div.geo, ...can]) };
 }
+
+// ---------------------------------------------------------------------------
+// F-35A: Pratt & Whitney F135-PW-100, the low-observable axisymmetric nozzle
+// ---------------------------------------------------------------------------
+
+/**
+ * From the photos (an F-35A dead astern on the ground, one from below in afterburner, one from straight
+ * above): where the body's round shroud ends the nozzle starts flush with it; fifteen outer flaps of a
+ * dull grey-brown ceramic-coated metal, each covered in rows of small square tiles, converging to the
+ * exit, where every flap ends in a pointed tooth: a crown of saw teeth round the rim, the dark seals
+ * between them. Inside, the divergent flaps' pale heat-stained liner, then the dark can and its ring of
+ * flame holders (orange in the burner).
+ */
+export function nozzleF135(p: NozzlePlace): BuiltNozzle {
+  const L = p.z1 - p.z0;
+  const N = 15;
+  const mat = skin('F135', {
+    metal: 0.45,
+    rough: 0.55,
+    len: L,
+    streak: 0.3,
+    dots: [{ v0: 0.08, v1: L - 0.12, pitch: 0.07, cols: 3, w: (TAU * p.r0) / N, r: 0.012, k: -0.18, square: true }],
+  });
+  return morphing(p, (s) => f135Shape(s, N), mat);
+}
+
+function f135Shape(s: NozzleSpec, N: number): { outer: THREE.BufferGeometry; inner: THREE.BufferGeometry } {
+  const L = s.z1 - s.z0;
+  const per = dense(8);
+  const out = new Shell(s.cx, s.cy, N * per);
+  // (grey-brown, a little lighter than the airframe: the coated flaps read warm against the dark paint)
+  const coat: RGB = [0.085, 0.076, 0.066];
+  const tooth = 0.13;
+  const ex = flaps(out, s, {
+    n: N,
+    per,
+    u0: 0,
+    u1: 1,
+    rows: dense(10),
+    r: (u) => lerp(s.r0 * 0.995, s.r1, u * 0.75 + u * u * 0.25),
+    flat: 0.5,
+    dr: (f) => (f < 0.035 ? -0.004 : 0.002 * f),
+    // each flap ends in a tooth pointing aft, the notches between the flaps cut back `tooth`
+    dz: (f, u) => tipCut(tooth * Math.pow(Math.abs(2 * f - 1), 1.1), tooth, L, u),
+    col: (u, f, i) => mul(coat, (0.88 + 0.24 * hash(i + 7)) * (f < 0.035 ? 0.35 : 1) * (1 - 0.3 * sst(0.8, 1, u)) * (1 + 0.15 * sst(0, 0.15, u))),
+  });
+  lipRoll(out, s, ex, [
+    [0.99, 0.005, grey(0.05)],
+    [0.965, -0.004, grey(0.035)],
+  ]);
+  const zl = s.z1 - tooth - 0.01;
+  const rLip = s.r1 * 0.95, rTh = s.r1 * 0.86;
+  const div = interior(s, {
+    n: N * 2,
+    per: dense(3),
+    rLip,
+    rThroat: rTh,
+    depth: 0.36,
+    rows: dense(5),
+    zLip: zl,
+    flat: 0.6,
+    col: (f, i, t) => (t < 0.3 ? mul([0.36, 0.3, 0.24], (f < 0.08 ? 0.45 : 1) * (0.9 + 0.2 * hash(i + 2)) * (1 - t)) : grey(0.03 * (1 - 0.35 * t))),
+  });
+  const can = burnerCan(s, rTh, div.z, { spokes: 18, spokeR: 0.9, rings: [0.55], cone: 0.03 });
+  return { outer: out.geometry(), inner: merge([div.geo, ...can]) };
+}

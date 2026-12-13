@@ -57,6 +57,7 @@ export const XRAY_ENGINE: Record<AircraftType, EngineDims> = {
   SLEIGH: { length: 2.08, dia: 1.09, note: 'no engine: nine reindeer' },
   SU57: { length: 4.94, dia: 1.18, note: 'AL-41F1 (izdeliye 117): length about 4.9 m; diameter GUESS (1.18 to 1.28 m quoted)' },
   GRIPEN: { length: 3.91, dia: 0.89, note: 'F414G: GE data, as the F414-GE-400' },
+  F35A: { length: 5.59, dia: 1.17, note: 'F135-PW-100: Pratt & Whitney data, 5.59 m long, 1.17 m inlet' },
   J20: { length: 4.7, dia: 1.2, note: 'WS-10C: GUESS (only the 950 mm inlet is published; sized like the AL-31F / F110 class)' },
 };
 
@@ -76,6 +77,7 @@ export const XRAY_RADAR: Record<AircraftType, { dia: number; note: string }> = {
   SU57: { dia: 0.7, note: 'N036 Byelka: GUESS (not published)' },
   GRIPEN: { dia: 0.6, note: 'ES-05 Raven: GUESS' },
   J20: { dia: 0.9, note: 'KLJ-5: GUESS (not published)' },
+  F35A: { dia: 0.7, note: 'APG-81: GUESS (about 1,600 modules; no size published)' },
 };
 
 /** the gun's length (m) and how much room each round takes in the magazine (m^3, GUESS: drawn to show where it is) */
@@ -94,6 +96,7 @@ export const XRAY_GUN: Record<AircraftType, { length: number; note: string }> = 
   SU57: { length: 1.98, note: 'GSh-30-1: 1.98 m' },
   GRIPEN: { length: 2.31, note: 'BK-27: 2.31 m' },
   J20: { length: 0, note: 'no internal gun' },
+  F35A: { length: 2.13, note: 'GAU-22/A: GUESS (about 2.1 m, the GAU-12 family is a little longer)' },
 };
 
 /** GUESS: magazine volume per round (m^3) -- drawn to show where the ammunition is, not measured */

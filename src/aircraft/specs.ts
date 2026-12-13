@@ -6,8 +6,8 @@
 import { FT, LB, LBF } from '../core/constants';
 import type { MissileType, BombType } from '../weapons/weaponSpecs';
 
-export type AircraftType = 'F15EX' | 'FA18EF' | 'F16C' | 'TYPHOON' | 'SU35' | 'RAFALE' | 'F22' | 'MIG31' | 'SR71' | 'X15' | 'SU57' | 'GRIPEN' | 'J20' | 'SLEIGH';
-export const AIRCRAFT_TYPES: AircraftType[] = ['F15EX', 'FA18EF', 'F16C', 'TYPHOON', 'SU35', 'RAFALE', 'F22', 'MIG31', 'SR71', 'X15', 'SU57', 'GRIPEN', 'J20', 'SLEIGH'];
+export type AircraftType = 'F15EX' | 'FA18EF' | 'F16C' | 'TYPHOON' | 'SU35' | 'RAFALE' | 'F22' | 'MIG31' | 'SR71' | 'X15' | 'SU57' | 'GRIPEN' | 'J20' | 'F35A' | 'SLEIGH';
+export const AIRCRAFT_TYPES: AircraftType[] = ['F15EX', 'FA18EF', 'F16C', 'TYPHOON', 'SU35', 'RAFALE', 'F22', 'MIG31', 'SR71', 'X15', 'SU57', 'GRIPEN', 'J20', 'F35A', 'SLEIGH'];
 /**
  * The jets: every type with a jet airframe, a 3D cockpit and an x-ray. Santa's sleigh is not one
  * (its own animated model, no cockpit interior).
@@ -1892,6 +1892,130 @@ const SLEIGH: AircraftSpec = {
   irSignature: 0.3,
 };
 
+// ---------------------------------------------------------------------------
+// Lockheed Martin F-35A Lightning II
+// ---------------------------------------------------------------------------
+// The Air Force's conventional take-off version: one Pratt & Whitney F135 (the most powerful fighter
+// engine flying), Mach 1.6, 9 G, a 25 mm GAU-22/A in the left shoulder, and two weapons bays side by side
+// under the belly, each with an air-to-air station and a heavy station (up to a 2,000 lb bomb). Three
+// stations under each wing for when stealth does not matter ("beast mode"). Like the F-22, J-20 and Su-57 it
+// keeps a conventional radar signature here (no stealth advantage in the game).
+const F35A: AircraftSpec = {
+  type: 'F35A',
+  name: 'Lockheed Martin F-35A Lightning II',
+  shortName: 'F-35A',
+  role: 'Fifth-generation multirole fighter',
+  crew: 1,
+  description:
+    'The U.S. Air Force\'s stealth multirole fighter: one Pratt & Whitney F135 (43,000 lb in afterburner, the most powerful fighter engine flying) takes it to Mach 1.6 and 50,000 ft, and it pulls 9 G. Two weapons bays side by side carry four AIM-120Ds, or two AIM-120Ds and two 2,000 lb GBU-31s; three stations under each wing take more missiles or bombs when stealth does not matter. AN/APG-81 AESA radar, the EOTS targeting sensor under the chin and the DAS cameras round the jet, no head-up display: the symbology is on the helmet visor. 25 mm GAU-22/A four-barrel cannon, 180 rounds.',
+  lengthFt: 51.4,
+  wingspanFt: 35.0,
+  heightFt: 14.4,
+  length: 15.67,
+  span: 10.7,
+  height: 4.38,
+  emptyMass: kg(29300),
+  internalFuel: kg(18250),
+  maxTakeoff: kg(70000),
+  maxTakeoffLb: 70000,
+  payloadLb: 18000,
+  wingArea: 42.7,
+  // (a deep, wide body on a small wing: draggier for its size than the Viper, and the big wave-drag rise
+  // that keeps it to Mach 1.6) -- GUESS, tuned so the jet tops out at its rated speed
+  cd0: 0.021,
+  waveDragPeak: 3.0,
+  waveDragHigh: 2.3,
+  kInduced: 0.26,
+  clAlpha: 3.5,
+  clMax: 1.75,
+  alphaMaxDeg: 50,
+  maxMach: 1.6,
+  ceilingFt: 50000,
+  maxIasKts: 700,
+  engineName: '1 x Pratt & Whitney F135-PW-100',
+  engines: 1,
+  thrustMil: lbf(28000),
+  thrustAb: lbf(43000),
+  thrustMilLbf: 28000,
+  thrustAbLbf: 43000,
+  tsfcMil: 0.75,
+  tsfcAb: 1.9,
+  ramFactor: 0.45,
+  spool: 1.2,
+  gLimit: 9.0,
+  gOverride: 9.9,
+  gStructural: 13.5,
+  gNeg: -3,
+  rollRate: 220,
+  pitchRate: 28,
+  cornerKts: 340,
+  rotateKts: 155,
+  approachKts: 145,
+  speedbrakeCd: 0.05,
+  combatRangeNm: 1200,
+  hardpoints: 10,
+  maxAAM: 10,
+  missiles: { radar: AIM120, ir: AIM9 },
+  tvcDeg: 0,
+  gun: {
+    name: 'GAU-22/A Equalizer 25mm four-barrel rotary cannon',
+    caliberMm: 25,
+    rounds: 180,
+    rpm: 3300,
+    muzzleVelocity: 1036,
+    damage: 12,
+    dispersionMil: 4,
+    port: [-1.12, 0.64, -2.95],
+  },
+  stations: [
+    { id: 1, label: 'LW OB', pos: [-4.7, 0.07, 2.55], allowed: [AIM9], mount: 'pylon', hang: -0.2 },
+    { id: 2, label: 'LW MID', pos: [-3.75, 0.075, 2.35], allowed: [AIM120, AIM9, GBU32], mount: 'pylon', hang: -0.2 },
+    { id: 3, label: 'LW IB', pos: [-2.75, 0.08, 2.15], allowed: [AIM120, GBU31, GBU32], mount: 'pylon', hang: -0.19 },
+    { id: 4, label: 'L BAY OUT', pos: [-0.74, -0.52, 1.1], allowed: [AIM120, GBU31, GBU32], mount: 'internal', bay: 'left', bayOut: [-0.78, -1.18, 1.1] },
+    { id: 5, label: 'L BAY IN', pos: [-0.3, -0.58, 1.1], allowed: [AIM120], mount: 'internal', bay: 'left', bayOut: [-0.32, -1.06, 1.1] },
+    { id: 6, label: 'R BAY IN', pos: [0.3, -0.58, 1.1], allowed: [AIM120], mount: 'internal', bay: 'right', bayOut: [0.32, -1.06, 1.1] },
+    { id: 7, label: 'R BAY OUT', pos: [0.74, -0.52, 1.1], allowed: [AIM120, GBU31, GBU32], mount: 'internal', bay: 'right', bayOut: [0.78, -1.18, 1.1] },
+    { id: 8, label: 'RW IB', pos: [2.75, 0.08, 2.15], allowed: [AIM120, GBU31, GBU32], mount: 'pylon', hang: -0.19 },
+    { id: 9, label: 'RW MID', pos: [3.75, 0.075, 2.35], allowed: [AIM120, AIM9, GBU32], mount: 'pylon', hang: -0.2 },
+    { id: 10, label: 'RW OB', pos: [4.7, 0.07, 2.55], allowed: [AIM9], mount: 'pylon', hang: -0.2 },
+  ],
+  loadouts: [
+    {
+      id: 'f35-stealth',
+      name: 'STEALTH — 4x AIM-120D (internal)',
+      stores: { 4: AIM120, 5: AIM120, 6: AIM120, 7: AIM120 },
+    },
+    {
+      id: 'f35-strike',
+      name: 'STEALTH STRIKE — 2x GBU-31 JDAM, 2x AIM-120D (internal)',
+      stores: { 4: GBU31, 5: AIM120, 6: AIM120, 7: GBU31 },
+    },
+    {
+      id: 'f35-dog',
+      name: 'DOGFIGHT — 4x AIM-120D (internal), 2x AIM-9X',
+      stores: { 1: AIM9, 4: AIM120, 5: AIM120, 6: AIM120, 7: AIM120, 10: AIM9 },
+    },
+    {
+      id: 'f35-beast',
+      name: 'BEAST MODE — 8x AIM-120D, 2x AIM-9X',
+      stores: { 1: AIM9, 2: AIM120, 3: AIM120, 4: AIM120, 5: AIM120, 6: AIM120, 7: AIM120, 8: AIM120, 9: AIM120, 10: AIM9 },
+    },
+  ],
+  radar: { name: 'AN/APG-81 AESA', kind: 'AESA', rangeNm: 100, azLimitDeg: 60, elLimitDeg: 60, maxTracks: 20, frameTime: 1.0 },
+  irst: { name: 'AN/AAQ-40 EOTS', rangeNm: 45, fovDeg: 90 },
+  ew: { name: 'AN/ASQ-239 EW suite and AN/AAQ-37 DAS', maws: true, jamming: 0.3, autoDispense: true },
+  flightControl: 'Triple-redundant digital fly-by-wire with electro-hydrostatic actuators',
+  // (fewer expendables than the older jets: GUESS, the real number is not published)
+  chaff: 30,
+  flares: 30,
+  // a conventional signature (no stealth advantage in the game)
+  rcs: 7,
+  irSignature: 1.0,
+  gear: { nose: -5.5, main: 1.35, track: 2.2, height: 1.85 },
+  hitRadius: 5.0,
+  paint: { top: '#5f6368', bottom: '#62666b', accent: '#4a4e52' },
+};
+
 export const SPECS: Record<AircraftType, AircraftSpec> = {
   F15EX: F15EX,
   FA18EF: FA18,
@@ -1903,6 +2027,7 @@ export const SPECS: Record<AircraftType, AircraftSpec> = {
   SU57: SU57,
   GRIPEN: GRIPEN,
   J20: J20,
+  F35A: F35A,
   MIG31: MIG31,
   SR71: SR71,
   X15: X15,

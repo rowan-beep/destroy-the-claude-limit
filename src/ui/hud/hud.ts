@@ -211,6 +211,7 @@ export class Hud {
       ['AUTO-FLY', ['autopilot']],
       ['REARM (PARKED) · HOOK', ['rearm']],
       ['NIGHT VISION', ['nvg']],
+      ['F-35A SEE-THROUGH', ['das']],
       ['X-RAY', ['xray']],
       ['EJECT (HOLD)', ['eject']],
       ['PAUSE', ['pause']],

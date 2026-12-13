@@ -6,7 +6,7 @@ import { WARNING_SETS, warningSetFor, warningPhrase, toneAt, type WarnEvent } fr
 import { AIRCRAFT_TYPES, COMBAT_TYPES } from '../../src/aircraft/specs';
 
 const LANG: Record<string, string> = {
-  F15EX: 'en-US', FA18EF: 'en-US', F16C: 'en-US', F22: 'en-US', SR71: 'en-US', X15: 'en-US', SLEIGH: 'en-US',
+  F15EX: 'en-US', FA18EF: 'en-US', F16C: 'en-US', F22: 'en-US', SR71: 'en-US', X15: 'en-US', F35A: 'en-US', SLEIGH: 'en-US',
   TYPHOON: 'en-GB', SU35: 'ru-RU', MIG31: 'ru-RU', SU57: 'ru-RU', RAFALE: 'fr-FR', GRIPEN: 'sv-SE', J20: 'zh-CN',
 };
 

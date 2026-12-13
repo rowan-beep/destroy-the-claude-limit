@@ -21,6 +21,9 @@
 //                    wide-angle HUD, K-36D-5 seat.
 //  Gripen E          a 19x8 in wide-area touch display (two portals),
 //                    wide-angle HUD, Martin-Baker Mk 16 seat.
+//  F-35A             a 20x8 in panoramic touch display (two portals), a small
+//                    standby display under it, no HUD at all (the helmet),
+//                    side-stick, Martin-Baker US16E seat.
 
 import type { AircraftType } from '../specs';
 import type { DisplayDef } from '../../avionics/avionics';
@@ -103,6 +106,57 @@ export const GEAR_PLATE = { w: 0.046, h: 0.1 };
 const CANVAS_MFD = 512;
 
 export const COCKPIT_LAYOUTS: Record<AircraftType, CockpitLayout> = {
+  // From the photos (Lockheed Martin's F-35 cockpit pictures; the F-35A cockpit demonstrator): ONE big
+  // panoramic touch display, 20 by 8 in, filling the panel from side to side; a small standby display
+  // under its middle; no HUD -- the glare shield is low and bare, the symbology is on the helmet; dark grey
+  // panels and consoles; the side-stick on the right console, the throttle on the left; the US16E seat.
+  F35A: {
+    panelDist: 0.62,
+    panelDrop: 0.25,
+    panelTilt: 0.28,
+    panelHalfWidth: 0.38,
+    panelHeight: 0.36,
+    glareDrop: 0.19,
+    glareLip: 0.06,
+    hud: { dist: 0.58, halfW: 0.12, top: 0.09, bottom: -0.16, style: 'hmd' },
+    consoleDrop: 0.47,
+    tub: 0x45494e,
+    panel: 0x222528,
+    console: 0x2a2d31,
+    frame: 0x2e3236,
+    seat: 0x3a3c38,
+    glare: 0x17191b,
+    seatKind: 'mk16',
+    label: 'F-35A',
+    gear: { px: -0.32, py: 0.2 },
+    lockShoot: false,
+    stick: 'side',
+    grip: 'side',
+    displays: [
+      {
+        def: {
+          id: 'pcd',
+          kind: 'lad',
+          w: 1024,
+          h: 410,
+          hz: 8,
+          portals: [
+            { x: 0, y: 0, w: 512, h: 410, page: 'TSD' },
+            { x: 512, y: 0, w: 512, h: 410, page: 'RDR' },
+          ],
+          slots: [0, 2],
+        },
+        px: 0,
+        py: 0.13,
+        sw: 0.508,
+        sh: 0.203,
+        bezel: 'touch',
+      },
+      // the standby (ISI) under the middle, and the caution panel low left
+      { def: { id: 'sfd', kind: 'standby', w: 256, h: 256, hz: 15 }, px: 0, py: 0.3, sw: 0.075, sh: 0.075, bezel: 'plain' },
+      { def: { id: 'cau', kind: 'dwp', w: 256, h: 384, hz: 4 }, px: -0.3, py: 0.31, sw: 0.05, sh: 0.075, bezel: 'plain', yaw: 0.15 },
+    ],
+  },
   // one wide touch screen across the panel, a small display over it, a wide-angle HUD
   J20: {
     // From the photos (a J-20-style cockpit shown by AVIC at Zhuhai; J-20 cockpit pages): one big

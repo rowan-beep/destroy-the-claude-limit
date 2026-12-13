@@ -139,6 +139,7 @@ export const RWR_SYMBOL: Record<string, string> = {
   SU57: '57',
   GRIPEN: 'GR',
   J20: '20',
+  F35A: 'F35',
 };
 
 /** RWR symbol for a threat: the jet's code, or the SAM number / A for AAA for a ground site. */

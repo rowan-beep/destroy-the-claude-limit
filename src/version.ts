@@ -41,6 +41,18 @@ const note = (h: string, ...d: string[]): Note => ({ h, d });
 
 export const RELEASES: Release[] = [
   {
+    version: '7.18.0',
+    date: '2026-12-13',
+    air: {
+      title: 'F-35A Lightning II',
+      notes: [
+        added('F-35A Lightning II', 'The F-35A joins the game: one F135 engine, Mach 1.6 and 9 G, four AMRAAMs or two 2,000 lb bombs in its two weapons bays (ten missiles in beast mode), a 25 mm cannon, the panoramic cockpit display and no head-up display: the symbology is on your helmet.'),
+        added('F-35A see-through view', 'In the F-35A cockpit, the middle of your view looks straight through the jet, like the real distributed aperture system on the helmet: look down through the floor or out through the wing. Press 8 to turn it off and on.'),
+        improved('Sleigh warp key', "Santa's Sleigh warps with the 7 key now (it was 8, which the F-35A's see-through view uses)."),
+      ],
+    },
+  },
+  {
     version: '7.17.0',
     date: '2026-12-13',
     air: {

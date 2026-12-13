@@ -198,7 +198,7 @@ export class Launcher {
       s.addEventListener('click', () => this.pick(p));
       return s;
     };
-    side('air', 'PROGRAM 01', 'AIR COMBAT', 'Thirteen jets, carriers, campaigns, airshows and dogfights over a 400-mile theater.');
+    side('air', 'PROGRAM 01', 'AIR COMBAT', 'Fourteen jets, carriers, campaigns, airshows and dogfights over a 400-mile theater.');
     side('space', 'PROGRAM 02', 'SPACE EXPLORATION', 'Saturn V to the Moon, Falcon, Starship, the ISS, rovers on Mars and the whole Solar System.');
     const logo = el('div', 'tl-logo', this.pickEl);
     el('div', 'm', logo, 'TRIAD');

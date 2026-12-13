@@ -32,6 +32,7 @@ const load = async () => {
     SU57: (await import('../../src/aircraft/models/su57')).buildSu57,
     GRIPEN: (await import('../../src/aircraft/models/gripen')).buildGripen,
     J20: (await import('../../src/aircraft/models/j20')).buildJ20,
+    F35A: (await import('../../src/aircraft/models/f35a')).buildF35A,
   };
   return { visual, common, builder, xray, specs, m };
 };

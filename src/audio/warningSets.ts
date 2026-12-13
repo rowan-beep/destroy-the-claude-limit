@@ -210,6 +210,11 @@ export const WARNING_SETS: Record<AircraftType, WarningSet> = {
     { pullUp: EN_US.pullUp, altitude: EN_US.altitude, missile: EN_US.missile, bingo: EN_US.bingo, fuelOut: EN_US.fuelOut, overG: EN_US.overG, fire: EN_US.fire, fireL: EN_US.fireL, fireR: EN_US.fireR, caution: EN_US.caution },
     'No F-22 phrase list found (Wikipedia "Voice warning system" and "Bitching Betty" give the US convention: a female voice, "Pull up", missile warnings). The common US phrases assumed.',
   ),
+  F35A: us(
+    'ICAWS voice warnings (an American female voice)',
+    { pullUp: EN_US.pullUp, altitude: EN_US.altitude, missile: EN_US.missile, bingo: EN_US.bingo, fuelOut: EN_US.fuelOut, overG: EN_US.overG, fire: EN_US.fire, fireL: 'Engine fire', fireR: 'Engine fire', caution: EN_US.caution },
+    'No F-35 phrase list found; the US convention (a female voice, "Pull up", missile warnings) and the common US phrases assumed. One engine: both fire calls are "Engine fire".',
+  ),
   TYPHOON: {
     system: 'Voice warnings ("Nagging Nora", Sue Milne\'s voice, the same in all four nations\' fleets) after an attention-getter',
     nation: 'United Kingdom, Germany, Italy, Spain',

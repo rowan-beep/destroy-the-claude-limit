@@ -4,6 +4,17 @@ Every update gets a version number and notes here. The game shows the same
 notes under **NOTES** in each menu: the air combat menu lists the air combat
 updates and the space menu the space updates.
 
+## v7.18.0 (2026-12-13)
+
+### Air Combat: F-35A Lightning II
+
+- **New: F-35A Lightning II**
+  - The F-35A joins the game: one F135 engine, Mach 1.6 and 9 G, four AMRAAMs or two 2,000 lb bombs in its two weapons bays (ten missiles in beast mode), a 25 mm cannon, the panoramic cockpit display and no head-up display: the symbology is on your helmet.
+- **New: F-35A see-through view**
+  - In the F-35A cockpit, the middle of your view looks straight through the jet, like the real distributed aperture system on the helmet: look down through the floor or out through the wing. Press 8 to turn it off and on.
+- **Improved: Sleigh warp key**
+  - Santa's Sleigh warps with the 7 key now (it was 8, which the F-35A's see-through view uses).
+
 ## v7.17.0 (2026-12-13)
 
 ### Air Combat: Santa's Sleigh

@@ -55,6 +55,7 @@ import { noseAim } from '../ai/noseAim';
 import { emptyVision } from '../render/vision';
 import type { Hud } from '../ui/hud/hud';
 import { CockpitView } from '../render/cockpitView';
+import { seeThroughOn } from '../render/dasView';
 import { Avionics } from '../avionics/avionics';
 import { gradeLanding, setMissionObjective } from '../avionics/nav';
 import type { TouchControls } from '../ui/touchControls';
@@ -133,6 +134,8 @@ export class Game implements ModeHost {
   private readonly interp = new RenderInterp();
   private lastT = 0;
   private sunCheckAt = 0;
+  /** the F-35A's see-through view (DAS on the helmet): on by default, the key turns it off and on */
+  dasOn = true;
   private running = false;
   /** mouse-aim direction (world) */
   readonly aimDir = new THREE.Vector3(0, 0, -1);
@@ -603,6 +606,7 @@ export class Game implements ModeHost {
     this.recorder?.stop();
     this.recorder = null;
     this.renderer.setOverlay(null, null);
+    this.cockpitView.setSeeThrough(null);
     this.cockpitView.attach(null);
     this.avionics?.dispose();
     this.avionics = null;
@@ -683,6 +687,7 @@ export class Game implements ModeHost {
     this.combat.playerAircraft = p;
     this.avionics?.dispose();
     this.avionics = new Avionics(this, p);
+    this.cockpitView.setSeeThrough(null);
     this.cockpitView.attach(null);
     this.touchdownsSeen = 0;
     this.sortie = new SortieRecorder(p, cfg.mode, this.sim);
@@ -1371,6 +1376,8 @@ export class Game implements ModeHost {
       await Promise.all([
         R.compileFor(R.scene, R.scene, R.camera, 25000),
         R.compileFor(pit.root, this.cockpitView.scene, this.cockpitView.camera, 25000),
+        // the F-35A's see-through view: its mask, and the jet's outside model drawn in the cockpit's light
+        this.cockpitView.seeThrough ? R.compileFor(this.cockpitView.scene, this.cockpitView.scene, this.cockpitView.camera, 25000) : null,
       ]);
     } finally {
       vis.setCockpitView(false);
@@ -1473,6 +1480,7 @@ export class Game implements ModeHost {
     }
     // (Santa's sleigh has no cockpit interior: the view is from its open seat)
     if (!p || !vis || !inCockpit || !this.avionics || vis.noCockpit) {
+      this.cockpitView.setSeeThrough(null);
       this.renderer.setOverlay(null, null);
       return;
     }
@@ -1510,6 +1518,8 @@ export class Game implements ModeHost {
       this.cockpitView.sunVisible = sd.y > -0.05 && this.sim.grid.lineOfSight(e.x, e.y, e.z, e.x + sd.x * 30000, e.y + sd.y * 30000, e.z + sd.z * 30000) ? 1 : 0;
     }
     this.cam.head.strength = this.settings.gameplay.headMotion;
+    // the F-35A's helmet shows the DAS cameras' picture: the middle of the view looks through the jet
+    this.cockpitView.setSeeThrough(seeThroughOn(p.type, this.dasOn, p.alive) ? vis.root : null);
     this.cockpitView.sync(this.renderer.camera, p, this.world.env, this.renderer.scene);
     this.renderer.setOverlay(this.cockpitView.scene, this.cockpitView.camera);
   }
@@ -1856,7 +1866,7 @@ export class Game implements ModeHost {
             best = c.target;
           }
         }
-        const irst = p.type === 'SU35' ? 'OLS-35' : p.type === 'MIG31' ? '8TK' : p.type === 'RAFALE' ? 'OSF' : p.type === 'SU57' ? '101KS-V' : p.type === 'GRIPEN' ? 'SKYWARD-G' : p.type === 'J20' ? 'EOTS-86' : 'PIRATE';
+        const irst = p.type === 'SU35' ? 'OLS-35' : p.type === 'MIG31' ? '8TK' : p.type === 'RAFALE' ? 'OSF' : p.type === 'SU57' ? '101KS-V' : p.type === 'GRIPEN' ? 'SKYWARD-G' : p.type === 'J20' ? 'EOTS-86' : p.type === 'F35A' ? 'EOTS' : 'PIRATE';
         if (best && p.irst.setLock(best, this.sim)) this.message(`${irst} IRST LOCK (PASSIVE)`, 'good', 2);
         else this.message(`${irst}: NO IR TRACK`, 'warn', 2);
       }
@@ -1905,6 +1915,11 @@ export class Game implements ModeHost {
     if (this.autoFly.engaged && inp.pointerLocked && ms === 'mouseaim' && Math.abs(inp.mouseDX) + Math.abs(inp.mouseDY) > 40) {
       this.autoFly.disengage();
       this.message('AUTO-FLY DISENGAGED', 'warn', 2);
+    }
+    if (inp.pressed('das') && p.type === 'F35A') {
+      this.dasOn = !this.dasOn;
+      this.message(this.dasOn ? 'DAS SEE-THROUGH ON' : 'DAS SEE-THROUGH OFF', 'info', 2);
+      audio.mechanical();
     }
     if (inp.pressed('nvg')) {
       NIGHT.nvg = !NIGHT.nvg;
