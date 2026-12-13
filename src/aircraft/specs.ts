@@ -1839,6 +1839,8 @@ export const SLEIGH_BOOST = SLEIGH_MACH * 340.3;
 /** the hardest turn its path follows (G), and the extra on boost (magic: no G on the reindeer) -- GUESS */
 export const SLEIGH_TURN_G = 14;
 export const SLEIGH_BOOST_TURN_G = 26;
+/** the slowest it can turn its nose at full stick or in a steep bank, however fast it goes (rad/s: 29 deg/s) */
+export const SLEIGH_MIN_TURN = 0.5;
 /** its climb and descent rate on the climb / descend keys, and the stick in a hover (m/s) */
 export const SLEIGH_CLIMB = 30;
 const SLEIGH: AircraftSpec = {

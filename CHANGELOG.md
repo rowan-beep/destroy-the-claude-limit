@@ -4,6 +4,13 @@ Every update gets a version number and notes here. The game shows the same
 notes under **NOTES** in each menu: the air combat menu lists the air combat
 updates and the space menu the space updates.
 
+## v7.18.3 (2026-12-13)
+
+### Air Combat: The sleigh turns
+
+- **Fixed: The sleigh turns at any speed**
+  - Santa's Sleigh now turns hard whatever its speed: a 180 takes 3 to 7 seconds by banking, pulling or with mouse aim, and stays within a few kilometres even at Mach 11 (fast, a turn used to be wider than the map). Mouse-aim turns keep their height, and pointing the mouse straight behind now turns it round.
+
 ## v7.18.2 (2026-12-13)
 
 ### Air Combat: A quieter sleigh

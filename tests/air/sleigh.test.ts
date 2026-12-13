@@ -165,6 +165,29 @@ test('mouse aim: the nose goes to the mouse and stops there, slow or at Mach 11'
   assert.ok(Math.abs(f.pos.y - 8000) < 800, `height ${f.pos.y.toFixed(0)}`);
 });
 
+test('it can turn at any speed: a 180 in seconds and a few km, by bank, stick or mouse (it used to take maps)', () => {
+  for (const [v, boost] of [[250, false], [1700, false], [SLEIGH_MACH * 300, true]] as const) {
+    for (const how of ['bank', 'aim'] as const) {
+      const f = fm();
+      f.setAirborne(new THREE.Vector3(0, 8000, 0), 0, v);
+      if (boost) f.magicBoost = 1;
+      const c = ctl(boost ? 1.1 : Math.min(1, v / 250));
+      const aim = new THREE.Vector3(0.02, 0, 1).normalize();
+      let t180 = -1, wide = 0;
+      for (let i = 0; i < 20 / DT && t180 < 0; i++) {
+        if (how === 'bank') c.roll = f.bank < 60 ? 1 : 0;
+        else c.aim = aim;
+        f.step(DT, c);
+        wide = Math.max(wide, Math.hypot(f.pos.x, f.pos.z));
+        if (f.heading > 175 && f.heading < 185) t180 = i * DT;
+      }
+      assert.ok(t180 > 0 && t180 < 8, `${v.toFixed(0)} m/s ${how}: 180 degrees took ${t180.toFixed(1)} s`);
+      assert.ok(wide < 16000, `${v.toFixed(0)} m/s ${how}: the turn was ${(wide / 1000).toFixed(1)} km wide`);
+      if (how === 'aim') assert.ok(Math.abs(f.pos.y - 8000) < 50, `${v.toFixed(0)} m/s: lost ${(8000 - f.pos.y).toFixed(0)} m in the turn`);
+    }
+  }
+});
+
 test('hovering: rolling turns it on the spot, and it rights itself when let go', () => {
   const f = fm();
   f.setAirborne(new THREE.Vector3(0, 2000, 0), 0, 0);

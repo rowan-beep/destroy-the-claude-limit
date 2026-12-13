@@ -41,6 +41,16 @@ const note = (h: string, ...d: string[]): Note => ({ h, d });
 
 export const RELEASES: Release[] = [
   {
+    version: '7.18.3',
+    date: '2026-12-13',
+    air: {
+      title: 'The sleigh turns',
+      notes: [
+        fixed('The sleigh turns at any speed', "Santa's Sleigh now turns hard whatever its speed: a 180 takes 3 to 7 seconds by banking, pulling or with mouse aim, and stays within a few kilometres even at Mach 11 (fast, a turn used to be wider than the map). Mouse-aim turns keep their height, and pointing the mouse straight behind now turns it round."),
+      ],
+    },
+  },
+  {
     version: '7.18.2',
     date: '2026-12-13',
     air: {
