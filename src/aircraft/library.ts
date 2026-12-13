@@ -301,9 +301,9 @@ export const LIBRARY: Record<AircraftType, LibraryEntry> = {
     nickname: 'Nine reindeer',
     history:
       'A red and gold sleigh on steel runners, drawn by nine reindeer: Dasher, Dancer, Prancer, Vixen, Comet, Cupid, Donner and Blitzen, with Rudolph in the lead, his red nose lighting the way through the snow. It flies on Christmas magic rather than wings, so it hovers, rises straight up and sets down on its runners anywhere.',
-    strengths: ['Hovers, takes off and lands vertically, anywhere', 'Boosts to 1,200 m/s and can warp 12 km ahead', 'Unlimited range: the reindeer never tire'],
+    strengths: ['Hovers, takes off and lands vertically, anywhere', 'Boosts to 1,200 m/s and can warp up to 144 km ahead', 'Unlimited range: the reindeer never tire'],
     weaknesses: ['Unarmed: it carries only gifts', 'Magic, not aerodynamics: it will not out-turn a fighter', 'Hit the ground fast and the gifts go everywhere'],
-    tactics: 'Throttle sets the speed: closed, it hovers and holds its height; the stick (or PAGE UP / PAGE DOWN) climbs and descends. Push to 100 % for a 250 m/s cruise and through the detent (or TAB) to boost. Climb above 150 m and press 8 to warp along your heading. To land, close the throttle, brake, and let it down gently onto the snow.',
+    tactics: 'Throttle sets the speed: closed, it hovers and holds its height; the stick (or PAGE UP / PAGE DOWN) climbs and descends. Push to 100 % for a 250 m/s cruise and through the detent (or TAB) to boost. Climb above 150 m and press 7 to warp along your heading. To land, close the throttle, brake, and let it down gently onto the snow.',
   },
 };
 

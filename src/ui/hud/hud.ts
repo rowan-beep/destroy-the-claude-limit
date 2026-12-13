@@ -179,11 +179,16 @@ export class Hud {
     this.shotdownEl.classList.add('hidden');
     this.orderBox.classList.add('hidden');
     this.buildHelp(g);
-    // an unarmed jet (the SR-71) has no weapons to show
-    setClass(this.weaponBar, 'hidden', !!g.player && !g.player.spec.stations.some((st) => st.allowed.some((t) => t !== 'TANK')) && g.player.spec.gun.rounds === 0);
+    this.syncWeaponBar(g);
     // (whether it shows at all is the game state's call: a reset from the settings in the
     // menus used to put the flight HUD over them)
     setClass(this.help, 'hidden', !g.settings.gameplay.showHelp);
+  }
+
+  /** an unarmed aircraft (the SR-71, Santa's sleigh) has no weapons to show */
+  private syncWeaponBar(g: Game): void {
+    const p = g.player;
+    setClass(this.weaponBar, 'hidden', !!p && (p.type === 'SLEIGH' || (!p.spec.stations.some((st) => st.allowed.some((t) => t !== 'TANK')) && p.spec.gun.rounds === 0)));
   }
 
   private buildHelp(g: Game): void {
@@ -302,6 +307,8 @@ export class Hud {
     this.now += dt;
     const p = g.player;
     if (!p) return;
+    // (every frame: the HUD can be reset before the player exists, and a respawn can change the aircraft)
+    this.syncWeaponBar(g);
     const fm = p.fm;
     this.painter.resize();
     this.painter.clear();

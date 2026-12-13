@@ -10,7 +10,7 @@ import { SPECS, COMBAT_TYPES, jetAllowedIn, SLEIGH_CRUISE, SLEIGH_MACH } from '.
 import { groundSurface } from '../../src/world/ground';
 import { sleighReadout } from '../../src/ui/hud/sleighHud';
 import { DEFAULT_BINDINGS } from '../../src/core/input';
-import { SleighWarp, warpDestination, WarpWorld, WARP_COOLDOWN, WARP_MARGIN, WARP_SAFE_AGL, WARP_RANGE, WARP_TIME } from '../../src/aircraft/sleighWarp';
+import { SleighWarp, warpDestination, WarpWorld, WARP_COOLDOWN, WARP_MARGIN, WARP_SAFE_AGL, WARP_RANGE, WARP_TIME, WARP_CEILING } from '../../src/aircraft/sleighWarp';
 
 const DT = 1 / 60;
 
@@ -228,14 +228,14 @@ function fullWarp(w: SleighWarp, world: WarpWorld): { x: number; y: number; z: n
   return last;
 }
 
-test('warp: charges, jumps up to 240 km ahead (as far as the map allows), exits and cools down', () => {
-  // a big map: the whole 240 km
+test('warp: charges, jumps up to 144 km ahead (as far as the map allows), exits and cools down', () => {
+  // a big map: the whole 144 km (240 km cut by 40 %)
   const big: WarpWorld = { mapHalf: 370000, heightAt: bumpy.heightAt };
   const b = new SleighWarp();
   assert.ok(b.press({ x: 0, y: 3000, z: 0 }, 90, 2000, big));
   const far = fullWarp(b, big);
   assert.ok(far && Math.abs(far.x - WARP_RANGE) < 1 && Math.abs(far.z) < 1, `jumped to ${far?.x}`);
-  assert.equal(WARP_RANGE, 240000);
+  assert.equal(WARP_RANGE, 144000);
   // a small map: as far as it goes, short of the edge
   const w = new SleighWarp();
   assert.ok(w.press({ x: 0, y: 3000, z: 0 }, 90, 2000, bumpy));
@@ -289,9 +289,30 @@ test('warp: cancel while charging, and while warping it eases to a stop where it
   assert.ok(stop < 40000, 'did not finish the jump');
 });
 
-test('warp: refused near the terrain', () => {
+test('warp: wherever the nose points, straight up into the sky too, and never under the ground', () => {
+  const big: WarpWorld = { mapHalf: 370000, heightAt: bumpy.heightAt };
+  // straight up: 144 km higher
+  const up = warpDestination({ x: 0, y: 3000, z: 0 }, { x: 0, y: 1, z: 0 }, big);
+  assert.ok(up && Math.abs(up.y - (3000 + WARP_RANGE)) < 1 && Math.abs(up.x) < 1e-6 && Math.abs(up.z) < 1e-6, `up to ${up?.y}`);
+  // climbing at 45 degrees: up and along
+  const c = warpDestination({ x: 0, y: 3000, z: 0 }, { x: Math.SQRT1_2, y: Math.SQRT1_2, z: 0 }, big)!;
+  assert.ok(Math.abs(c.x - WARP_RANGE * Math.SQRT1_2) < 1 && Math.abs(c.y - (3000 + WARP_RANGE * Math.SQRT1_2)) < 1);
+  // near the ceiling it stops under it
+  const hi = warpDestination({ x: 0, y: WARP_CEILING - 20000, z: 0 }, { x: 0, y: 1, z: 0 }, big)!;
+  assert.ok(hi.y <= WARP_CEILING + 1e-6);
+  // diving at the ground: it ends a safe height above the surface, not under it
+  const dn = warpDestination({ x: 0, y: 3000, z: 0 }, { x: 0.3, y: -1, z: 0 }, big)!;
+  assert.ok(dn.y >= big.heightAt(dn.x, dn.z) + WARP_SAFE_AGL - 1e-6);
+  // at the edge of a small map, pointing up and out: it still goes up (shortened to stay inside)
+  const edge = warpDestination({ x: 0, y: 3000, z: -47000 }, { x: 0, y: 0.8, z: -0.6 }, bumpy);
+  assert.ok(edge && Math.abs(edge.z) <= bumpy.mapHalf - WARP_MARGIN && edge.y > 3000);
+  // a low sleigh can warp too, once it is off the ground
+  assert.ok(new SleighWarp().press({ x: 0, y: 1000, z: 0 }, { x: 0, y: 1, z: 0 }, 40, big));
+});
+
+test('warp: refused on the ground', () => {
   const w = new SleighWarp();
-  assert.ok(!w.press({ x: 0, y: 900, z: 0 }, 0, 100, bumpy));
+  assert.ok(!w.press({ x: 0, y: 900, z: 0 }, 0, 5, bumpy));
   assert.equal(w.refused, 'TOO LOW');
   assert.equal(w.state, 'idle');
 });

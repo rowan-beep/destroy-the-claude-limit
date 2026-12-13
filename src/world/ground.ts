@@ -6,6 +6,7 @@ import { terrainHeight } from './terrain';
 import { AIRFIELDS, AirfieldDef, FIELD_FLAT } from './islands';
 import { RUNWAY_Y } from './airfieldMeshes.consts';
 import { deckAt, Carrier } from './carriers';
+import { jadeSea, seaHeight } from './seaWaves';
 
 export type SurfaceKind = 'runway' | 'paved' | 'terrain' | 'water' | 'deck';
 
@@ -73,7 +74,8 @@ export function groundSurface(x: number, z: number, out: Surface = { h: 0, kind:
   }
   const h = terrainHeight(x, z);
   if (h <= 0) {
-    out.h = 0;
+    // (the Jade sea moves: its waves, and the craters of anything that went in; every other sea is flat)
+    out.h = jadeSea() ? Math.max(h, seaHeight(x, z, -h)) : 0;
     out.kind = 'water';
   } else {
     out.h = h;

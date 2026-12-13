@@ -22,7 +22,7 @@ export interface GameSettings {
     cockpitPanels: boolean;
     /** how much G, turbulence and the engines move the pilot's head, 0..1 */
     headMotion: number;
-    /** fewer particles and no warp tunnel or camera kick (the sleigh's sparkle trail, boost and warp effects) */
+    /** fewer particles and no warp tunnel, screen distortion or camera kick (the sleigh's sparkle trail, boost and warp effects) */
     reducedEffects: boolean;
   };
   input: InputSettings;

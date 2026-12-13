@@ -103,6 +103,7 @@ export function refreshTerrainCaches(): void {
   for (const f of AIRFIELDS) if (!f.carrier) (fieldsByIsland[f.island] ??= []).push(f);
   initCoves();
   initVolcanoes();
+  initCinders();
 }
 
 // ---------------------------------------------------------------------------
@@ -506,7 +507,7 @@ function packIce(x: number, z: number, offshore: number): number {
 
 
 // ---------------------------------------------------------------------------
-// Jade Archipelago: twenty tropical islands, each its own landform
+// Jade Archipelago: nineteen tropical islands, each its own landform
 // ---------------------------------------------------------------------------
 
 /**
@@ -585,15 +586,19 @@ function cells(x: number, z: number, c: number, seed: number): { d1: number; d2:
 }
 
 /** A volcanic cone: concave flanks, radial gullies, a summit crater. r = 0 at the summit .. 1 at the base. */
-function coneShape(r: number, H: number, x: number, z: number, seed: number, crater: number): number {
+function coneShape(r: number, H: number, x: number, z: number, seed: number, crater: number, k = 1.65): number {
   if (r >= 1) return 0;
-  let h = H * Math.pow(1 - r, 1.65);
+  let h = H * Math.pow(1 - r, k);
   // gullies cut down the flanks by the rain
   warp(x, z, 3000, 900, seed);
   const g = N.ridged(WX / 1700 + seed, WZ / 1700 - seed, 3, 2.0, 0.5, 1.2);
-  h += (g - 0.5) * 260 * Math.sin(Math.PI * Math.min(1, r * 1.15)) * Math.min(1, H / 1500);
-  // the crater at the top
-  if (crater > 0 && r < crater) h -= H * 0.09 * (1 - (r / crater) * (r / crater));
+  h += (g - 0.5) * 300 * Math.sin(Math.PI * Math.min(1, r * 1.15)) * Math.min(1.4, H / 1500);
+  // the crater at the top: a bowl inside a raised rim
+  if (crater > 0 && r < crater * 1.6) {
+    const q = r / crater;
+    h += H * 0.014 * Math.exp(-((q - 1) * (q - 1)) / 0.09);
+    if (q < 1) h -= H * 0.085 * (1 - q * q);
+  }
   return Math.max(0, h);
 }
 
@@ -604,19 +609,41 @@ function coneShape(r: number, H: number, x: number, z: number, seed: number, cra
  * Returns 0 on the crests .. 1 down the valley floors, deepest on the middle flanks.
  */
 function radialValleys(a: number, r: number, x: number, z: number, n: number, seed: number): number {
+  return radialCut(a, r, x, z, n, seed) * Math.pow(Math.sin(Math.PI * clamp01(r * 1.06)), 0.8) * smoothstep(0.04, 0.22, r);
+}
+
+/** The radial valley pattern alone (0 on the crests .. 1 down a valley), no fading toward the summit or the coast. */
+function radialCut(a: number, r: number, x: number, z: number, n: number, seed: number): number {
   const ca = Math.cos(a), sa = Math.sin(a);
   // the valleys wander and fork (noise read round a circle, so there is no seam)
   const q = a * n * 0.5 + 1.5 * N2.noise(r * 2.2 + seed + ca * 0.9, sa * 0.9 - seed) + 0.5 * N3.noise(x / 2600, z / 2600);
   // broad valley floors, sharp crests
-  const cut = Math.pow(1 - Math.abs(Math.sin(q)), 0.55);
-  return cut * Math.pow(Math.sin(Math.PI * clamp01(r * 1.06)), 0.8) * smoothstep(0.04, 0.22, r);
+  return Math.pow(1 - Math.abs(Math.sin(q)), 0.55);
+}
+
+/** Fine gullies scoring a volcano's flanks, radial from its summit but wandering, forking and patchy; none on the summit cone. */
+function fineGullies(a: number, r: number, x: number, z: number, n: number, seed: number): number {
+  const q = a * n * 0.5 + 1.8 * N2.noise(r * 3.1 + seed + Math.cos(a) * 1.3, Math.sin(a) * 1.3 - seed) + 0.9 * N3.noise(x / 700 + seed, z / 700);
+  const g = Math.pow(1 - Math.abs(Math.sin(q)), 1.6);
+  return g * (0.3 + 0.7 * smoothstep(-0.35, 0.45, N.noise(x / 2600 - seed, z / 2600 + seed))) * smoothstep(0.08, 0.32, r);
 }
 
 /** The same for a long range: valleys running down both sides from the crest line. u along the range (m), w = 0 on the crest .. 1 at the coast. */
 function sideValleys(u: number, w: number, x: number, z: number, spacing: number, seed: number): number {
-  const q = (u / spacing) * Math.PI + 1.3 * N2.noise(w * 2.5 + seed, u / (spacing * 3)) + 0.5 * N3.noise(x / 2400, z / 2400);
+  const uu = u + spacing * 0.9 * N.noise(u / (spacing * 4.3) + seed, 3.3);
+  const q = (uu / spacing) * Math.PI + 1.3 * N2.noise(w * 2.5 + seed, u / (spacing * 3)) + 0.7 * N3.noise(x / 2400, z / 2400);
   const cut = Math.pow(1 - Math.abs(Math.sin(q)), 0.55);
   return cut * Math.pow(Math.sin(Math.PI * clamp01(w * 1.05)), 0.8) * smoothstep(0.05, 0.25, w);
+}
+
+/** Kahiki: the windward side of the shield, where the sea has cut it back into tall cliffs (1 = full windward). */
+function shieldWindward(nu: number, nv: number): number {
+  return smoothstep(-0.15, 0.55, Math.cos(Math.atan2(nv, nu) - 0.9));
+}
+
+/** Tamaru: where the crest of the range runs (island-local, nv measured from it) and how wide each side is. */
+function highlandCrest(nu: number, seed: number): number {
+  return 0.2 + 0.1 * N2.noise(nu * 1.6 + seed, 3.1);
 }
 
 /**
@@ -643,24 +670,109 @@ function erosionAt(isl: IslandDef, x: number, z: number, u: number, v: number): 
   const ang = Math.atan2(nv, nu);
   switch (isl.kind) {
     case 'strato':
-      // a younger volcano: valleys cut into its flanks below the summit cone
-      return 0.38 * radialValleys(ang, r, x, z, 15, seed) * smoothstep(0.12, 0.35, r);
-    case 'shield':
-      // the rainy windward side worn into deep valleys, the dry lee side smoother (Hawaii)
-      return 0.48 * radialValleys(ang, Math.min(1, r), x, z, 16, seed) * (0.3 + 0.7 * smoothstep(-0.35, 0.45, Math.cos(ang - 0.9)));
-    case 'highland':
-      return 0.45 * sideValleys(u, Math.min(1, Math.abs(nv) / 0.85), x, z, 2300, seed);
+      // a younger volcano: deep ravines (barrancos) cut into its flanks below the summit cone
+      return 0.4 * radialValleys(ang, r, x, z, 15, seed) * smoothstep(0.1, 0.32, r);
+    case 'shield': {
+      // the rainy windward side worn into deep valleys, the dry lee side smoother (Hawaii);
+      // on the windward coast the valleys are great amphitheatres opening on the sea
+      const wind = shieldWindward(nu, nv);
+      const radial = 0.46 * radialValleys(ang, Math.min(1, r), x, z, 16, seed) * (0.3 + 0.7 * wind);
+      const amph = 0.8 * Math.pow(radialCut(ang, r, x, z, 16, seed), 1.6) * smoothstep(0.3, 0.68, r) * wind;
+      return Math.max(radial, amph);
+    }
+    case 'highland': {
+      const w = Math.abs(nv - highlandCrest(nu, seed)) / 0.8;
+      return 0.46 * sideValleys(u, Math.min(1, w), x, z, 2100, seed);
+    }
     case 'twin': {
       const a = Math.hypot(nu - 0.45, nv) / 0.62, b = Math.hypot(nu + 0.48, nv + 0.05) / 0.58;
-      return 0.4 * radialValleys(Math.atan2(nv, nu - 0.45), Math.min(a, b), x, z, 12, seed);
+      return 0.42 * radialValleys(Math.atan2(nv, nu - 0.45), Math.min(a, b), x, z, 12, seed);
     }
     case 'ridge':
-      return 0.4 * sideValleys(u, Math.min(1, Math.abs(nv) / 0.75), x, z, 1500, seed);
+      return 0.42 * sideValleys(u, Math.min(1, Math.abs(nv) / 0.75), x, z, 1500, seed);
     case 'cone':
-      return 0.14 * radialValleys(ang, r, x, z, 18, seed);
+      return 0.16 * radialValleys(ang, r, x, z, 18, seed);
+    case 'spires':
+    case 'caldera':
+      return 0.2 * radialValleys(ang, r, x, z, 14, seed) * smoothstep(0.5, 0.75, r);
     default:
       return 0;
   }
+}
+
+/**
+ * Jade: how far the mountains keep back from a runway, 0 on the airfield's plain .. 1
+ * clear of it: low ground for a few kilometres round the field, and a widening valley
+ * along each extended centreline so the approaches stay open between the ranges.
+ */
+function jadeFieldMask(islId: IslandId, x: number, z: number): number {
+  const fs = fieldsByIsland[islId];
+  if (!fs) return 1;
+  let s = 1;
+  for (let i = 0; i < fs.length; i++) {
+    const f = fs[i];
+    const dx = x - f.x, dz = z - f.z;
+    const along = dx * f.ax + dz * f.az;
+    const across = dx * f.rxv + dz * f.rzv;
+    const out = Math.abs(along) - f.length / 2;
+    // the field and its apron (the hangars stand to the right of the runway)
+    const oa = Math.max(0, out - 700);
+    const oc = Math.max(0, Math.abs(across - 250) - 1000);
+    s = Math.min(s, smoothstep(1300, 6500, Math.hypot(oa, oc)));
+    if (out > 0 && out < 24000) {
+      const inner = 1000 + out * 0.1;
+      const outer = inner + 2800 + out * 0.2;
+      const k = smoothstep(inner, outer, Math.abs(across));
+      s = Math.min(s, lerp(k, 1, smoothstep(17000, 24000, out)));
+    }
+  }
+  return s;
+}
+
+/** Jade: little volcanic cones (cinder and spatter cones) on the flanks of the big volcanoes. */
+interface Cinder {
+  x: number;
+  z: number;
+  r: number;
+  h: number;
+}
+let cindersByIsland: Record<IslandId, Cinder[]> = {};
+
+function initCinders(): void {
+  cindersByIsland = {};
+  for (const isl of ISLANDS) {
+    if (isl.style !== 'tropic') continue;
+    const n = isl.kind === 'strato' ? 9 : isl.kind === 'shield' ? 7 : isl.kind === 'twin' ? 3 : 0;
+    const list: Cinder[] = [];
+    const seed = isl.id.charCodeAt(0) * 13 + isl.id.length;
+    for (let k = 0; k < n * 3 && list.length < n; k++) {
+      const a = hash2f(seed, k * 7 + 1) * Math.PI * 2;
+      const rr = 0.3 + 0.42 * hash2f(k * 3 - 5, seed);
+      const w = fromIslandLocal(isl, Math.cos(a) * rr * isl.rx, Math.sin(a) * rr * isl.ry);
+      if (jadeFieldMask(isl.id, w.x, w.z) < 0.95) continue;
+      const r = 450 + 500 * hash2f(k + 11, seed * 3);
+      if (list.some((c) => Math.hypot(c.x - w.x, c.z - w.z) < (c.r + r) * 1.3)) continue;
+      list.push({ x: w.x, z: w.z, r, h: r * (0.32 + 0.18 * hash2f(seed - k, 17)) });
+    }
+    cindersByIsland[isl.id] = list;
+  }
+}
+
+function cinderHeight(islId: IslandId, x: number, z: number): number {
+  const list = cindersByIsland[islId];
+  if (!list) return 0;
+  let best = 0;
+  for (let i = 0; i < list.length; i++) {
+    const c = list[i];
+    const dx = x - c.x, dz = z - c.z;
+    if (dx * dx + dz * dz > c.r * c.r) continue;
+    const q = Math.sqrt(dx * dx + dz * dz) / c.r;
+    // a steep cone of cinders with a small crater in its top
+    let h = c.h * Math.pow(1 - q, 1.4);
+    if (q < 0.22) h -= c.h * 0.35 * (1 - (q / 0.22) * (q / 0.22));
+    if (h > best) best = h;
+  }
+  return best;
 }
 
 function tropicLand(isl: IslandDef, x: number, z: number, u: number, v: number, d: number): number {
@@ -672,45 +784,93 @@ function tropicLand(isl: IslandDef, x: number, z: number, u: number, v: number, 
   // wide, gently shelving sand beaches, then a low coastal plain
   const beach = Math.min(d * 0.012, 3.5);
   const plain = 18 * smoothstep(250, 2600, d) * (0.6 + 0.4 * N.fbm(x / 4200 + seed, z / 4200, 2));
-  const sup = fieldSuppression(isl.id, x, z, 5200, 14500) * approachValleys(isl.id, x, z);
+  const sup = jadeFieldMask(isl.id, x, z);
   const ground = beach + plain;
-  const inl = smoothstep(200, 2200, d);
+  // the mountains' foot: they rise from the coastal plain a kilometre or two inland, except along
+  // the rocky stretches of the bigger islands' coasts, where the sea has cut their slopes off in cliffs
+  let inl = smoothstep(200, 2200, d);
+  if (H > 700) {
+    const cm = smoothstep(0.15, 0.5, N.noise(x / 5200 + seed, z / 5200 - seed * 0.3));
+    if (cm > 0) inl = lerp(inl, smoothstep(12, 110 + 90 * (0.5 + 0.5 * N2.noise(x / 1300, z / 1300 - seed)), d), cm);
+  }
   let f = 0;
+  /** how much this island is worth roughing up (none on the sand and the reefs) */
+  let rugged = 1;
+  /** the gullies scoring its slopes: radial from (gx, gy) (island-local, normalised) or across the range */
+  let gully: 'radial' | 'side' | '' = 'radial';
+  let gullies = 64;
+  let gx = 0, gy = 0;
+  /** the lowland hills between the coast and the mountains (m) */
+  let hills = 0;
   switch (isl.kind) {
-    case 'strato':
-      f = coneShape(r, H, x, z, seed, 0.06) * inl;
-      break;
-    case 'shield': {
-      // broad and low-angled, a summit plateau with a pit crater
+    case 'strato': {
+      // a great stratovolcano: a steep summit cone above long concave flanks and a broad apron
       const t = Math.min(1, r);
-      f = (H * Math.pow(1 - t, 1.15) - (t < 0.07 ? H * 0.05 * (1 - t / 0.07) : 0)) * inl;
+      f = H * (0.72 * Math.pow(1 - t, 2.4) + 0.28 * Math.pow(1 - t, 1.1));
+      // rain gullies and lava ridges down the flanks, and the summit crater
+      warp(x, z, 3000, 900, seed);
+      const g = N.ridged(WX / 1500 + seed, WZ / 1500 - seed, 3, 2.0, 0.5, 1.2);
+      f += (g - 0.5) * 380 * Math.sin(Math.PI * Math.min(1, t * 1.1)) * (1 - 0.6 * smoothstep(0.3, 0.06, t));
+      if (t < 0.075) {
+        const q = t / 0.05;
+        f += H * 0.012 * Math.exp(-((q - 1) * (q - 1)) / 0.08);
+        if (q < 1) f -= H * 0.055 * (1 - q * q);
+      }
+      f *= inl;
+      hills = 120;
+      gullies = 80;
+      break;
+    }
+    case 'shield': {
+      // broad and low-angled, a summit plateau with a pit crater; on the windward side the sea has
+      // cut the flank off in a wall of cliffs hundreds of metres tall (the profile runs on as if the
+      // island were bigger)
+      const t = Math.min(1, r);
+      const wind = shieldWindward(nu, nv);
+      const tt = t * (1 - 0.24 * wind);
+      f = H * Math.pow(1 - tt, 1.3) - (t < 0.07 ? H * 0.06 * (1 - t / 0.07) : 0);
       warp(x, z, 4000, 1200, seed);
-      f += N.ridged(WX / 2200 + seed, WZ / 2200, 3, 2.0, 0.5, 1.2) * 180 * Math.sin(Math.PI * t) * inl;
+      f += N.ridged(WX / 2200 + seed, WZ / 2200, 3, 2.0, 0.5, 1.2) * 220 * Math.sin(Math.PI * t);
+      const cliffEdge = smoothstep(12, 150 + 120 * (0.5 + 0.5 * N2.noise(x / 1800, z / 1800)), d);
+      f *= lerp(inl, cliffEdge, wind);
+      hills = 110 * (1 - wind);
+      gullies = 76;
       break;
     }
     case 'highland': {
-      // a mountain range down the island's long axis, valleys falling to the plain
+      // a range down the island's long axis, north of the middle (the plain and the runway lie south
+      // of it): a steep north face, long spurs falling south to the plain, summits and cols on the crest
       warp(x, z, 9000, 2500, seed);
-      const spine = Math.exp(-Math.pow(nv / 0.42, 2)) * (1 - smoothstep(0.55, 1.0, Math.abs(nu)));
-      const peaks = 0.55 + 0.45 * N.fbm(WX / 9000 + seed, WZ / 9000, 3);
-      const rdg = N.ridged(WX / 3800 + seed, WZ / 3800 - seed, 4, 2.0, 0.5, 1.2);
-      f = (H * 0.75 * spine * peaks + 420 * rdg * spine + 160 * N2.fbm(x / 3000, z / 3000, 3) * inl) * inl;
+      const sv = nv - highlandCrest(nu, seed);
+      const w = (sv > 0 ? 0.32 : 0.58) * (0.85 + 0.3 * (0.5 + 0.5 * N2.noise(nu * 2.3 - seed, 7.7)));
+      const spine = Math.exp(-((sv / w) * (sv / w))) * Math.pow(1 - smoothstep(0.42, 1.0, Math.abs(nu)), 1.3);
+      // a few great massifs along the crest with high cols between them, a spur range branching south
+      const peaks = Math.pow(0.5 + 0.5 * N.fbm(WX / 8000 + seed, WZ / 8000, 3), 1.4);
+      const rdg = N.ridged(WX / 3000 + seed, WZ / 3000 - seed, 4, 2.0, 0.5, 1.25);
+      const spurU = nu - 0.18 - 0.08 * N2.noise(nv * 2 + seed, 2.2);
+      const spur = Math.exp(-((spurU / 0.13) * (spurU / 0.13))) * smoothstep(0.55, 0.05, -sv) * smoothstep(-0.75, -0.15, nv) * (sv < 0 ? 1 : 0);
+      const mass = Math.max(spine * (0.32 + 0.95 * peaks), 0.55 * spur * (0.5 + 0.5 * peaks));
+      f = (H * 0.9 * mass + 420 * rdg * Math.sqrt(Math.max(spine, spur * 0.6)) + 160 * N2.fbm(x / 3000, z / 3000, 3)) * inl;
+      hills = 140;
+      gully = 'side';
       break;
     }
     case 'karst': {
       // limestone towers (Ha Long Bay, El Nido): sheer walls, jungle-domed tops, all sizes,
       // some merged into massifs; low jungle between them
       const c = cells(x, z, 820, seed);
-      const tall = c.h < 0.78 ? 0.4 + 0.6 * hash2f(seed, Math.floor(c.h * 997)) : 0;
-      const rad = (240 + 200 * c.h) * (1 + 0.18 * N2.noise(x / 260, z / 260));
-      const core = rad * 0.72;
+      const tall = c.h < 0.78 ? 0.35 + 0.65 * hash2f(seed, Math.floor(c.h * 997)) : 0;
+      const rad = (240 + 220 * c.h) * (1 + 0.18 * N2.noise(x / 260, z / 260));
+      const core = rad * 0.74;
       // a rounded dome on top of near-vertical walls
-      const dome = 1 - 0.32 * Math.pow(Math.min(1, c.d1 / core), 2);
+      const dome = 1 - 0.3 * Math.pow(Math.min(1, c.d1 / core), 2);
       const wall = 1 - smoothstep(core, rad, c.d1);
-      const tower = tall * H * dome * Math.pow(wall, 0.35) * (0.9 + 0.1 * N3.noise(x / 140, z / 140));
-      f = Math.max(tower, 40 * inl * (0.5 + 0.5 * N.fbm(x / 1500, z / 1500, 2)));
+      const tower = tall * H * dome * Math.pow(wall, 0.3) * (0.9 + 0.1 * N3.noise(x / 140, z / 140));
+      f = Math.max(tower, 45 * inl * (0.5 + 0.5 * N.fbm(x / 1500, z / 1500, 2)));
       // the towers stand right at the waterline too: sea cliffs
       f *= smoothstep(0, 60, d) * 0.6 + 0.4;
+      rugged = 0.4;
+      gully = '';
       break;
     }
     case 'atoll': {
@@ -731,49 +891,90 @@ function tropicLand(isl: IslandDef, x: number, z: number, u: number, v: number, 
       return lerp(a, -2, pass);
     }
     case 'caldera': {
-      // the broken rim of a sunken volcano around a flooded crater
-      const rim = Math.exp(-Math.pow((r - 0.72) / 0.16, 2));
-      const breach = smoothstep(0.75, 0.95, Math.cos(Math.atan2(nv, nu) - 0.6));
-      f = H * rim * (1 - 0.9 * breach) * (0.8 + 0.2 * N.fbm(x / 1800 + seed, z / 1800, 3)) * inl;
+      // the broken rim of a sunken volcano round a flooded crater: sheer inner walls, long outer slopes
+      const crest = 0.7 + 0.04 * N2.noise(x / 2500, z / 2500);
       if (r < 0.52) return -6 - 30 * smoothstep(0.5, 0.2, r);
+      const inner = Math.pow(smoothstep(0.5, crest, r), 0.55);
+      const outer = Math.pow(1 - smoothstep(crest, 1.04, r), 1.4);
+      const rim = r < crest ? inner : outer;
+      const breach = smoothstep(0.75, 0.95, Math.cos(Math.atan2(nv, nu) - 0.6));
+      f = H * rim * (1 - 0.92 * breach) * (0.78 + 0.22 * N.fbm(x / 1800 + seed, z / 1800, 3)) * Math.max(inl, smoothstep(10, 120, d) * (r < crest ? 1 : 0));
+      hills = 60;
+      gullies = 48;
       break;
     }
     case 'twin': {
       const a = Math.hypot(nu - 0.45, nv) / 0.62, b = Math.hypot(nu + 0.48, nv + 0.05) / 0.58;
-      f = Math.max(coneShape(a, H, x, z, seed, 0.08), coneShape(b, H * 0.78, x, z, seed + 5, 0.08), 0.35 * H * Math.exp(-Math.pow(nv / 0.3, 2)) * (1 - smoothstep(0.4, 0.9, Math.abs(nu)))) * inl;
+      f = Math.max(coneShape(a, H, x, z, seed, 0.08, 1.75), coneShape(b, H * 0.8, x, z, seed + 5, 0.08, 1.75), 0.36 * H * Math.exp(-Math.pow(nv / 0.3, 2)) * (1 - smoothstep(0.4, 0.9, Math.abs(nu)))) * inl;
+      hills = 90;
+      gullies = 40;
+      if (a > b) gx = -0.48, gy = -0.05;
+      else gx = 0.45;
       break;
     }
     case 'ridge': {
+      // a knife-edged ridge: straight steep sides, a sharp crest that wanders, peaks and notches along it
       warp(x, z, 5000, 1300, seed);
       const along = 1 - Math.pow(Math.min(1, Math.abs(nu)), 2.2);
-      const prof = Math.exp(-Math.pow(nv / 0.38, 2));
-      f = (H * along * prof * (0.7 + 0.3 * N.fbm(WX / 4000 + seed, WZ / 4000, 3)) + 260 * N.ridged(WX / 1800, WZ / 1800 + seed, 3, 2.0, 0.5, 1.2) * prof * along) * inl;
+      const cv = nv - 0.12 * N2.noise(nu * 2.2 + seed, 1.3);
+      const prof = Math.pow(Math.max(0, 1 - Math.abs(cv) / 0.7), 1.45);
+      f = (H * along * prof * (0.62 + 0.38 * N.fbm(WX / 3600 + seed, WZ / 3600, 3)) + 300 * N.ridged(WX / 1800, WZ / 1800 + seed, 3, 2.0, 0.5, 1.2) * prof * along) * inl;
+      hills = 50;
+      gully = 'side';
       break;
     }
     case 'mesa': {
-      // a flat-topped plateau walled by cliffs
-      const top = smoothstep(isl.reff * 0.16, isl.reff * 0.24, d + 300 * N2.noise(x / 2000, z / 2000));
-      f = H * top + 14 * N.fbm(x / 900, z / 900, 2) * top + 30 * inl * (1 - top);
+      // a flat-topped plateau: a sheer cliff band on a talus apron, ledges and benches in the walls,
+      // a gently rolling top cut by a few ravines
+      const edge = d + 300 * N2.noise(x / 2000, z / 2000) + 90 * N.noise(x / 520, z / 520);
+      const top = smoothstep(isl.reff * 0.17, isl.reff * 0.215, edge);
+      const apron = smoothstep(isl.reff * 0.03, isl.reff * 0.17, edge);
+      const raw = H * (0.18 * apron + 0.82 * top);
+      f = lerp(raw, terrace(raw, 70, 0.3), 0.55 * (1 - top * top)) + 24 * N.fbm(x / 900, z / 900, 3) * top + 30 * inl * (1 - top);
+      rugged = 0.5;
+      gully = '';
       break;
     }
     case 'cone':
-      f = coneShape(r * 1.05, H, x, z, seed, 0.1) * smoothstep(100, 900, d);
+      f = coneShape(r * 1.05, H, x, z, seed, 0.1, 1.5) * Math.max(smoothstep(100, 900, d), inl);
+      hills = 40;
+      gullies = 44;
       break;
     case 'spires': {
-      const c = cells(x, z, 1500, seed);
-      const k = 0.4 + 0.6 * c.h;
-      const spire = H * k * Math.pow(Math.max(0, 1 - c.d1 / (480 + 260 * c.h)), 1.6);
-      f = Math.max(spire * smoothstep(0.95, 0.6, r), 160 * inl * (1 - r)) + 40 * inl;
+      // needle peaks: slender, near-vertical spires of rock in clusters out of a jungle-covered massif,
+      // the tallest in the middle, the odd one standing alone near the shore
+      // (read through a warp, so the spires are lumpy, leaning and buttressed, not perfect cones)
+      warp(x, z, 700, 260, seed + 4);
+      const c = cells(WX, WZ, 1100, seed);
+      const cluster = smoothstep(-0.25, 0.35, N.noise(x / 4200 + seed, z / 4200 - seed)) * (1 - smoothstep(0.35, 0.95, r)) + (c.h < 0.08 ? 0.6 : 0);
+      const has = c.h < 0.7 * Math.min(1, cluster * 1.5) ? 1 : 0;
+      const k = (0.45 + 0.55 * hash2f(seed, Math.floor(c.h * 7919))) * (0.55 + 0.45 * (1 - smoothstep(0.1, 0.8, r)));
+      const R = 380 + 300 * hash2f(Math.floor(c.h * 3571), seed);
+      const q = Math.max(0, 1 - c.d1 / (R * (1 + 0.15 * N2.noise(x / 180, z / 180))));
+      let spire = has * H * k * Math.pow(q, 1.15) * smoothstep(0.98, 0.62, r);
+      // fluted walls: ribs and gullies running down each spire
+      if (spire > 50) spire *= 0.9 + 0.2 * N.ridged(x / 150 + seed, z / 150, 2, 2.0, 0.5, 1.3);
+      const base = 520 * inl * Math.pow(Math.max(0, 1 - r), 0.8) * (0.75 + 0.25 * N.fbm(x / 2500, z / 2500, 2)) + 50 * inl;
+      f = Math.max(spire, base) + 0.18 * Math.min(spire, base);
+      hills = 40;
+      gully = '';
       break;
     }
-    case 'hills':
-      f = H * inl * (0.35 + 0.65 * (0.5 + 0.5 * N.fbm(x / 3500 + seed, z / 3500, 4))) * (1 - smoothstep(0.5, 1.0, r));
+    case 'hills': {
+      // rolling green hills: rounded tops, winding valleys between them
+      const b = N.billow(x / 2400 + seed, z / 2400, 3);
+      f = H * 1.15 * inl * (0.22 + 0.78 * (0.5 + 0.5 * N.fbm(x / 3300 + seed, z / 3300, 4))) * (0.55 + 0.45 * b) * (1 - smoothstep(0.55, 1.02, r));
+      rugged = 0.5;
+      gully = '';
       break;
+    }
     case 'crescent': {
       // a bay bitten out of one side: the sea fills the hollow of the crescent
       const bay = Math.hypot(nu - 0.55, nv) < 0.62;
       if (bay) return -4 - 18 * smoothstep(0.62, 0.2, Math.hypot(nu - 0.55, nv));
       f = H * Math.exp(-Math.pow((r - 0.45) / 0.3, 2)) * (0.75 + 0.25 * N.fbm(x / 2200 + seed, z / 2200, 3)) * inl;
+      hills = 50;
+      gully = 'side';
       break;
     }
     default:
@@ -782,6 +983,21 @@ function tropicLand(isl: IslandDef, x: number, z: number, u: number, v: number, 
   }
   // valleys and knife ridges worn into the old volcanoes and ranges
   if (f > 0) f *= 1 - erosion(isl, x, z, u, v);
+  // cinder cones on the big volcanoes' flanks
+  const cinder = cinderHeight(isl.id, x, z);
+  if (cinder > 0) f += cinder * inl;
+  if (f > 0 && rugged > 0) {
+    // the slopes are scored by gullies running straight down them (radial on the volcanoes,
+    // across the range on the long islands), with rough knobs and spurs between
+    let gul: number;
+    if (gully === 'radial') gul = fineGullies(Math.atan2(nv - gy, nu - gx), Math.hypot(nu - gx, nv - gy), x, z, gullies, seed + 3); else if (gully === 'side') gul = Math.pow(1 - Math.abs(Math.sin((u / 650) * Math.PI + 1.2 * N2.noise(x / 1900, z / 1900 + seed))), 1.8);
+    else gul = 0;
+    warp(x, z, 1400, 380, seed + 9);
+    const rr = N2.ridged(WX / 820 + seed, WZ / 820, 3, 2.1, 0.5, 1.35) - 0.45;
+    f += (rr * (5 + 0.028 * f) - gul * 0.07 * f * smoothstep(40, 400, f)) * rugged;
+  }
+  // rolling foothills on the lowland between the beaches and the mountains
+  if (hills > 0) f += (N3.billow(x / 2300 + seed, z / 2300, 3) - 0.18) * hills * smoothstep(350, 2600, d) * (1 - smoothstep(0.2 * H, 0.55 * H, f));
   return ground + Math.max(0, f) * sup;
 }
 
@@ -966,6 +1182,14 @@ export interface SurfaceColor {
   b: number;
   /** 0..1 how much of the ground here lies under the trees (Jade: the forest floor's shade near the camera) */
   f?: number;
+  /**
+   * Jade only: what the ground is made of, for the terrain shader's close-up textures (0..1 each):
+   * bare rock (cliffs, crags, cinders), sand, grass (clearings, meadows, the alpine grassland) and snow.
+   */
+  mRock?: number;
+  mSand?: number;
+  mGrass?: number;
+  mSnow?: number;
 }
 
 function mix3(out: SurfaceColor, r: number, g: number, b: number, t: number): void {
@@ -1129,6 +1353,7 @@ function clearingAt(x: number, z: number, h: number): number {
  */
 function jadeColor(x: number, z: number, info: TerrainInfo, slope: number, out: SurfaceColor, n1: number, n2: number, n3: number): SurfaceColor {
   const h = info.h;
+  out.mRock = out.mSand = out.mGrass = out.mSnow = 0;
   const isl = info.island ? ISLAND_BY_ID[info.island] : info.near ? ISLAND_BY_ID[info.near] : undefined;
   const kind = isl?.kind;
   const volcanic = !!kind && VOLCANIC.has(kind);
@@ -1161,6 +1386,7 @@ function jadeColor(x: number, z: number, info: TerrainInfo, slope: number, out: 
       if (kind && LIMESTONE.has(kind)) mix3(out, 0.22, 0.25, 0.2, foot);
       else mix3(out, 0.16, 0.16, 0.15, foot);
     }
+    out.mSand = (1 - foot) * (1 - smoothstep(4, 14, depth));
     // the reef front and the drop-off: dark coral, then the deep
     mix3(out, 0.3, 0.38, 0.36, smoothstep(14, 30, depth));
     mix3(out, 0.06, 0.15, 0.24, smoothstep(30, 80, depth));
@@ -1168,23 +1394,34 @@ function jadeColor(x: number, z: number, info: TerrainInfo, slope: number, out: 
     return out;
   }
   const v = 0.5 + 0.5 * n1;
-  // a mosaic of rainforest greens: bright yellow-green crowns, deep blue-green shade
+  // the open ground: olive and brown-green grass and fern, mossy patches, bare soil showing where
+  // it is steeper or drier (never a flat, saturated green)
   const m = 0.5 + 0.5 * N.noise(x / 1400 + 1.7, z / 1400 - 2.9);
-  out.r = 0.15 + 0.05 * v;
-  out.g = 0.31 + 0.06 * v;
-  out.b = 0.1 + 0.03 * v;
-  mix3(out, 0.27, 0.42, 0.12, smoothstep(0.55, 0.9, m) * 0.55);
-  mix3(out, 0.07, 0.2, 0.09, smoothstep(0.45, 0.1, m) * 0.6);
-  mix3(out, 0.22, 0.36, 0.13, 0.3 * (0.5 + 0.5 * n2));
+  out.r = 0.22 + 0.04 * v;
+  out.g = 0.29 + 0.04 * v;
+  out.b = 0.13 + 0.03 * v;
+  mix3(out, 0.3, 0.33, 0.16, smoothstep(0.55, 0.9, m) * 0.5);
+  mix3(out, 0.15, 0.24, 0.1, smoothstep(0.45, 0.1, m) * 0.5);
+  mix3(out, 0.27, 0.31, 0.15, 0.3 * (0.5 + 0.5 * n2));
+  // soil and broken rock on the steeper open slopes, red-brown laterite on the old lowlands
+  const soil = smoothstep(0.32, 0.62, slope + 0.08 * n3) * (1 - smoothstep(0.7, 0.9, slope));
+  if (soil > 0) mix3(out, 0.33 + 0.03 * n2, 0.27 + 0.02 * n2, 0.18 + 0.02 * n2, soil * (h < 900 ? 0.55 : 0.45));
   const fd = treeDensity(x, z, info, slope);
-  // under the closed canopy: deep shade (the crowns above hide most of it, the gaps between
-  // them read as the forest's depth), but the palm groves stand in grass
+  // where the forest stands the ground takes the colour of its canopy seen from above: a deep
+  // green, the colour the trees' crowns are (the terrain shader lays a texture of crowns over it
+  // further out and darkens it close by, where the 3D trees stand over it, into their shade);
+  // the palm groves stand in grass
   if (fd > 0) {
     const grove = jadeGrove(x, z, h, info.inland);
     // (the cloud forest's floor is mossy and lit through a thinner canopy)
     const up = smoothstep(1100, 1700, h);
-    mix3(out, 0.05, 0.13, 0.045, fd * (grove ? 0.3 : 0.78 - 0.4 * up));
-    out.f = fd * (grove ? 0.3 : 1 - 0.55 * up);
+    // (the canopy's own mosaic, seen from afar: patches of yellower, bluer and darker green a few hundred metres across)
+    const cm1 = N2.noise(x / 520 + 3.1, z / 520 - 8.7), cm2 = N3.noise(x / 260 - 4.4, z / 260 + 2.2);
+    const fr = 0.115 + 0.03 * cm1 - 0.012 * cm2, fg = 0.2 + 0.018 * cm1 + 0.012 * cm2, fb = 0.075 - 0.012 * cm1 + 0.018 * cm2;
+    // (a pine stand's floor is open needle litter between the trunks, not a roof of crowns)
+    const pine = jadePineStand(x, z, h);
+    mix3(out, fr, fg, fb, Math.min(1, fd * 1.25) * (grove ? 0.3 : 0.9 - 0.2 * up) * (1 - 0.45 * pine));
+    out.f = fd * (grove ? 0.3 : 1 - 0.45 * up) * (1 - 0.6 * pine);
   }
   // deep shaded valley floors, sunlit crests
   if (isl && h > 60) {
@@ -1192,28 +1429,39 @@ function jadeColor(x: number, z: number, info: TerrainInfo, slope: number, out: 
     const e = erosion(isl, x, z, _cl.u, _cl.v);
     if (e > 0) {
       const k = e / 0.45;
-      mix3(out, 0.05, 0.15, 0.07, smoothstep(0.35, 0.9, k) * 0.55);
-      mix3(out, 0.3, 0.42, 0.14, smoothstep(0.2, 0.0, k) * 0.35 * smoothstep(300, 900, h));
+      mix3(out, 0.09, 0.17, 0.08, smoothstep(0.35, 0.9, k) * 0.35);
+      mix3(out, 0.25, 0.31, 0.14, smoothstep(0.2, 0.0, k) * 0.25 * smoothstep(300, 900, h));
     }
   }
   // the low coastal plain: palm groves and grass, lighter
   const plain = (1 - smoothstep(25, 90, h)) * smoothstep(120, 400, info.inland);
-  mix3(out, 0.25, 0.39, 0.13, plain * (out.f ? 0.45 - 0.4 * out.f : 0.45));
+  mix3(out, 0.26, 0.34, 0.14, plain * (out.f ? 0.45 - 0.4 * out.f : 0.45));
   // clearings: red laterite fields and grass
   const clr = jadeClearing(x, z, h, info.inland);
   if (clr > 0) {
     if (n2 > 0.35) mix3(out, 0.46 + 0.04 * n3, 0.36 + 0.03 * n3, 0.22, clr * 0.45);
-    else mix3(out, 0.33 + 0.04 * n3, 0.45 + 0.04 * n3, 0.17, clr * 0.55);
+    else mix3(out, 0.31 + 0.04 * n3, 0.38 + 0.04 * n3, 0.17, clr * 0.55);
   }
-  // cloud forest higher up: dark, mossy
-  mix3(out, 0.17, 0.25, 0.12, smoothstep(1300, 1800, h + n2 * 150) * 0.7);
-  // alpine scrub, then bare cinders and ash near the big summits
-  const alp = smoothstep(1800, 2300, h + n2 * 150);
-  if (alp > 0) mix3(out, 0.38, 0.37, 0.22, alp * 0.75);
-  const bare = smoothstep(2300, 2750, h + n2 * 200);
+  // grass wherever the trees leave the ground open: the clearings, the glades, the plain
+  out.mGrass = Math.max(out.mGrass ?? 0, clr, (1 - (out.f ?? 0)) * (1 - smoothstep(3500, 3900, h)) * 0.85, plain * 0.6);
+  // the montane forest: mossy, darker; then the blue-green of the pine and conifer forest
+  mix3(out, 0.15, 0.22, 0.11, smoothstep(1100, 1700, h + n2 * 150) * 0.45);
+  // (under the pines and firs the floor is needle litter, brown and mossy)
+  mix3(out, 0.2, 0.19, 0.12, smoothstep(1700, 2300, h + n2 * 150) * (1 - smoothstep(2900, 3300, h)) * 0.35 * (out.f ?? 0));
+  // the tree line: tussock grass and heath, yellow-brown; then bare rock, cinders and ash near the big summits
+  const alp = smoothstep(2900, 3400, h + n2 * 150);
+  if (alp > 0) {
+    mix3(out, 0.44 + 0.05 * n3, 0.42 + 0.04 * n3, 0.24, alp * 0.8);
+    out.mGrass = Math.max(out.mGrass ?? 0, alp * (1 - smoothstep(3500, 3900, h)));
+  }
+  let bare = smoothstep(3450, 3950, h + n2 * 200);
+  // the young cone's upper slopes are still bare rock and cinders
+  if (kind === 'cone') bare = Math.max(bare, smoothstep(0.38, 0.62, h / (isl?.peak ?? 1) + n2 * 0.05));
   if (bare > 0) {
     mix3(out, 0.36 + 0.05 * n3, 0.29 + 0.03 * n3, 0.26 + 0.03 * n3, bare);
     mix3(out, 0.46, 0.27, 0.19, bare * smoothstep(0.1, 0.6, n2) * 0.7);
+    out.mRock = Math.max(out.mRock ?? 0, bare * 0.6);
+    out.mGrass = (out.mGrass ?? 0) * (1 - bare);
   }
   // lava flows down the young volcanoes: black rock streaks from the summit, the older ones greening over
   if (isl && (kind === 'strato' || kind === 'cone')) {
@@ -1228,6 +1476,7 @@ function jadeColor(x: number, z: number, info: TerrainInfo, slope: number, out: 
   const cliffV = smoothstep(0.55, 0.78, slope + n3 * 0.05);
   if (cliffV > 0) mix3(out, 0.12, 0.24, 0.1, cliffV * 0.5);
   const rockT = smoothstep(0.72, 0.92, slope + n3 * 0.06);
+  out.mRock = Math.max(out.mRock ?? 0, rockT);
   if (rockT > 0) {
     if (kind === 'mesa') mix3(out, 0.58 + 0.05 * n2, 0.34 + 0.04 * n2, 0.22 + 0.03 * n2, rockT);
     else if (kind && LIMESTONE.has(kind)) {
@@ -1245,19 +1494,42 @@ function jadeColor(x: number, z: number, info: TerrainInfo, slope: number, out: 
   // beaches: black sand below the volcanoes, white coral sand everywhere else
   // (only on flat ground: sand at the foot of a sea cliff would smear up its wall)
   let beachT = (1 - smoothstep(60, 200, info.inland)) * (1 - smoothstep(2.5, 7, h)) * (1 - smoothstep(0.15, 0.35, slope));
-  if (beachT > 0 && kind && LIMESTONE.has(kind)) {
-    // (a coarse far tile can't see the tower wall beside it: look 60 m around)
+  if (beachT > 0 && kind && kind !== 'cay' && kind !== 'atoll') {
+    // (a coarse far tile can't see the tower or the sea cliff beside it: look 60 m around; at the
+    // foot of a wall there is no sand, only boulders and wet dark rock)
     const rise = Math.max(terrainHeight(x + 60, z), terrainHeight(x - 60, z), terrainHeight(x, z + 60), terrainHeight(x, z - 60)) - h;
-    beachT *= 1 - smoothstep(8, 20, rise);
+    const wall = smoothstep(8, 20, rise);
+    beachT *= 1 - wall;
+    if (wall > 0) {
+      if (kind && LIMESTONE.has(kind)) mix3(out, 0.26, 0.27, 0.23, wall * 0.8);
+      else mix3(out, 0.15, 0.15, 0.14, wall * 0.85);
+      out.mRock = Math.max(out.mRock ?? 0, wall);
+    }
   }
   if (beachT > 0) {
     if (volcanic && N2.noise(x / 5000, z / 5000) > -0.2) mix3(out, 0.18 + 0.03 * n3, 0.17 + 0.03 * n3, 0.17 + 0.03 * n3, beachT);
     else mix3(out, 0.97 + 0.02 * n3, 0.94 + 0.02 * n3, 0.82 + 0.03 * n3, beachT);
   }
   // sand cays and atoll islets: sand under the palms
-  if (kind === 'cay' || kind === 'atoll') mix3(out, 0.95, 0.91, 0.76, 0.6 * (1 - smoothstep(1.6, 2.6, h)) + 0.15);
+  let sand = beachT;
+  if (kind === 'cay' || kind === 'atoll') {
+    const k = 0.6 * (1 - smoothstep(1.6, 2.6, h)) + 0.15;
+    mix3(out, 0.95, 0.91, 0.76, k);
+    sand = Math.max(sand, k);
+  }
   // airfields: mown grass and red laterite
   if (info.field > 0.3) mix3(out, 0.4, 0.42, 0.24, smoothstep(0.3, 0.9, info.field) * 0.8);
+  // snow on the great volcano's summit: drifts lying in its gullies and on the shaded side, rock showing through
+  if (h > 3900) {
+    const sn = smoothstep(4050, 4400, h + 260 * n2 + 120 * n3) * (1 - smoothstep(0.7, 0.9, slope));
+    if (sn > 0) {
+      mix3(out, 0.92, 0.94, 0.97, sn);
+      out.mSnow = sn;
+      out.mRock = (out.mRock ?? 0) * (1 - sn);
+    }
+  }
+  out.mSand = sand * (1 - (out.mSnow ?? 0));
+  out.mGrass = (out.mGrass ?? 0) * (1 - sand) * (1 - (out.mRock ?? 0)) * (1 - (out.mSnow ?? 0)) * (1 - smoothstep(0.3, 0.9, info.field) * 0.5);
   return out;
 }
 
@@ -1276,18 +1548,7 @@ export function treeDensity(x: number, z: number, info: TerrainInfo, slope: numb
     return 0.85 * (1 - smoothstep(edge * 0.75, edge, d)) * (0.55 + 0.45 * N.noise(x / 160, z / 160));
   }
   const h = info.h;
-  if (activeMap.id === 'jade') {
-    if (h < 1.5 || info.inland < 35 || info.field > 0.25) return 0;
-    const isl = info.island ? ISLAND_BY_ID[info.island] : undefined;
-    const kind = isl?.kind;
-    // palms on the sand, then rainforest as dense as it gets, thinning into cloud forest and none above the tree line
-    if (kind === 'cay' || kind === 'atoll') return 0.55 * (0.6 + 0.4 * N.noise(x / 500, z / 500));
-    const clump = 0.85 + 0.15 * N.noise(x / 900, z / 900);
-    let dd = 0.95 * clump * (1 - smoothstep(1900, 2400, h)) * (1 - jadeClearing(x, z, h, info.inland));
-    dd *= 1 - smoothstep(0.62, 0.9, slope);
-    if (kind === 'mesa' && h > (isl?.peak ?? 0) * 0.85) dd *= 0.45;
-    return dd < 0 ? 0 : dd;
-  }
+  if (activeMap.id === 'jade') return jadeHabitat(x, z, info, slope) * jadePattern(x, z, info.h);
   if (h < 3 || info.inland < 120 || info.field > 0.25) return 0;
   const clump = N2.noise(x / 2600 + 7.7, z / 2600 - 3.3);
   const clump2 = N.noise(x / 700, z / 700);
@@ -1305,9 +1566,111 @@ export function treeDensity(x: number, z: number, info: TerrainInfo, slope: numb
   return d < 0 ? 0 : d;
 }
 
-export type TreeKind = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
-// 0 conifer, 1 umbrella pine, 2 cypress, 3 broadleaf; Jade's tropical five (tropicTrees.ts):
-// 4 coconut palm, 5 rainforest emergent, 6 canopy tree, 7 tree fern, 8 pandanus
+/**
+ * Jade: how much forest the ground here can carry, 0..1, from what the terrain is (height,
+ * shore, slope, airfields, clearings): closed rainforest on the lowlands and hills, montane
+ * and pine forest higher up, thinning to scrub at the tree line (~3,300 m) and none on the
+ * cliffs. The trees' pattern on top of it (stands, glades, gaps) is jadePattern.
+ */
+export function jadeHabitat(x: number, z: number, info: TerrainInfo, slope: number): number {
+  const h = info.h;
+  // (the forest comes up to the airfields' mown grass, not kilometres short of it)
+  if (h < 1.5 || info.inland < 35 || info.field > 0.5) return 0;
+  const isl = info.island ? ISLAND_BY_ID[info.island] : undefined;
+  const kind = isl?.kind;
+  // palms on the sand of the cays and the atolls' islets
+  if (kind === 'cay' || kind === 'atoll') return 0.7;
+  let dd = (1 - smoothstep(2900, 3600, h)) * (1 - jadeClearing(x, z, h, info.inland));
+  // nothing holds on a cliff; steep slopes carry a thinner, broken cover
+  dd *= (1 - smoothstep(0.72, 0.93, slope)) * (1 - 0.2 * smoothstep(0.5, 0.72, slope));
+  if (kind === 'mesa' && h > (isl?.peak ?? 0) * 0.85) dd *= 0.5;
+  // the young cone's upper slopes are still bare rock and cinders
+  if (kind === 'cone') dd *= 1 - smoothstep(0.42, 0.7, h / (isl?.peak ?? 1));
+  return dd < 0 ? 0 : dd;
+}
+
+/**
+ * Jade: the pattern of the trees over their habitat, 0..1: dense stands with thinner patches
+ * between them, open glades and meadows with ragged edges, the gaps where old giants fell,
+ * scars of old landslides on the high slopes. Never an even carpet.
+ */
+export function jadePattern(x: number, z: number, h: number): number {
+  // stands: the forest's density wanders at the scale of a few hundred metres
+  const stand = 0.5 + 0.5 * N.fbm(x / 1300 + 7.1, z / 1300 - 3.3, 3);
+  let p = 0.7 + 0.3 * smoothstep(0.22, 0.62, stand);
+  // glades and meadows: open ground, the trees thinning into them over a ragged edge
+  const gw = 0.35 * N2.noise(x / 420 - 1.3, z / 420 + 5.2);
+  const glade = smoothstep(0.5, 0.66, N3.noise(x / 1500 + 11.7 + gw, z / 1500 - 4.4 - gw) + 0.12 * N.noise(x / 160, z / 160));
+  p *= 1 - glade * 0.85;
+  // tree-fall gaps in the canopy, tens of metres across
+  const gap = N2.noise(x / 85 + 3.7, z / 85 - 9.1);
+  p *= 1 - 0.8 * smoothstep(0.6, 0.78, gap);
+  return p;
+}
+
+/**
+ * Jade: how many of the candidate places (a 10 m grid) a tree takes, for forest cover `cover`:
+ * palm plantations stand close, the rainforest's canopy trees a crown apart, the pines in open
+ * stands, the scrub of the tree line in low thickets.
+ */
+export function jadeTreeFill(info: TerrainInfo, cover: number, x: number, z: number): number {
+  const isl = info.island ? ISLAND_BY_ID[info.island] : undefined;
+  const kind = isl?.kind;
+  const h = info.h;
+  if (kind === 'cay' || kind === 'atoll') return cover * 0.32;
+  // dense palm groves along the coasts, behind the beaches
+  if (info.inland < 300 && h < 28) return cover * 0.48;
+  if (jadeGrove(x, z, h, info.inland)) return cover * 0.6;
+  // the higher the forest, the smaller and closer its trees; the open pine woods between. Where the
+  // merged jungle patches make the roof, the single trees are the giants over it and the palms,
+  // ferns and shrubs in its gaps
+  const zone = h + 150 * N2.noise(x / 1500, z / 1500);
+  if (jadePatchHere(info, x, z)) return cover * (zone < 900 ? 0.2 : 0.26);
+  const k = zone < 900 ? 0.5 : zone < 1800 ? 0.62 : zone < 2900 ? 0.72 : 0.6;
+  return cover * k;
+}
+
+/** Jade: whether a merged patch of jungle roof (kind 13) belongs here: the lowland and hill rainforest, not the beach strand, the palm groves, the limestone or an airfield. */
+export function jadePatchHere(info: TerrainInfo, x: number, z: number): boolean {
+  const isl = info.island ? ISLAND_BY_ID[info.island] : undefined;
+  const kind = isl?.kind;
+  if (!isl || kind === 'cay' || kind === 'atoll' || info.field > 0.3) return false;
+  if (info.inland < 260 || info.h < 18) return false;
+  if (LIMESTONE.has(kind ?? '') && info.h > 45) return false;
+  if (jadeGrove(x, z, info.h, info.inland)) return false;
+  // up to where the pines and firs take over (their stands begin lower, in patches)
+  const zone = info.h + 150 * N2.noise(x / 1500, z / 1500);
+  if (zone > 1900) return false;
+  return jadePineStand(x, z, info.h) < 0.5;
+}
+
+/** Jade: how much this is a stand of pines and firs, 0..1 (the mountains above ~1,100 m, in patches; all of it above ~1,850 m). */
+export function jadePineStand(x: number, z: number, h: number): number {
+  const zone = h + 150 * N2.noise(x / 1500, z / 1500);
+  if (zone < 1100) return 0;
+  if (zone > 1850) return 1;
+  const t = 0.25 - 0.4 * smoothstep(1100, 1700, zone);
+  return smoothstep(t - 0.35, t, N.noise(x / 900 + 31.7, z / 900 - 12.9));
+}
+
+/**
+ * Jade: the height (m above the ground) of the forest's roof here, for the canopy shell the
+ * terrain draws over thick forest from a few hundred metres out (0 where there is none): the
+ * jungle's rolling crowns ~18 m up, lower over the pine and fir stands and toward the tree line.
+ */
+export function jadeCanopyTop(x: number, z: number, h: number, forest: number): number {
+  if (forest < 0.25) return 0;
+  // none over the pine and fir stands (they stand apart, dark spires over a needle floor: a roof
+  // would bury them in a flat slab), so none above ~1,900 m nor in the stands lower down
+  const fade = 1 - jadePineStand(x, z, h);
+  if (fade <= 0) return 0;
+  return 18 * fade * smoothstep(0.25, 0.6, forest) * (0.82 + 0.3 * (0.5 + 0.5 * N.noise(x / 85 + 7.3, z / 85 - 1.9)));
+}
+
+export type TreeKind = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13;
+// 0 conifer, 1 umbrella pine, 2 cypress, 3 broadleaf; Jade's nine (tropicTrees.ts):
+// 4 coconut palm, 5 rainforest emergent, 6 canopy tree, 7 tree fern, 8 pandanus,
+// 9 mountain pine, 10 montane conifer, 11 montane broadleaf, 12 shrub
 
 /** Palm groves (old plantations) in patches over Jade's coastal plains. */
 function jadeGrove(x: number, z: number, h: number, inland: number): boolean {
@@ -1315,10 +1678,10 @@ function jadeGrove(x: number, z: number, h: number, inland: number): boolean {
 }
 
 /** Which tree species grows here (deterministic from a per-tree random 0..1). */
-export function treeKind(info: TerrainInfo, r: number, x = 0, z = 0): TreeKind {
+export function treeKind(info: TerrainInfo, r: number, x = 0, z = 0, cover = -1): TreeKind {
   const isl = info.island;
   if (activeMap.id === 'dune') return 4;
-  if (activeMap.id === 'jade') return jadeTreeKind(info, r, x, z);
+  if (activeMap.id === 'jade') return jadeTreeKind(info, r, x, z, cover);
   if (isl === 'samos') return r < 0.82 ? 0 : r < 0.92 ? 3 : 2;
   if (isl === 'capri') return r < 0.5 ? 1 : r < 0.78 ? 2 : 3;
   return r < 0.55 ? 0 : 3;
@@ -1331,21 +1694,42 @@ export function treeKind(info: TerrainInfo, r: number, x = 0, z = 0): TreeKind {
  * and wild palms down the wet valley floors, and tree ferns among small mossy trees in the
  * cloud forest up high. The limestone towers carry a scrub of pandanus and small trees.
  */
-function jadeTreeKind(info: TerrainInfo, r: number, x: number, z: number): TreeKind {
+function jadeTreeKind(info: TerrainInfo, r: number, x: number, z: number, cover = -1): TreeKind {
   const isl = info.island ? ISLAND_BY_ID[info.island] : undefined;
   const kind = isl?.kind;
   const h = info.h;
-  if (kind === 'cay' || kind === 'atoll') return r < 0.8 ? 4 : 8;
-  if (info.inland < 190 && h < 16) return r < 0.66 ? 4 : r < 0.9 ? 8 : 6;
-  if (kind && LIMESTONE.has(kind) && h > 45) return r < 0.35 ? 8 : 6;
-  if (h > 1250) return r < 0.5 ? 7 : 6;
-  if (jadeGrove(x, z, h, info.inland)) return r < 0.85 ? 4 : 6;
-  if (isl && h > 40 && r < 0.3) {
+  if (kind === 'cay' || kind === 'atoll') return r < 0.75 ? 4 : r < 0.92 ? 8 : 12;
+  if (info.inland < 300 && h < 28) return r < 0.62 ? 4 : r < 0.82 ? 8 : r < 0.9 ? 6 : 12;
+  if (kind && LIMESTONE.has(kind) && h > 45) return r < 0.3 ? 8 : r < 0.65 ? 6 : 12;
+  if (jadeGrove(x, z, h, info.inland)) return r < 0.85 ? 4 : r < 0.95 ? 6 : 12;
+  // the zones of a high tropical island, their borders wandering
+  const zone = h + 150 * N2.noise(x / 1500, z / 1500);
+  // wet valley floors: tree ferns and wild palms
+  if (isl && h > 40 && zone < 1800 && r < 0.3) {
     toIslandLocal(isl, x, z, _cl);
-    if (erosion(isl, x, z, _cl.u, _cl.v) > 0.27) return r < 0.18 ? 7 : 4;
+    if (erosion(isl, x, z, _cl.u, _cl.v) > 0.27) return r < 0.18 ? 7 : zone < 600 ? 4 : 11;
   }
-  if (h > 850) return r < 0.25 ? 7 : 6;
-  return r < 0.11 ? 5 : r < 0.14 ? 7 : 6;
+  // the forest's edges and its thin patches: scrub and saplings
+  const edge = cover >= 0 ? cover : jadeHabitat(x, z, info, 0) * jadePattern(x, z, h);
+  if (r > 0.86 + 0.12 * smoothstep(0.3, 0.7, edge)) return 12;
+  // conifer stands: dark, close-set pines and firs in patches on the mountains (none on the lowlands),
+  // their edges ragged
+  const inStand = jadePineStand(x, z, h) + 0.25 * N2.noise(x / 230, z / 230) > 0.5;
+  // under and over the jungle roof: giants, wild palms, tree ferns and thickets among the canopy trees
+  if (zone < 1900 && jadePatchHere(info, x, z)) return r < 0.07 ? (zone < 1000 ? 5 : 11) : r < 0.2 ? 7 : r < 0.3 ? (zone < 700 ? 4 : 7) : r < 0.5 ? 12 : zone < 1000 ? 6 : 11;
+  if (zone < 900) return r < 0.06 ? 5 : r < 0.09 ? 7 : 6;
+  if (zone < 1700) {
+    // lower montane: broadleaf canopy, oaks and laurels, tree ferns, and the first stands of pines
+    if (inStand) return r < 0.6 ? 9 : r < 0.85 ? 10 : 11;
+    return r < 0.12 ? 7 : r < 0.62 ? 11 : 6;
+  }
+  if (zone < 2900) {
+    // upper montane: pine and fir forest, a few broadleaves and tree ferns in the hollows
+    if (inStand || zone > 1850) return r < 0.45 ? 9 : r < 0.95 ? 10 : 11;
+    return r < 0.55 ? 11 : r < 0.75 ? 7 : 10;
+  }
+  // the tree line: stunted firs and pines among the scrub
+  return r < 0.55 ? 10 : r < 0.68 ? 9 : 12;
 }
 
 /** How big a tree grows (1 = the species' usual size), from a per-tree random 0..1. */
@@ -1353,16 +1737,22 @@ export function treeScale(kind: number, info: TerrainInfo, r: number): number {
   if (activeMap.id === 'dune') return 0.75 + 0.4 * r;
   if (activeMap.id === 'jade') {
     const isl = info.island ? ISLAND_BY_ID[info.island] : undefined;
+    const h = info.h;
     if (kind === 4) return 0.8 + 0.4 * r;
     if (kind === 5) return 0.9 + 0.4 * r;
     if (kind === 7) return 0.9 + 0.7 * r;
     if (kind === 8) return 0.75 + 0.5 * r;
-    // canopy trees: smaller and stunted up in the cloud forest, on the thin soil of the
-    // limestone and out on the windy beach strand
-    let s = 0.75 + 0.55 * r;
-    s *= 1 - 0.42 * smoothstep(900, 1900, info.h);
-    if (isl && LIMESTONE.has(isl.kind ?? '')) s *= 0.62;
-    if (info.inland < 190 && info.h < 16) s *= 0.7;
+    // pines and conifers: tall in the montane forest, stunted at the tree line
+    if (kind === 9) return (0.95 + 0.5 * r) * (1 - 0.4 * smoothstep(2700, 3400, h));
+    if (kind === 10) return (0.9 + 0.6 * r) * (1 - 0.5 * smoothstep(2700, 3400, h));
+    if (kind === 11) return (0.85 + 0.5 * r) * (1 - 0.3 * smoothstep(1500, 2600, h));
+    if (kind === 12) return (0.6 + 0.8 * r) * (1 - 0.3 * smoothstep(2800, 3500, h));
+    // canopy trees: a crown apart in the closed forest; smaller up in the cloud forest, on the
+    // thin soil of the limestone and out on the windy beach strand
+    let s = 0.74 + 0.48 * r;
+    s *= 1 - 0.3 * smoothstep(900, 1900, h);
+    if (isl && LIMESTONE.has(isl.kind ?? '')) s *= 0.7;
+    if (info.inland < 190 && h < 16) s *= 0.75;
     return s;
   }
   return kind === 5 ? 1.0 + 0.55 * r : kind === 4 ? 0.85 + 0.35 * r : 0.75 + 0.6 * r * r + (kind === 0 && info.island === 'samos' ? 0.15 : 0);

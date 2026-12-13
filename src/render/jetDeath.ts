@@ -33,6 +33,8 @@ const DIRT = srgb(0.3, 0.24, 0.18);
 const DUST = srgb(0.55, 0.47, 0.4);
 const SPRAY = srgb(0.93, 0.95, 0.97);
 const STEAM = srgb(0.8, 0.82, 0.85);
+const SEA_SPRAY = srgb(0.86, 0.94, 0.95);
+const BUBBLE = srgb(0.8, 0.95, 1.0);
 
 interface Pending {
   at: number;
@@ -334,6 +336,105 @@ export class JetDeathFx {
         });
       }
     });
+  }
+
+  /**
+   * A jet going into the Jade sea (the water is a real thing there: see waterImpact.ts),
+   * its surface at `sea` m. The crown of spray thrown up round the crater it punches, a sheet
+   * of water flung on ahead, the column that shoots up when the crater collapses a second
+   * later, mist drifting off it, and a short flash of the fuel. No fireball rolling on: the
+   * jet is under the water.
+   */
+  plunge(at: THREE.Vector3, vel: THREE.Vector3, s: number, sea: number): void {
+    const p = new THREE.Vector3(at.x, sea + 0.5, at.z);
+    const hv = new THREE.Vector3(vel.x, 0, vel.z);
+    const speed = hv.length();
+    const fwd = speed > 1 ? hv.divideScalar(speed) : new THREE.Vector3(1, 0, 0);
+    const far = p.distanceToSquared(this.cam) > 25000 ** 2;
+    const R = 5 + 9 * s;
+    const m = far ? 0.3 : 1;
+    this.flash(p, 3e6 * s, 0.25);
+    // the crown: a ring of spray flung up and out from the crater's rim
+    const nc = Math.round((40 + 50 * s) * m);
+    for (let i = 0; i < nc; i++) {
+      const a = (i / nc) * Math.PI * 2 + randGauss() * 0.05;
+      const out = rand(14, 30) * (0.6 + 0.4 * s);
+      this.smoke.spawn({
+        x: p.x + Math.cos(a) * R * 0.8, y: p.y, z: p.z + Math.sin(a) * R * 0.8,
+        vx: Math.cos(a) * out + fwd.x * speed * 0.05, vy: rand(22, 48) * (0.6 + 0.4 * s), vz: Math.sin(a) * out + fwd.z * speed * 0.05,
+        life: rand(2.4, 4), size0: rand(3, 6), size1: rand(16, 28) * (0.7 + 0.3 * s), c0: SEA_SPRAY, c1: STEAM, a0: 0.9, a1: 0, drag: 0.45, gravity: -9.8, rot: rand(0, 6.3),
+      });
+    }
+    // the sheet of water thrown on ahead by a fast arrival
+    const ns = Math.round(Math.min(40, speed * 0.25) * m);
+    for (let i = 0; i < ns; i++) {
+      const side = randGauss() * 0.35;
+      this.smoke.spawn({
+        x: p.x, y: p.y, z: p.z,
+        vx: (fwd.x - fwd.z * side) * speed * rand(0.12, 0.3), vy: rand(10, 35), vz: (fwd.z + fwd.x * side) * speed * rand(0.12, 0.3),
+        life: rand(1.6, 3), size0: rand(2, 5), size1: rand(12, 22), c0: SEA_SPRAY, c1: STEAM, a0: 0.85, a1: 0, drag: 0.7, gravity: -9.8, rot: rand(0, 6.3),
+      });
+    }
+    // the column: the crater closes and throws a jet of water straight up
+    const nj = Math.round((24 + 30 * s) * m);
+    this.later(0.9, () => {
+      for (let i = 0; i < nj; i++) {
+        this.smoke.spawn({
+          x: p.x + randGauss() * R * 0.15, y: p.y, z: p.z + randGauss() * R * 0.15,
+          vx: randGauss() * 4, vy: rand(25, 60) * (0.5 + 0.5 * s), vz: randGauss() * 4,
+          life: rand(2.2, 3.8), size0: rand(3, 6), size1: rand(14, 26), c0: SEA_SPRAY, c1: STEAM, a0: 0.92, a1: 0, drag: 0.3, gravity: -9.8, rot: rand(0, 6.3),
+        });
+      }
+    });
+    // mist hanging over the churned water
+    if (!far) {
+      this.later(0.6, () => {
+        for (let i = 0; i < 14; i++) {
+          this.smoke.spawn({
+            x: p.x + randGauss() * R, y: p.y + rand(2, 8), z: p.z + randGauss() * R,
+            vx: randGauss() * 2 + fwd.x * 2, vy: rand(1, 3), vz: randGauss() * 2 + fwd.z * 2,
+            life: rand(8, 14), size0: R, size1: R * rand(3, 5), c0: STEAM, c1: GREY_SMOKE, a0: 0.35, a1: 0, drag: 0.5, gravity: 0.3, rot: rand(0, 6.3),
+          });
+        }
+      });
+    }
+    // the fuel the tanks spill, burning on the water a little way on
+    if (s > 0.6) {
+      for (let i = 0; i < 2; i++) {
+        const q = p.clone().addScaledVector(fwd, 15 + i * 25 + randGauss() * 6);
+        q.y = sea + 0.4;
+        this.later(0.3 + i * 0.2, () => this.addBurn(q, rand(0.3, 0.55), rand(10, 22)));
+      }
+    }
+  }
+
+  /** Skimming off the water (a bounce) or sitting down on it (a ditching): a fan of spray along the way it goes. */
+  skim(at: THREE.Vector3, vel: THREE.Vector3, s: number, sea: number): void {
+    const p = new THREE.Vector3(at.x, sea + 0.4, at.z);
+    const hv = new THREE.Vector3(vel.x, 0, vel.z);
+    const speed = hv.length();
+    const fwd = speed > 1 ? hv.divideScalar(speed) : new THREE.Vector3(1, 0, 0);
+    const n = Math.round(30 + 40 * s);
+    for (let i = 0; i < n; i++) {
+      const side = (Math.random() < 0.5 ? -1 : 1) * rand(0.2, 1);
+      const v = rand(8, 22) * (0.6 + 0.4 * s);
+      this.smoke.spawn({
+        x: p.x - fwd.x * rand(0, 10), y: p.y, z: p.z - fwd.z * rand(0, 10),
+        vx: fwd.x * speed * 0.25 - fwd.z * side * v, vy: rand(6, 20) * (0.6 + 0.4 * s), vz: fwd.z * speed * 0.25 + fwd.x * side * v,
+        life: rand(1.6, 3), size0: rand(2, 4), size1: rand(10, 20), c0: SEA_SPRAY, c1: STEAM, a0: 0.85, a1: 0, drag: 0.6, gravity: -9.8, rot: rand(0, 6.3),
+      });
+    }
+  }
+
+  /** Air bubbles streaming up off a sinking wreck. */
+  bubbles(at: THREE.Vector3, spread: number, n: number): void {
+    for (let i = 0; i < n; i++) {
+      this.smoke.spawn({
+        x: at.x + randGauss() * spread, y: at.y + randGauss() * spread * 0.4, z: at.z + randGauss() * spread,
+        vx: randGauss() * 0.6, vy: rand(1, 3), vz: randGauss() * 0.6,
+        life: rand(1.2, 2.4), size0: rand(0.25, 0.6), size1: rand(0.6, 1.4), c0: BUBBLE, a0: 0.7, a1: 0, drag: 1.5, gravity: 4, rot: rand(0, 6.3),
+      });
+    }
   }
 
   update(dt: number, cam: THREE.Vector3): void {

@@ -5,8 +5,6 @@ export interface WarpFx {
   group: THREE.Group;
   /** intensity 0..1: 0 invisible, ramps up on engage, 1 while warping, back down on exit */
   update(dt: number, intensity: number, camPos: THREE.Vector3, camQuat: THREE.Quaternion): void;
-  /** extra FOV in degrees for the camera at this intensity */
-  fovKick(intensity: number): number;
   dispose(): void;
 }
 
@@ -36,7 +34,7 @@ void main() {
   // d: distance ahead of the camera, the streak flows toward the camera as d shrinks
   d = ${DEPTH.toFixed(1)} - d;
   float dust = step(0.93, fract(aRand.w * 7.31));
-  float len = (1.5 + aRand.w * 5.0 + uI * (14.0 + aRand.y * 40.0 * speedMul)) * (1.0 - 0.8 * dust);
+  float len = (1.5 + aRand.w * 5.0 + uI * (18.0 + aRand.y * 55.0 * speedMul)) * (1.0 - 0.8 * dust);
   float z = d + aEnd * len;
   vec3 p = vec3(cos(ang) * rad, sin(ang) * rad, -z);
   // gentle spiral sway so the tunnel feels alive
@@ -46,7 +44,7 @@ void main() {
   float fadeNear = smoothstep(0.5, 5.0, d);
   float tail = mix(1.0, 0.0, aEnd);
   float tw = 0.75 + 0.25 * sin(uTime * (3.0 + aRand.y * 6.0) + aRand.x * 40.0);
-  float a = fadeFar * fadeNear * tail * tw * uI * (0.55 + 0.7 * dust);
+  float a = fadeFar * fadeNear * tail * tw * uI * (0.38 + 0.5 * dust);
   vCol = vec4(c * (1.0 + dust), a);
   gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
 }`;
@@ -83,9 +81,10 @@ void main() {
   float rib = smoothstep(0.45, 0.8, n) * smoothstep(0.2, 0.9, r) * (0.6 + 0.4 * n2);
   vec3 aur = mix(vec3(0.2, 1.0, 0.7), vec3(1.0, 0.3, 0.9), smoothstep(0.3, 0.7, n2));
   aur = mix(aur, vec3(0.3, 0.8, 1.0), 0.5 * sin(a * 3.0 + t) + 0.5) ;
-  vec3 col = vec3(1.0, 0.82, 0.45) * (ring * 0.55 + core) * pulse
-           + aur * rib * 0.38
-           + vec3(0.25, 0.4, 1.0) * vig * 0.18;
+  // (kept dim: the screen pass bends and smears it over the whole picture, and the bloom adds to it)
+  vec3 col = vec3(1.0, 0.82, 0.45) * (ring * 0.3 + core * 0.22) * pulse
+           + aur * rib * 0.3
+           + vec3(0.25, 0.4, 1.0) * vig * 0.12;
   gl_FragColor = vec4(col * uI, 1.0);
 }`;
 
@@ -145,7 +144,7 @@ export function createWarpFx(): WarpFx {
       if (!group.visible) return;
       if (!(dt > 0)) dt = 0; else if (dt > 0.1) dt = 0.1;
       time += dt;
-      dist += dt * (40 + 520 * ease(i)); // streak flow speed ramps with the warp
+      dist += dt * (40 + 700 * ease(i)); // streak flow speed ramps with the warp (the screen pass bends them with the picture)
       group.position.copy(camPos);
       group.quaternion.copy(camQuat);
       streakMat.uniforms.uTime.value = time;
@@ -153,10 +152,6 @@ export function createWarpFx(): WarpFx {
       streakMat.uniforms.uDist.value = dist;
       glowMat.uniforms.uTime.value = time;
       glowMat.uniforms.uI.value = ease(i);
-    },
-    fovKick(intensity) {
-      const i = intensity < 0 ? 0 : intensity > 1 ? 1 : intensity;
-      return 24 * ease(i) * (0.85 + 0.15 * Math.sin(time * 6));
     },
     dispose() {
       geo.dispose(); streakMat.dispose(); quadGeo.dispose(); glowMat.dispose();

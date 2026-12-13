@@ -1,4 +1,5 @@
-// Santa's sleigh warp: a cinematic jump of up to 240 km along the heading (as far as the map allows). Pure logic: the
+// Santa's sleigh warp: a cinematic jump of up to 144 km wherever the nose points, up into the sky too
+// (as far as the map allows sideways). Pure logic: the
 // caller passes the terrain height and map bounds. The physics never sees warp speeds:
 // during the warp the position is driven directly along an eased path and the velocity
 // stays the ordinary flight velocity (capped at the boost speed).
@@ -24,13 +25,16 @@ export const WARP_CHARGE = 1;
 export const WARP_TIME = 6;
 export const WARP_EXIT = 1;
 export const WARP_COOLDOWN = 8;
-export const WARP_MIN_AGL = 150;
+/** it only needs to be off the ground (the owner: "allow me to warp wherever") */
+export const WARP_MIN_AGL = 20;
 export const WARP_SAFE_AGL = 300;
 export const WARP_MARGIN = 2000;
 /** the ordinary flight speed is never more than the sleigh's own top speed during a warp */
 export const WARP_MAX_SPEED = SLEIGH_BOOST;
-/** how far a warp goes (m): 20 times the first version's 12 km, shortened to stay inside the map */
-export const WARP_RANGE = 240000;
+/** how far a warp goes (m): 12 times the first version's 12 km (240 km cut by 40 %), shortened to stay inside the map */
+export const WARP_RANGE = 144000;
+/** the highest a warp goes (m): the edge of space (the atmosphere model runs to 200 km) */
+export const WARP_CEILING = 180000;
 
 export function easeInOut(t: number): number {
   const x = Math.min(1, Math.max(0, t));
@@ -38,26 +42,40 @@ export function easeInOut(t: number): number {
 }
 
 /**
- * A safe destination ahead along the heading (deg, 0 = -z, 90 = +x), or null if there is none.
- * WARP_RANGE ahead, or as far as the map goes that way (with a margin), and at least
- * WARP_SAFE_AGL above the surface there.
+ * A safe destination ahead, or null if there is none. `aim` is where to go: the nose's direction
+ * (a vector, so the warp goes up into the sky or down too) or a heading (deg, 0 = -z, 90 = +x)
+ * for a level jump. WARP_RANGE along it, shortened to stay inside the map sideways and under
+ * WARP_CEILING, and the end lifted to at least WARP_SAFE_AGL above the surface there.
  */
-export function warpDestination(from: Vec3, headingDeg: number, w: WarpWorld): Vec3 | null {
+export function warpDestination(from: Vec3, aim: number | Vec3, w: WarpWorld): Vec3 | null {
   const lim = w.mapHalf - WARP_MARGIN;
   if (!(lim > 0)) return null;
-  const h = (headingDeg * Math.PI) / 180;
-  const fx = Math.sin(h), fz = -Math.cos(h);
-  // the furthest along the heading that stays inside the bounds
+  let fx: number, fy: number, fz: number;
+  if (typeof aim === 'number') {
+    const h = (aim * Math.PI) / 180;
+    fx = Math.sin(h);
+    fy = 0;
+    fz = -Math.cos(h);
+  } else {
+    const l = Math.hypot(aim.x, aim.y, aim.z);
+    if (!(l > 1e-6)) return null;
+    fx = aim.x / l;
+    fy = aim.y / l;
+    fz = aim.z / l;
+  }
+  // the furthest along it that stays inside the bounds and under the ceiling
   let room = WARP_RANGE;
   if (Math.abs(fx) > 1e-9) room = Math.min(room, ((fx > 0 ? lim : -lim) - from.x) / fx);
   if (Math.abs(fz) > 1e-9) room = Math.min(room, ((fz > 0 ? lim : -lim) - from.z) / fz);
+  if (fy > 1e-9) room = Math.min(room, (WARP_CEILING - from.y) / fy);
   // shorten the jump until it lands somewhere valid (and at least 1 km long)
   for (let d = room; d >= 1000; d *= 0.75) {
     const x = from.x + fx * d, z = from.z + fz * d;
     if (Math.abs(x) > lim || Math.abs(z) > lim) continue;
     const ground = w.heightAt(x, z);
     if (!Number.isFinite(ground)) continue;
-    const y = Math.max(from.y, ground + WARP_SAFE_AGL);
+    // (pointed at the ground, it stops a safe height above it)
+    const y = Math.min(WARP_CEILING, Math.max(from.y + fy * d, ground + WARP_SAFE_AGL));
     return { x, y, z };
   }
   return null;
@@ -88,7 +106,7 @@ export class SleighWarp {
   }
 
   /** The warp key: engage, or cancel during charge and warp. Returns whether it acted. */
-  press(pos: Vec3, headingDeg: number, agl: number, w: WarpWorld): boolean {
+  press(pos: Vec3, aim: number | Vec3, agl: number, w: WarpWorld): boolean {
     this.refused = '';
     if (this.state === 'charging') {
       this.state = 'cooldown';
@@ -109,7 +127,7 @@ export class SleighWarp {
       this.refused = 'TOO LOW';
       return false;
     }
-    const d = warpDestination(pos, headingDeg, w);
+    const d = warpDestination(pos, aim, w);
     if (!d) {
       this.refused = 'NO SAFE DESTINATION';
       return false;

@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import type { Aircraft } from '../aircraft/aircraft';
 import type { Missile } from '../weapons/missile';
+import type { WaterImpact } from '../aircraft/waterImpact';
 import { DEG } from '../core/constants';
 import { clamp, damp, smoothstep } from '../core/math';
 
@@ -15,7 +16,7 @@ const LOOK_IDLE = 1.8;
  * to its normal place behind the jet (the player's call: 1 s)
  */
 export const UPSIDE_DOWN_IDLE = 1.0;
-import { surfaceHeight } from '../world/terrain';
+import { surfaceHeight, terrainHeight } from '../world/terrain';
 import { HeadModel } from './head';
 
 export type CameraMode = 'cockpit' | 'chase' | 'flyby' | 'target' | 'weapon' | 'death';
@@ -94,6 +95,10 @@ export class CameraRig {
   target: Aircraft | null = null;
   /** what the death camera orbits instead of the wreck (the pilot's parachute) */
   deathFocus: THREE.Vector3 | null = null;
+  /** the Jade sea: the player's jet going into the water; the death camera follows it in and under */
+  dive: WaterImpact | null = null;
+  private diving = false;
+  private readonly diveDir = new THREE.Vector3();
 
   /** the pilot's sprung head in the cockpit view */
   readonly head = new HeadModel();
@@ -278,6 +283,14 @@ export class CameraRig {
       return;
     }
 
+    if (this.mode === 'death' && this.dive && this.dive.cameraFollows) {
+      this.followDive(cam, ac, this.dive, dt);
+      cam.fov = fov;
+      cam.updateProjectionMatrix();
+      return;
+    }
+    this.diving = false;
+
     if (this.mode === 'death') {
       this.lookYaw += dt * 0.15;
       const d = (this.deathFocus ? 22 : 60) * this.chaseDist;
@@ -391,6 +404,34 @@ export class CameraRig {
     this.applyShake(cam, ac);
     cam.fov = fov;
     cam.updateProjectionMatrix();
+  }
+
+  /**
+   * Into the water with the jet: from wherever the view was, the camera swings in behind the wreck
+   * and follows it down through the surface (the jolt of the impact first), never through the bottom.
+   */
+  private followDive(cam: THREE.PerspectiveCamera, ac: Aircraft, w: WaterImpact, dt: number): void {
+    const p = ac.fm.pos;
+    if (!this.diving) {
+      this.diving = true;
+      this.diveDir.set(w.dirX, 0, w.dirZ);
+      this.addShake(1.2);
+    }
+    // for the first moments it holds back above the water, outside the plume, looking at the crater and
+    // the crown of spray; then it goes in after the jet (closer under the water: it is murky)
+    const hold = w.t < 0.7;
+    const under = w.depth > 1;
+    const back = (ac.spec.length * 1.1 + 10) * this.chaseDist * (hold ? 2.2 : under ? 0.7 : 1);
+    _v.copy(p).addScaledVector(this.diveDir, -back);
+    _v.y = hold ? Math.max(p.y, w.sea) + 14 : p.y + (under ? 3 : 6);
+    cam.position.lerp(_v, 1 - Math.exp(-dt * (hold ? 2.5 : 3.2)));
+    if (hold) cam.position.y = Math.max(cam.position.y, w.sea + 6);
+    // (under the sea, but never into the bottom)
+    const floor = terrainHeight(cam.position.x, cam.position.z);
+    if (cam.position.y < floor + 1.5) cam.position.y = floor + 1.5;
+    cam.up.set(0, 1, 0);
+    cam.lookAt(p);
+    if (this.shake > 0.001) this.applyShake(cam, ac, true);
   }
 
   private keepAboveGround(cam: THREE.PerspectiveCamera): void {

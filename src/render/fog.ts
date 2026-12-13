@@ -28,6 +28,11 @@ export const FOG_RAYLEIGH_SCALE_HEIGHT = 8000;
 export const FOG_FRAME = new Float32Array([0, 1, 0, -1e9]);
 /** inverse scale heights of the aerosol and the clear-air haze (1/m) */
 export const FOG_SCALE = new Float32Array([1 / FOG_AEROSOL_SCALE_HEIGHT, 1 / FOG_RAYLEIGH_SCALE_HEIGHT]);
+/**
+ * Under the water (the Jade sea only, see jadeSea.ts): rgb = the water's colour (linear),
+ * w = its density (1/m). 0 everywhere else: the haze is untouched.
+ */
+export const FOG_WATER = new Float32Array([0, 0, 0, 0]);
 export function resetFogFrame(): void {
   FOG_FRAME.set([0, 1, 0, -1e9]);
   FOG_SCALE.set([1 / FOG_AEROSOL_SCALE_HEIGHT, 1 / FOG_RAYLEIGH_SCALE_HEIGHT]);
@@ -38,6 +43,7 @@ function addFogSunUniforms(u: Record<string, THREE.IUniform>): void {
   u.fogSunColor = { value: FOG_SUN_COLOR };
   u.fogFrame = { value: FOG_FRAME };
   u.fogScale = { value: FOG_SCALE };
+  u.fogWater = { value: FOG_WATER };
 }
 
 export function installAltitudeFog(): void {
@@ -65,6 +71,7 @@ export function installAltitudeFog(): void {
   uniform vec3 fogSunColor;
   uniform vec4 fogFrame;
   uniform vec2 fogScale;
+  uniform vec4 fogWater;
   varying vec3 vFogRel;
   // haze lit by the sun: bright forward-scattering glow toward the sun (Mie)
   vec3 hazeColor( vec3 rel ) {
@@ -102,7 +109,13 @@ export function installAltitudeFog(): void {
   THREE.ShaderChunk.fog_fragment = /* glsl */ `
 #ifdef USE_FOG
   float fogFactor = altitudeFogFactor( vFogRel );
-  gl_FragColor.rgb = mix( gl_FragColor.rgb, linearToOutputTexel( vec4( hazeColor( vFogRel ), 1.0 ) ).rgb, fogFactor );
+  vec3 fogTint = hazeColor( vFogRel );
+  // under the water: thick blue-green water instead of the haze
+  if ( fogWater.w > 0.0 ) {
+    fogFactor = 1.0 - exp( -length( vFogRel ) * fogWater.w );
+    fogTint = fogWater.rgb;
+  }
+  gl_FragColor.rgb = mix( gl_FragColor.rgb, linearToOutputTexel( vec4( fogTint, 1.0 ) ).rgb, fogFactor );
 #endif
 `;
 }

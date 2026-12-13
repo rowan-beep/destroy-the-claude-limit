@@ -41,6 +41,25 @@ const note = (h: string, ...d: string[]): Note => ({ h, d });
 
 export const RELEASES: Release[] = [
   {
+    version: '7.19.0',
+    date: '2026-12-13',
+    air: {
+      title: 'A new Jade Archipelago',
+      notes: [
+        improved('Jade: real mountains', 'The Jade Archipelago\'s mountains are far taller and wilder: Mauna Jade now rises to 15,200 ft with summit snow, Kahiki to over 10,000 ft and Tamaru to 8,500 ft, with ravines, knife ridges, sea cliffs, cinder cones, amphitheatre valleys and rolling foothills.'),
+        improved('Jade: real jungle and pine forests', 'The islands are covered in dense rainforest: a closed canopy of overlapping crowns with giant emergent trees, palms, tree ferns and undergrowth, palm groves behind the beaches, and pine and fir stands on the high slopes up to the tree line. Every tree is now built like a real one, with a trunk, limbs and leaves or needles.'),
+        improved('Jade: better ground', 'New ground textures on Jade (grass, soil, sand, rock and snow), and no more stripes across the mountainsides.'),
+        fixed('Jade: no blurry ground behind a fast jet', 'Flying fast and low over Jade, the trees and ground detail now load ahead of you instead of falling behind, so the land around you stays sharp at Mach 1.'),
+        added('Jade: a real ocean', 'The sea around Jade now moves with real waves (a long swell, a wind sea that grows with the weather, and chop), reflects the sky, glitters in the sun, turns turquoise only over shallow sand, and breaks white on the reefs and beaches.'),
+        added('Jade: hitting the water', 'Fly into the sea around Jade and the water caves in around you in a burst of spray; you go under, and the screen fades to black.'),
+        improved('Sleigh warp: it warps your screen', "Santa's Sleigh's warp now bends the whole picture: a shock ripple, a tunnel that pulls everything to the centre, colours splitting at the edges and streaks of light, then a snap as you drop out. REDUCED EFFECTS keeps it gentle."),
+        improved('Sleigh warp: anywhere you look', 'The warp now goes 144 km wherever you aim, straight up into the sky too (with mouse aim it follows the aim circle), and works as soon as the sleigh is off the ground.'),
+        fixed('No weapon bar on the sleigh', 'The sleigh no longer shows the jets\' weapon bar: it carries only gifts.'),
+        improved('Jade: nineteen islands', 'The Needles island has been taken off the Jade map.'),
+      ],
+    },
+  },
+  {
     version: '7.18.3',
     date: '2026-12-13',
     air: {

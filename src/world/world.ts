@@ -8,6 +8,7 @@ import { WorkerPool } from './workerPool';
 import { HeightGrid, GRID_N } from './heightGrid';
 import { TerrainLOD } from './terrainLOD';
 import { Ocean } from './ocean';
+import { JadeSea } from './jadeSea';
 import { Environment } from '../render/environment';
 import { TreeSystem } from './trees';
 import { CloudSystem } from './clouds';
@@ -43,7 +44,8 @@ export class World {
   /** vector / raster map data for the cockpit moving maps */
   mapData!: MapData;
   terrain!: TerrainLOD;
-  ocean!: Ocean;
+  /** the sea: the Jade Archipelago's moving sea, or every other map's own water */
+  ocean!: Ocean | JadeSea;
   /** the camera's forward direction (scratch) */
   private readonly look = new THREE.Vector3();
   env!: Environment;
@@ -161,7 +163,7 @@ export class World {
     return [
       () => {
         this.env = new Environment(this.scene);
-        this.ocean = new Ocean(this.scene, this.env, this.grid, this.shore);
+        this.ocean = activeMap.id === 'jade' ? new JadeSea(this.scene, this.env, this.grid, this.shore) : new Ocean(this.scene, this.env, this.grid, this.shore);
       },
       () => {
         this.terrain = new TerrainLOD(this.pool, this.grid);

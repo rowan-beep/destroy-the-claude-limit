@@ -37,7 +37,7 @@ export class FreeFlightMode extends GameMode {
     if (p.type === 'SLEIGH') {
       h.order(
         "SANTA'S SLEIGH",
-        `Nine reindeer and a sack of gifts over ${activeMap.name}. Throttle sets the speed: closed, the sleigh hovers and holds its height; 100 % is a 250 m/s cruise, and the afterburner detent (or TAB) boosts to 1,200 m/s. PAGE UP / PAGE DOWN climb and descend straight up and down (in a hover the stick does too); B brakes. Above 150 m press 8 to warp about 12 km along your heading. To land, slow to a hover and let it down gently onto its runners anywhere.`,
+        `Nine reindeer and a sack of gifts over ${activeMap.name}. Throttle sets the speed: closed, the sleigh hovers and holds its height; 100 % is a 250 m/s cruise, and the afterburner detent (or TAB) boosts to 1,200 m/s. PAGE UP / PAGE DOWN climb and descend straight up and down (in a hover the stick does too); B brakes. Above 150 m press 7 to warp up to 144 km along your heading. To land, slow to a hover and let it down gently onto its runners anywhere.`,
         14,
       );
       return;

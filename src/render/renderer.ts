@@ -17,6 +17,8 @@ import { SunShaftPass } from './cinematic';
 import { FinalPass } from './finalPass';
 import { DofPass } from './dofPass';
 import { BAD_TEXEL_GLSL, SCRUB_GLSL } from './scrub';
+import { UnderwaterShader, UNDERWATER, underwaterActive } from './underwaterPass';
+import { WarpPass, WarpPostParams } from './warpPass';
 
 /** the airshow camera's look on the picture (see FinalPass) */
 export interface CameraLook {
@@ -237,6 +239,10 @@ export class GameRenderer {
   private sunK = 0;
   /** the speed of the camera's aircraft (m/s), for the speed blur */
   private speed = 0;
+  /** under the Jade sea, and the fade to black after a jet went into it (off unless needed) */
+  private waterPass: ShaderPass;
+  /** Santa's sleigh's warp bending the whole picture (off unless warping) */
+  private warpPass: WarpPass;
 
   constructor(container: HTMLElement) {
     installAltitudeFog();
@@ -289,6 +295,11 @@ export class GameRenderer {
     this.sunPass = new SunShaftPass();
     this.sunPass.enabled = false;
     this.composer.addPass(this.sunPass);
+    this.waterPass = new ShaderPass(UnderwaterShader);
+    this.waterPass.enabled = false;
+    this.composer.addPass(this.waterPass);
+    this.warpPass = new WarpPass();
+    this.composer.addPass(this.warpPass);
     this.composer.addPass(this.nightPass);
     this.composer.addPass(this.visionPass);
     this.finalPass = new FinalPass();
@@ -492,6 +503,28 @@ export class GameRenderer {
     u.time.value = performance.now() / 1000;
   }
 
+  /** The sleigh's warp on the screen this frame (null: none; at intensity 0 the pass is skipped). */
+  setWarp(p: WarpPostParams | null): void {
+    if (!p) this.warpPass.enabled = false;
+    else this.warpPass.set(p, this.width / Math.max(1, this.height), (performance.now() / 1000) % 1000);
+  }
+
+  /** under the water / fading to black (UNDERWATER, set by the Jade sea and the game): skipped when neither */
+  private aimWater(): void {
+    const on = underwaterActive(UNDERWATER.depth, UNDERWATER.fade);
+    this.waterPass.enabled = on;
+    if (!on) return;
+    const u = this.waterPass.uniforms;
+    u.depth.value = UNDERWATER.depth;
+    u.fade.value = UNDERWATER.fade;
+    u.time.value = (performance.now() / 1000) % 1000;
+    u.aspect.value = this.width / Math.max(1, this.height);
+    (u.sunDir.value as THREE.Vector3).set(SUN_VIEW[0], SUN_VIEW[1], SUN_VIEW[2]);
+    (u.sunColor.value as THREE.Vector3).set(SUN_VIEW_COLOR[0], SUN_VIEW_COLOR[1], SUN_VIEW_COLOR[2]);
+    (u.projInv.value as THREE.Matrix4).copy(this.camera.projectionMatrixInverse);
+    (u.camRot.value as THREE.Matrix3).setFromMatrix4(this.camera.matrixWorld);
+  }
+
   /** Rain on the screen: how hard it rains on us (0..1) and our airspeed (m/s). */
   updateDroplets(dt: number, rain: number, speed: number): void {
     const on = this.droplets.update(dt, rain, speed);
@@ -529,11 +562,12 @@ export class GameRenderer {
     nu.time.value = performance.now() / 1000;
     (nu.res.value as THREE.Vector2).set(this.width * this.pixelRatio, this.height * this.pixelRatio);
     this.aimSun(true);
+    this.aimWater();
     if (!everyEffect) {
       this.composer.render();
       return;
     }
-    const passes = [this.hazePass, this.dropletPass, this.sunPass, this.nightPass, this.visionPass];
+    const passes = [this.hazePass, this.dropletPass, this.sunPass, this.nightPass, this.visionPass, this.waterPass, this.warpPass];
     const was = passes.map((p) => p.enabled);
     for (const p of passes) p.enabled = true;
     try {
@@ -620,6 +654,9 @@ export class GameRenderer {
     const sp = this.scenePass;
     const s = sp.scene, c = sp.camera, os = sp.overlayScene, oc = sp.overlayCamera;
     const vis = this.visionPass.enabled, drp = this.dropletPass.enabled, hz = this.hazePass.enabled;
+    const wat = this.waterPass.enabled, wrp = this.warpPass.enabled;
+    this.waterPass.enabled = false;
+    this.warpPass.enabled = false;
     // (the airshow camera's look and depth of field belong to the game's own scene)
     const dof = this.dofPass.enabled, look = this.look;
     this.dofPass.enabled = false;
@@ -647,6 +684,8 @@ export class GameRenderer {
     this.visionPass.enabled = vis;
     this.dropletPass.enabled = drp;
     this.hazePass.enabled = hz;
+    this.waterPass.enabled = wat;
+    this.warpPass.enabled = wrp;
     this.dofPass.enabled = dof;
     if (look) this.setCameraLook(look);
   }

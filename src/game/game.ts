@@ -74,6 +74,8 @@ import { enemyTypesFor, AIRCRAFT_TYPES, getSpec, AircraftType } from '../aircraf
 import { CARRIERS, carrierOf, clearCatapults, nearestCarrier, updateCarriers } from '../world/carriers';
 import { armCarriers } from './navy';
 import { NIGHT } from '../render/night';
+import { UNDERWATER } from '../render/underwaterPass';
+import { warpPostParams } from '../render/warpPass';
 import { SpotterMode } from './modes/spotter';
 import { SpotterUi } from '../ui/spotterUi';
 
@@ -1081,6 +1083,8 @@ export class Game implements ModeHost {
       this.fpsFrames = 0;
     }
     this.frameCount++;
+    // (no fade to black unless a jet of ours is going into the Jade sea: set below)
+    UNDERWATER.fade = 0;
     if (this.state === 'menu' || this.state === 'loading') {
       // (the airshow camera's look and depth of field stay with the airshow)
       this.renderer.setCameraLook(null);
@@ -1136,6 +1140,11 @@ export class Game implements ModeHost {
       this.tanker?.drawAt(this.accumulator / PHYSICS_DT);
     }
     const p = this.player;
+    // the Jade sea: the view fades to black as the jet goes down, and comes back up above the water
+    // (also behind the results screen, which stops the sim)
+    const sunk = p?.fm.water;
+    if (sunk && !simOn && this.state === 'results') sunk.advanceView(dt);
+    UNDERWATER.fade = sunk && !p.ejected ? sunk.fade : 0;
     // the airshow: the spotter's camera on the crowd line
     if (p && this.mode instanceof SpotterMode) {
       this.spotterFrame(dt, simOn, this.mode);
@@ -1174,7 +1183,8 @@ export class Game implements ModeHost {
       this.syncAimUp();
       this.cam.aimUp = this.aimUp;
       this.cam.target = p.lockedTarget ?? p.seekerTarget ?? null;
-      this.cam.deathFocus = p.ejected ? this.combat.eject.playerChute : null;
+      this.cam.deathFocus = p.ejected ? this.combat.eject.playerChute : this.seaFocus(p);
+      this.cam.dive = p.ejected ? null : p.fm.water;
       const vis = this.combat.aircraftVis.get(p);
       const inCockpit = this.cam.mode === 'cockpit' && !!vis;
       vis?.setCockpitView(inCockpit);
@@ -1574,13 +1584,15 @@ export class Game implements ModeHost {
     }
     const w = this.sleighWarp;
     const was = w.state;
-    if (w.press(p.fm.pos, p.fm.heading, p.fm.onGround ? 0 : p.fm.agl, this.warpWorld)) {
+    // (wherever you look: the mouse-aim circle with mouse aim, else the nose; up into the sky too)
+    const warpDir = this.settings.input.mouseMode === 'mouseaim' && !this.input.touch.active ? this.aimDir : p.fm.fwd;
+    if (w.press(p.fm.pos, warpDir, p.fm.onGround ? 0 : p.fm.agl, this.warpWorld)) {
       if (was === 'idle') {
         this.message('WARP CHARGING', 'info', 1.5);
         audio.warp(true, 1);
       } else this.message('WARP CANCELLED', 'warn', 2);
     } else {
-      const why = w.refused === 'TOO LOW' ? 'TOO CLOSE TO THE GROUND (CLIMB ABOVE 150 M)' : w.refused === 'COOLDOWN' ? 'COOLING DOWN' : w.refused === 'BUSY' ? 'ALREADY UNDER WAY' : 'NO SAFE DESTINATION AHEAD';
+      const why = w.refused === 'TOO LOW' ? 'ON THE GROUND (LIFT OFF FIRST)' : w.refused === 'COOLDOWN' ? 'COOLING DOWN' : w.refused === 'BUSY' ? 'ALREADY UNDER WAY' : 'THE EDGE OF THE MAP IS RIGHT AHEAD';
       this.message(`WARP UNAVAILABLE: ${why}`, 'warn', 2.5);
     }
   }
@@ -1612,9 +1624,23 @@ export class Game implements ModeHost {
     return this.settings.gameplay.reducedEffects;
   }
 
+  /** the warp on the screen: the post pass and the camera's kick (none with REDUCED EFFECTS) */
+  private warpPost() {
+    const w = this.sleighWarp;
+    return warpPostParams(w.state, w.t, this.player?.type === 'SLEIGH' ? w.intensity : 0, this.reducedEffects());
+  }
+
   private warpFovKick(): number {
-    if (!this.warpFx || this.reducedEffects() || this.player?.type !== 'SLEIGH') return 0;
-    return this.warpFx.fovKick(this.sleighWarp.intensity);
+    if (this.player?.type !== 'SLEIGH') return 0;
+    return this.warpPost().fov;
+  }
+
+  private readonly seaFocusAt = new THREE.Vector3();
+  /** the Jade sea: once the view is back above the water, the death camera looks at where the jet went in */
+  private seaFocus(p: Aircraft): THREE.Vector3 | null {
+    const w = p.fm.water;
+    if (!w || w.cameraFollows) return null;
+    return w.focus(this.seaFocusAt, 0);
   }
 
   /** the star-streak tunnel round the camera while warping, and the sleigh's bells */
@@ -1630,6 +1656,8 @@ export class Game implements ModeHost {
       const i = sleigh && !this.reducedEffects() ? this.sleighWarp.intensity : 0;
       this.warpFx.update(dt, i, cam.position, cam.quaternion);
     }
+    // the picture itself bends (with REDUCED EFFECTS only a soft vignette); skipped when the warp is off
+    this.renderer.setWarp(sleigh ? this.warpPost() : null);
     // (the bells ring only on boost and through a warp: flying normally the sleigh is quiet)
     if (sleigh && p.alive && dt > 0 && (p.fm.magicBoost > 0.05 || this.sleighWarp.state === 'warping')) audio.sleighBells(dt, p.fm.tas / 250, p.fm.magicBoost, this.cam.mode === 'cockpit');
   }

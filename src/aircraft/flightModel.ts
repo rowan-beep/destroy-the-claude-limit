@@ -19,6 +19,9 @@ import { groundSurface, Surface } from '../world/ground';
 import { Carrier, CARRIERS } from '../world/carriers';
 import { KT } from '../core/constants';
 import { windAt } from '../core/weather';
+import { WaterImpact, WaterWorld } from './waterImpact';
+import { jadeSea, seaHeight } from '../world/seaWaves';
+import { terrainHeight } from '../world/terrain';
 
 export interface FlightControls {
   /** +1 = full aft stick (nose up) */
@@ -81,6 +84,11 @@ const _nrm = new THREE.Vector3();
 const _qTilt = new THREE.Quaternion();
 const _cw = { x: 0, z: 0 };
 const _cl = { u: 0, v: 0 };
+/** the Jade sea for a wreck going into it: the moving surface and the bottom */
+const SEA_WORLD: WaterWorld = {
+  surface: (x, z) => seaHeight(x, z, Math.max(0, -terrainHeight(x, z))),
+  floor: (x, z) => terrainHeight(x, z),
+};
 
 /** half-width of the landing area in which the hook can take a wire (m) */
 const LANDING_HALF_WIDTH = 14;
@@ -327,6 +335,8 @@ export class FlightModel {
   // status
   crashed = false;
   crashCause = '';
+  /** the Jade sea only: a crash into the water, the wreck breaking the surface and sinking (null otherwise) */
+  water: WaterImpact | null = null;
   hardLanding = 0;
   /** incremented on every touchdown; details of the last one */
   touchdowns = 0;
@@ -390,6 +400,7 @@ export class FlightModel {
     this.gearPos = 0;
     this.flapPos = 0;
     this.crashed = false;
+    this.water = null;
     for (let i = 0; i < this.rpm.length; i++) this.rpm[i] = 0.85;
     this.throttleLever = 0.85;
     this.alpha = 0;
@@ -416,6 +427,7 @@ export class FlightModel {
     this.gearPos = 1;
     this.flapPos = 1;
     this.crashed = false;
+    this.water = null;
     for (let i = 0; i < this.rpm.length; i++) this.rpm[i] = 0.2;
     this.throttleLever = 0;
   }
@@ -460,6 +472,7 @@ export class FlightModel {
     this.gearPos = 1;
     this.flapPos = 1;
     this.crashed = false;
+    this.water = null;
   }
 
   /** Let go of the catapult (launched, or moved off it). */
@@ -637,7 +650,14 @@ export class FlightModel {
   // -------------------------------------------------------------------------
 
   step(dt: number, c: FlightControls): void {
-    if (this.crashed) return;
+    if (this.crashed) {
+      // (in the Jade sea the wreck goes on: through the surface and down)
+      if (this.water) {
+        this.water.step(dt, this.pos, this.vel, this.quat, SEA_WORLD);
+        this.updateAxes();
+      }
+      return;
+    }
     if (this.spec.type === 'SLEIGH') {
       this.stepMagic(dt, c);
       return;
@@ -1102,10 +1122,22 @@ export class FlightModel {
       return;
     }
     this.crashed = true;
-    if (this.surfaceKind === 'water') this.crashCause = 'IMPACTED THE SEA';
-    else if (!gearDown && sink < 6 && bankDeg < 20) this.crashCause = 'GEAR-UP LANDING';
+    if (this.surfaceKind === 'water') {
+      this.crashCause = 'IMPACTED THE SEA';
+      this.intoWater();
+    } else if (!gearDown && sink < 6 && bankDeg < 20) this.crashCause = 'GEAR-UP LANDING';
     else if (tipClear <= 0 && bankDeg > 25) this.crashCause = 'WINGTIP STRIKE';
     else this.crashCause = 'CONTROLLED FLIGHT INTO TERRAIN';
+  }
+
+  /**
+   * Crashed into the water: on the Jade sea the wreck breaks the surface and sinks
+   * (waterImpact.ts); on every other map nothing more happens, as before.
+   */
+  private intoWater(): void {
+    if (!jadeSea() || this.water) return;
+    this.water = new WaterImpact(this.pos, this.vel, this.spec.length, _surf.h);
+    this.onGround = false;
   }
 
   private headingFromFwd(): number {
@@ -1177,6 +1209,7 @@ export class FlightModel {
       }
       this.crashed = true;
       this.crashCause = wasDeck ? 'WENT OVER THE SIDE OF THE CARRIER' : 'RAN OFF INTO THE SEA';
+      this.intoWater();
       return;
     }
 
@@ -1657,6 +1690,7 @@ export class FlightModel {
       if (!this.onGround && (sink > 25 || this.gs > 120)) {
         this.crashed = true;
         this.crashCause = _surf.kind === 'water' ? 'IMPACTED THE SEA' : 'CONTROLLED FLIGHT INTO TERRAIN';
+        if (_surf.kind === 'water') this.intoWater();
         return;
       }
       this.pos.y = _surf.h;

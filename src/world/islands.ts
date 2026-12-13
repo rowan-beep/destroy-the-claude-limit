@@ -5,7 +5,7 @@
 //  TRIAD ISLES       400 x 400 NM: Skye, Capri and Samos.
 //  FROSTFALL STRAIT  200 x 200 NM: a frozen arctic archipelago of huge
 //                    snow-covered ranges, pack ice and a contested island.
-//  JADE ARCHIPELAGO  80 x 80 NM: twenty tropical islands, every one
+//  JADE ARCHIPELAGO  80 x 80 NM: nineteen tropical islands, every one
 //                    different, jungle and beaches, one runway per side.
 //  DUNE SEA          120 x 120 NM of sand: long dune ridges, star dunes and
 //                    sand mountains, a ruined city in the middle, old wrecks,
@@ -147,7 +147,7 @@ const FROST_ISLANDS: IslandDef[] = [
   island('skjaer5', 'islet', 'SKJÆR', 'Rocky islets.', 'contested', 4, -30, 3, 2.4, 0, 0.8),
 ];
 
-// Jade Archipelago: twenty tropical islands in an 80 x 80 NM sea, each one a
+// Jade Archipelago: nineteen tropical islands in an 80 x 80 NM sea, each one a
 // different landform. BLUE flies from Tamaru in the south-west, RED from
 // Kahiki in the north-east; the great volcano Mauna Jade stands between them.
 function tropic(id: string, name: string, description: string, owner: Team | 'contested', x: number, y: number, rx: number, ry: number, rot: number, kind: TropicKind, peak: number, warp = 0.9): IslandDef {
@@ -160,25 +160,24 @@ function tropic(id: string, name: string, description: string, owner: Team | 'co
 }
 
 const JADE_ISLANDS: IslandDef[] = [
-  tropic('tamaru', 'TAMARU', 'A long jungle range above a wide coastal plain and white beaches. Home of the BLUE coalition.', 'blue', -23, -21, 9, 6.5, 15, 'highland', 1900),
-  tropic('kahiki', 'KAHIKI', 'A broad shield volcano wrapped in rainforest, black-sand beaches on its flanks. Home of the RED coalition.', 'red', 24, 22, 9, 7, -10, 'shield', 2300),
-  tropic('mauna', 'MAUNA JADE', 'The great volcano in the middle of the archipelago: a 10,000 ft cone of rainforest, cloud forest and bare rock. Contested.', 'contested', 1, 1, 7.5, 6.5, 8, 'strato', 3150),
-  tropic('tuaha', 'TUAHA', 'Hundreds of sheer limestone towers rising straight out of the jungle and the sea.', 'contested', -9, 25, 5.5, 3.5, 20, 'karst', 420),
+  tropic('tamaru', 'TAMARU', 'A long jungle range of 9,000 ft peaks, knife ridges and deep valleys above a wide coastal plain and white beaches. Home of the BLUE coalition.', 'blue', -23, -18.5, 11, 7.5, 15, 'highland', 2800),
+  tropic('kahiki', 'KAHIKI', 'A great shield volcano wrapped in rainforest and pine forest: sea cliffs and amphitheatre valleys on its windward side, black-sand beaches on its flanks. Home of the RED coalition.', 'red', 22.5, 24, 10, 8, -10, 'shield', 3400),
+  tropic('mauna', 'MAUNA JADE', 'The great volcano in the middle of the archipelago: a 15,000 ft cone of rainforest, pine forest, bare rock and summit snow, cut by deep ravines. Contested.', 'contested', 1, 1, 9, 8, 8, 'strato', 4850),
+  tropic('tuaha', 'TUAHA', 'Hundreds of sheer limestone towers rising straight out of the jungle and the sea.', 'contested', -9, 25, 5.5, 3.5, 20, 'karst', 650),
   tropic('lagoa', 'LAGOA ATOLL', 'A ring of palm-covered sand around a turquoise lagoon.', 'contested', 31, -24, 4.2, 3.6, 0, 'atoll', 6),
-  tropic('nalu', 'NALU', 'Twin jungle volcanoes joined by a high saddle.', 'contested', -31, 18, 4.5, 3.2, -25, 'twin', 1650),
+  tropic('nalu', 'NALU', 'Twin jungle volcanoes joined by a high saddle.', 'contested', -31, 18, 5, 3.6, -25, 'twin', 2500),
   tropic('motu', 'MOTU', 'A tiny sand cay with a few palms.', 'contested', 12, -7, 1.1, 0.8, 30, 'cay', 3),
-  tropic('kaluna', 'KALUNA CALDERA', 'The broken rim of a sunken volcano, its crater flooded by the sea.', 'contested', 17, -17, 4, 3.6, 0, 'caldera', 820),
-  tropic('reva', 'REVA', 'A knife-edged jungle ridge running thirty kilometres out to sea.', 'contested', -6, -31, 7.5, 1.8, 25, 'ridge', 1050),
-  tropic('mesa', 'TAPU MESA', 'A flat-topped plateau ringed by red cliffs.', 'contested', 35, 3, 3.4, 2.6, -15, 'mesa', 560),
-  tropic('ahi', 'AHI', 'A steep young volcanic cone, its upper slopes still bare rock.', 'contested', -35, -4, 2.8, 2.6, 0, 'cone', 1350),
-  tropic('pinna', 'PINNA', 'A small cluster of limestone stacks and coves.', 'contested', 8, 33, 3, 2, -10, 'karst', 300),
+  tropic('kaluna', 'KALUNA CALDERA', 'The broken rim of a sunken volcano, its crater flooded by the sea.', 'contested', 17, -17, 4.2, 3.8, 0, 'caldera', 1300),
+  tropic('reva', 'REVA', 'A knife-edged jungle ridge running thirty kilometres out to sea.', 'contested', -6, -31, 7.5, 1.9, 25, 'ridge', 1600),
+  tropic('mesa', 'TAPU MESA', 'A flat-topped plateau ringed by red cliffs.', 'contested', 35, 3, 3.4, 2.6, -15, 'mesa', 900),
+  tropic('ahi', 'AHI', 'A steep young volcanic cone, its upper slopes still bare rock.', 'contested', -35, -4, 3.2, 3, 0, 'cone', 2200),
+  tropic('pinna', 'PINNA', 'A small cluster of limestone stacks and coves.', 'contested', 8, 33, 3, 2, -10, 'karst', 450),
   tropic('kea', 'KEA CAY', 'A sand cay on the reef.', 'contested', -19, 5, 1.4, 1.0, 60, 'cay', 3),
-  tropic('needles', 'THE NEEDLES', 'A cluster of needle peaks, sheer rock above the jungle.', 'contested', -22, 34, 3, 2.4, 15, 'spires', 1500),
-  tropic('vaitu', 'VAITU', 'Low rolling green hills and long beaches.', 'contested', -1, -16, 4, 3, -20, 'hills', 380),
+  tropic('vaitu', 'VAITU', 'Low rolling green hills and long beaches.', 'contested', -1, -16, 4, 3, -20, 'hills', 600),
   tropic('manu', 'MANU ATOLL', 'A small ring of palms around a shallow lagoon.', 'contested', -35, 35, 2.8, 2.5, 20, 'atoll', 5),
   tropic('ula', 'ULA CAY', 'A lone sand cay at the edge of the reef.', 'contested', 35, -36, 1.0, 0.8, 0, 'cay', 3),
-  tropic('kalo', 'KALO', 'A narrow rocky ridge with jungle on its lee side.', 'contested', 13, 12, 3, 1.4, -35, 'ridge', 700),
-  tropic('ohana', 'OHANA BAY', 'A crescent island curled around a sheltered bay.', 'contested', -36, -34, 3.5, 3, 30, 'crescent', 640),
+  tropic('kalo', 'KALO', 'A narrow rocky ridge with jungle on its lee side.', 'contested', 13, 12, 3, 1.5, -35, 'ridge', 1150),
+  tropic('ohana', 'OHANA BAY', 'A crescent island curled around a sheltered bay.', 'contested', -36, -34, 3.5, 3, 30, 'crescent', 1000),
   tropic('sola', 'SOLA CAY', 'A sand cay ringed by coral.', 'contested', 5, -35, 1.2, 0.9, -20, 'cay', 3),
 ];
 
@@ -411,9 +410,9 @@ export const MAPS: MapInfo[] = [
     id: 'jade',
     name: 'JADE ARCHIPELAGO',
     sizeNm: 80,
-    maxTerrain: 3300,
-    fightAlt: 5200,
-    description: 'Twenty tropical islands in an 80 × 80 NM sea, each one different: a 10,000 ft volcano, limestone towers, atolls and lagoons, a flooded caldera, needle peaks, jungle ridges and white beaches. One runway per side.',
+    maxTerrain: 4950,
+    fightAlt: 6200,
+    description: 'Nineteen tropical islands in an 80 × 80 NM sea, each one different: a 15,000 ft volcano, limestone towers, atolls and lagoons, a flooded caldera, pine-clad mountains, jungle ridges and white beaches. One runway per side.',
     places: 'TAMARU · MAUNA JADE · KAHIKI · TUAHA · KALUNA',
   },
   {

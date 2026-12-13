@@ -28,6 +28,7 @@ import { srgb, smoothstep } from '../core/math';
 import { terrainHeight } from '../world/terrain';
 import { EjectionEffects, ejectionSamples } from './ejection';
 import { JetDeathFx, jetDeathSamples } from './jetDeath';
+import { addImpact, seaHeight } from '../world/seaWaves';
 import { xraySamples } from '../aircraft/models/xray';
 
 const TRACER_VERT = /* glsl */ `
@@ -140,6 +141,8 @@ export class CombatRenderer {
   /** called when something big blows up near the camera (camera shake) */
   onExplosion: ((pos: THREE.Vector3, size: number) => void) | null = null;
   playerAircraft: Aircraft | null = null;
+  /** wrecks going down in the Jade sea (the airframe stays in sight as it breaks the surface and sinks) */
+  private sinking = new Map<Aircraft, number>();
 
   constructor(
     private scene: THREE.Scene,
@@ -250,6 +253,7 @@ export class CombatRenderer {
     for (const m of [...this.missileVis.keys()]) this.removeMissile(m);
     this.decoyVis.clear();
     this.eject.clear();
+    this.sinking.clear();
   }
 
   private addAircraft(a: Aircraft): void {
@@ -465,6 +469,14 @@ export class CombatRenderer {
   }
 
   private onCrash(a: Aircraft, pos: THREE.Vector3, water: boolean): void {
+    // the Jade sea: no instant blast, the jet goes into the water and down (updateSinking)
+    if (water && a.fm.water) {
+      const v = this.aircraftVis.get(a);
+      // (a wreck: no heat haze or vapour; it stays visible while it sinks)
+      if (v) v.wreck = true;
+      this.sinking.set(a, 0);
+      return;
+    }
     const g = Math.max(0, terrainHeight(pos.x, pos.z));
     const p = new THREE.Vector3(pos.x, Math.max(pos.y, g + 1), pos.z);
     this.explode(p, 1.6, water ? 'water' : 'ground');
@@ -474,6 +486,40 @@ export class CombatRenderer {
     if (v) {
       v.root.visible = false;
       v.wreck = true;
+    }
+  }
+
+  /** Jets going into the Jade sea: their splashes and craters, bubbles as they sink, and gone once sunk. */
+  private updateSinking(dt: number, cam: THREE.Vector3): void {
+    for (const [a, acc] of this.sinking) {
+      const wi = a.fm.water;
+      const v = this.aircraftVis.get(a);
+      if (!wi || !v) {
+        this.sinking.delete(a);
+        continue;
+      }
+      while (wi.splashes.length) {
+        const sp = wi.splashes.shift()!;
+        const sea = seaHeight(sp.x, sp.z, 400, Math.hypot(sp.x - cam.x, sp.z - cam.z));
+        const at = new THREE.Vector3(sp.x, sea, sp.z);
+        const vel = new THREE.Vector3(wi.dirX * sp.speed, 0, wi.dirZ * sp.speed);
+        if (sp.kind === 'plunge') {
+          addImpact(sp.x, sp.z, sp.s);
+          this.death.plunge(at, vel, sp.s, sea);
+        } else {
+          addImpact(sp.x, sp.z, sp.s * 0.45);
+          this.death.skim(at, vel, sp.s, sea);
+        }
+      }
+      // air streaming out of the wreck as it goes down
+      let t = acc + dt;
+      if (wi.submerged && wi.wreckVisible && t > 0.06) {
+        t = 0;
+        this.death.bubbles(a.fm.pos, a.spec.length * 0.25, wi.t < 1.5 ? 6 : 3);
+      }
+      this.sinking.set(a, t);
+      v.root.visible = wi.wreckVisible;
+      if (!wi.wreckVisible) this.sinking.delete(a);
     }
   }
 
@@ -564,6 +610,7 @@ export class CombatRenderer {
       if (Math.random() < 0.35) this.smoke.spawn({ x: b.pos.x + randGauss() * 3 * z, y: b.pos.y + 3 * z, z: b.pos.z + randGauss() * 3 * z, vx: 2, vy: rand(6, 12), vz: 1, life: rand(10, 18), size0: 6 * z, size1: 45 * z, c0: DARK_SMOKE, c1: GREY_SMOKE, a0: 0.6 * k + 0.1, a1: 0, drag: 0.2 });
     }
 
+    if (this.sinking.size) this.updateSinking(dt, cam);
     this.death.update(dt, cam);
     this.eject.update(dt, this.time);
     this.updateTracers();
