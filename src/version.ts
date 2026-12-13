@@ -41,6 +41,19 @@ const note = (h: string, ...d: string[]): Note => ({ h, d });
 
 export const RELEASES: Release[] = [
   {
+    version: '7.18.1',
+    date: '2026-12-13',
+    air: {
+      title: 'The sleigh flies properly',
+      notes: [
+        fixed("Santa's Sleigh flies properly", 'The sleigh now goes exactly where its nose points. Banked, it holds the bank and turns level without losing height (it used to roll over and dive), pulls through clean loops, and rights itself in a hover. With mouse aim the nose goes straight to the mouse and the sleigh banks into the turn.'),
+        improved('Sleigh top speed: Mach 11.2', 'Boost (Tab) now takes the sleigh up to Mach 11.2. It turns more slowly the faster it goes, and comes back from Mach 11 to cruise in about ten seconds when the boost is switched off.'),
+        improved('Sleigh warp goes 20 times further', 'The warp (7) now jumps up to 240 km ahead, or as far as the map goes in that direction.'),
+        fixed('No gear warning on the sleigh', 'The sleigh no longer warns of a gear overspeed: it has runners, not landing gear.'),
+      ],
+    },
+  },
+  {
     version: '7.18.0',
     date: '2026-12-13',
     air: {

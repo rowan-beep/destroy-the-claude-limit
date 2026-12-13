@@ -558,7 +558,7 @@ export class Hud {
       } else if (fm.fuelTotal <= 0 || (g.avionics && g.avionics.nav.fuelPlan(p).belowBingo)) {
         text = fm.fuelTotal <= 0 ? 'FUEL EXHAUSTED' : 'BINGO FUEL — RTB [END] FOR NEAREST FIELD';
         amber = true;
-      } else if (fm.gearPos > 0.5 && fm.cas / KT > 300 && !fm.onGround) {
+      } else if (fm.gearPos > 0.5 && fm.cas / KT > 300 && !fm.onGround && p.type !== 'SLEIGH') {
         text = 'GEAR OVERSPEED';
         amber = true;
       } else if (fm.cat && fm.cat.phase === 'hold') {

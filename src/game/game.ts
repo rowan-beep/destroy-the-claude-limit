@@ -2243,6 +2243,14 @@ export class Game implements ModeHost {
       }
     }
 
+    c.aim = null;
+    // Santa's sleigh with mouse aim: its own flight model turns the nose straight at the mouse (and hovers toward it)
+    if (p.type === 'SLEIGH' && ms === 'mouseaim' && !kbActive && !inp.gp.active) {
+      c.aim = this.aimDir;
+      c.pitch = c.roll = 0;
+      c.yaw = clamp(yaw, -1, 1);
+      return;
+    }
     if (ms === 'mouseaim' && !p.fm.onGround && !kbActive && !inp.gp.active) {
       // the nose goes where the mouse points, and only that (noseAim.ts): no lift added to hold the height
       noseAim(p, this.aimDir, { gOverride: this.gOverride, rudder: yaw, dt });

@@ -1830,9 +1830,17 @@ const J20: AircraftSpec = {
 // ---------------------------------------------------------------------------
 // Santa's sleigh (nine reindeer, magical thrust and lift)
 // ---------------------------------------------------------------------------
-/** cruise and boost speeds of the sleigh's magical flight model (m/s) */
+/** the sleigh's cruise speed (m/s, full throttle without boost) */
 export const SLEIGH_CRUISE = 250;
-export const SLEIGH_BOOST = 1200;
+/** its top speed on boost: Mach 11.2 (at the altitude it flies at) */
+export const SLEIGH_MACH = 11.2;
+/** Mach 11.2 at sea level (m/s): the most it ever goes */
+export const SLEIGH_BOOST = SLEIGH_MACH * 340.3;
+/** the hardest turn its path follows (G), and the extra on boost (magic: no G on the reindeer) -- GUESS */
+export const SLEIGH_TURN_G = 14;
+export const SLEIGH_BOOST_TURN_G = 26;
+/** its climb and descent rate on the climb / descend keys, and the stick in a hover (m/s) */
+export const SLEIGH_CLIMB = 30;
 const SLEIGH: AircraftSpec = {
   ...X15,
   type: 'SLEIGH',
@@ -1840,7 +1848,7 @@ const SLEIGH: AircraftSpec = {
   shortName: 'SLEIGH',
   role: 'Magical gift-delivery sleigh drawn by nine reindeer (unarmed)',
   description:
-    'A red and gold sleigh drawn by nine reindeer, Rudolph in the lead. Magical thrust and lift: it hovers, takes off and lands vertically, cruises at 250 m/s and boosts to 1,200 m/s on the afterburner detent. Throttle sets forward speed; with the throttle closed it hovers and the stick climbs and descends. Unlimited range; it carries only gifts. Flown in free flight only.',
+    'A red and gold sleigh drawn by nine reindeer, Rudolph in the lead. Magical thrust and lift: it hovers, takes off and lands vertically, cruises at 250 m/s and boosts to Mach 11.2 on the afterburner detent. It goes where the nose points; banked it turns level by itself. Throttle sets forward speed; with the throttle closed it hovers and the stick climbs and descends. Unlimited range; it carries only gifts. Flown in free flight only.',
   // the whole rig: the sleigh (7.5 m) and the nine reindeer ahead of it
   lengthFt: 74,
   wingspanFt: 13,
@@ -1854,10 +1862,10 @@ const SLEIGH: AircraftSpec = {
   maxTakeoff: 1600,
   maxTakeoffLb: 3530,
   payloadLb: 400,
-  // (1,200 m/s at sea level)
-  maxMach: 3.5,
+  // (on boost)
+  maxMach: 11.2,
   ceilingFt: 60000,
-  maxIasKts: 2400,
+  maxIasKts: 7400,
   engineName: 'Nine reindeer (magical thrust and lift)',
   thrustMil: 30000,
   thrustAb: 60000,

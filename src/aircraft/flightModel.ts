@@ -11,7 +11,7 @@
 // runway the headwind), plus the wake and jet wash of other aircraft.
 
 import * as THREE from 'three';
-import { AircraftSpec, STORES, StoreType, SLEIGH_CRUISE, SLEIGH_BOOST } from './specs';
+import { AircraftSpec, STORES, StoreType, SLEIGH_CRUISE, SLEIGH_MACH, SLEIGH_TURN_G, SLEIGH_BOOST_TURN_G, SLEIGH_CLIMB } from './specs';
 import { atmosphere, AtmoState, casFromTas } from '../core/atmosphere';
 import { G0, DEG, FT, LBF } from '../core/constants';
 import { clamp, smoothstep, lerp } from '../core/math';
@@ -42,6 +42,8 @@ export interface FlightControls {
   gOverride: boolean;
   /** Santa's sleigh only: vertical lift, +1 climb .. -1 descend (the climb / descend keys) */
   lift?: number;
+  /** Santa's sleigh only: the mouse-aim direction (world, unit) to point the nose at; null: the stick flies it */
+  aim?: THREE.Vector3 | null;
 }
 
 /** calibrated airspeed (kt) above which lowered flaps retract by themselves */
@@ -1463,12 +1465,18 @@ export class FlightModel {
   magicMode: 'HOVER' | 'FLIGHT' = 'HOVER';
   /** 0..1 how much of the sleigh's boost is lit */
   magicBoost = 0;
+  /** the sleigh's level turn rate round the vertical (rad/s, + = right) */
+  private magicTurn = 0;
 
   /**
-   * Santa's sleigh: magical thrust and lift, not jet aerodynamics. The throttle sets the
-   * forward speed (0 = hover, MIL = 250 m/s cruise, afterburner = 1,200 m/s boost); the
-   * acceleration is capped and the rates damped. Lift blends from hover magic to
-   * speed-dependent lift; with the throttle closed the stick climbs and descends.
+   * Santa's sleigh: magical thrust and lift, not jet aerodynamics. Magic holds it up, so it never
+   * sags or slips: its path follows the nose. The throttle sets the speed (0 = hover, MIL = 250 m/s
+   * cruise, afterburner = boost up to Mach 11.2); the speed changes at a capped rate. The nose turns
+   * no faster than the path can follow (a turn of at most SLEIGH_TURN_G, more on boost), so where
+   * the nose points is where the sleigh goes. Banked, it turns level by itself (a coordinated turn
+   * that keeps its height); the stick pulls it round tighter. Slow, it hovers: the stick climbs and
+   * descends, rolling or the rudder turns it on the spot, and it rights itself. With mouse aim
+   * (c.aim) the nose goes straight to the mouse and the sleigh banks into the turn.
    */
   private stepMagic(dt: number, c: FlightControls): void {
     dt = Math.min(Math.max(dt, 0), 0.1);
@@ -1479,7 +1487,7 @@ export class FlightModel {
     const lever = clamp(Number.isFinite(c.throttle) ? c.throttle : 0, 0, 1.1);
     this.throttleLever = lever;
     const boost = lever > 1.001 ? 1 : 0;
-    this.magicBoost += (boost - this.magicBoost) * Math.min(1, 2 * dt);
+    this.magicBoost += (boost - this.magicBoost) * Math.min(1, 1.5 * dt);
     for (let i = 0; i < this.rpm.length; i++) {
       this.rpm[i] = Math.min(lever, 1);
       this.ab[i] = this.magicBoost;
@@ -1490,59 +1498,83 @@ export class FlightModel {
     this.flapPos = 0;
     this.speedbrakePos += clamp((c.speedbrake ? 1 : 0) - this.speedbrakePos, -dt / 0.5, dt / 0.5);
 
-    let targetV = boost ? lerp(SLEIGH_CRUISE, SLEIGH_BOOST, this.magicBoost) : Math.min(lever, 1) * SLEIGH_CRUISE;
-    // on the snow the runners only slide along at a sleigh's pace, until it lifts off
-    if (this.onGround && !((c.lift ?? 0) > 0 || c.pitch > 0.05)) targetV = Math.min(targetV, 30);
-    const fwdV = this.vel.dot(this.fwd);
-    // damped, capped attitude rates (rad/s)
-    const hoverish = 1 - smoothstep(20, 60, Math.abs(fwdV));
-    const k = Math.min(1, 4 * dt);
+    // --- the speed asked for ---
+    const vMax = SLEIGH_MACH * _atm.a;
+    const braking = this.speedbrakePos > 0.5 || c.wheelBrake > 0.5;
+    let targetV = boost ? lerp(SLEIGH_CRUISE, vMax, this.magicBoost) : Math.min(lever, 1) * SLEIGH_CRUISE;
+    if (braking) targetV = 0;
+
+    const s0 = this.vel.length();
+    const V = Math.max(s0, 1);
+    // 0 flying .. 1 hovering
+    const hoverish = 1 - smoothstep(25, 60, s0);
+    const fly = 1 - hoverish;
+    // the sharpest turn the path can follow (m/s^2): magic, but not instant
+    const aLat = G0 * (SLEIGH_TURN_G + SLEIGH_BOOST_TURN_G * this.magicBoost);
+    const qMax = Math.min(1.3, aLat / V);
+    const pMax = 2.6;
+    const rMax = Math.min(0.45, aLat / V);
+    const bankR = this.bank * DEG;
+    const pitchR = Math.asin(clamp(this.fwd.y, -1, 1));
     const onG = this.onGround;
-    this.qRate += ((onG ? 0 : clamp(c.pitch, -1, 1) * (1 - hoverish) * 0.9) - this.qRate) * k;
-    this.pRate += ((onG ? 0 : clamp(c.roll, -1, 1) * 1.6) - this.pRate) * k;
-    this.rRate += (clamp(c.yaw, -1, 1) * 0.7 - this.rRate) * k;
-    // self-levelling: in a hover the sleigh rights itself; in flight banking turns it
-    const lvl = Math.min(1, (hoverish * 2 + (Math.abs(c.roll) < 0.05 ? 0.6 : 0)) * dt);
-    this.pRate -= Math.asin(clamp(this.right.y, -1, 1)) * lvl * 4 * (Math.abs(c.roll) < 0.05 ? 1 : 0);
-    if (hoverish > 0.5) this.qRate -= Math.asin(clamp(this.fwd.y, -1, 1)) * lvl * 4;
-    // coordinated turn from bank
-    const bankYaw = -this.right.y * 0.6 * (1 - hoverish);
+    const aim = c.aim && Number.isFinite(c.aim.x + c.aim.y + c.aim.z) && c.aim.lengthSq() > 0.5 ? c.aim : null;
 
-    // velocity target: along the nose at the commanded speed (level in a hover), plus the
-    // vertical lift: the climb / descend keys at any speed, and the stick in a hover
-    const lift = clamp(c.lift ?? 0, -1, 1);
-    const climb = clamp((onG ? Math.max(0, c.pitch) : hoverish * clamp(c.pitch, -1, 1)) + lift, -1, 1) * 25;
-    const brake = this.speedbrakePos > 0.5 || c.wheelBrake > 0.5 ? 0 : 1;
-    _tmp.copy(this.fwd).multiplyScalar(targetV * brake);
-    if (hoverish <= 0) _tmp.y += lift * 25;
-    else {
-      // in a hover the speed is along the level heading and height holds (speed-dependent lift blend)
+    // --- the turn rates asked for (rad/s: p roll right, q nose up, r nose right, turn = level turn right) ---
+    let pF: number, qF: number, rF: number, turnF: number;
+    let pH: number, rH: number, climb: number;
+    const qH = -pitchR * 3; // hovering, the nose levels itself
+    if (aim) {
+      // flying: turn the nose straight at the aim, as fast as the path can follow
+      _tmp.crossVectors(this.fwd, aim);
+      const sinA = _tmp.length();
+      const ang = Math.atan2(sinA, this.fwd.dot(aim));
+      if (sinA > 1e-6) _tmp.multiplyScalar(Math.min(ang * 3, qMax * 1.15) / sinA);
+      else _tmp.set(0, 0, 0);
+      qF = _tmp.dot(this.right);
+      rF = -_tmp.dot(this.up);
+      turnF = 0;
+      // bank into the turn as a real sleigh-pilot would (for the look and the feel), up to 75 degrees
+      const bankWant = clamp(Math.atan2(-_tmp.y * V, G0), -75 * DEG, 75 * DEG);
+      pF = clamp((bankWant - bankR) * 4, -pMax, pMax);
+      // hovering: turn to face the aim, climb or sink toward it
       _tmp2.set(this.fwd.x, 0, this.fwd.z);
-      if (_tmp2.lengthSq() > 1e-6) _tmp2.normalize();
-      _tmp2.multiplyScalar(targetV * brake);
-      _tmp.lerp(_tmp2, hoverish);
-      _tmp.y += climb;
+      const hx = aim.x, hz = aim.z;
+      const herr = _tmp2.lengthSq() > 1e-6 && hx * hx + hz * hz > 1e-6 ? Math.atan2(_tmp2.x * hz - _tmp2.z * hx, _tmp2.x * hx + _tmp2.z * hz) : 0;
+      rH = clamp(herr * 2, -1, 1) * 0.9;
+      pH = (clamp(rH / 0.9, -1, 1) * 15 * DEG - bankR) * 4;
+      climb = clamp(Math.asin(clamp(aim.y, -1, 1)) / (20 * DEG), -1, 1);
+    } else {
+      const sp = clamp(c.pitch, -1, 1), sr = clamp(c.roll, -1, 1), sy = clamp(c.yaw, -1, 1);
+      qF = sp * qMax;
+      pF = sr * pMax;
+      rF = sy * rMax;
+      // banked, it turns by itself, keeping its height (a coordinated level turn)
+      turnF = clamp((G0 * Math.tan(clamp(bankR, -80 * DEG, 80 * DEG))) / V, -qMax, qMax);
+      // hovering: the stick climbs and descends, roll or rudder turn it on the spot
+      climb = sp;
+      rH = clamp(sr + sy, -1, 1) * 0.9;
+      pH = (sr * 15 * DEG - bankR) * 4;
     }
-    // capped acceleration: 30 m/s^2 (boost: 120) along the path, and as much again up and down
-    const aMax = 30 + 90 * this.magicBoost;
-    _tmp.sub(this.vel);
-    const dvy = clamp(_tmp.y, -aMax * dt, aMax * dt);
-    _tmp.y = 0;
-    const dv = _tmp.length();
-    const maxDv = aMax * dt;
-    if (dv > maxDv) _tmp.multiplyScalar(maxDv / dv);
-    _tmp.y = dvy;
-    this.accel.copy(_tmp).multiplyScalar(dt > 0 ? 1 / dt : 0);
-    this.vel.add(_tmp);
-    if (!Number.isFinite(this.vel.x + this.vel.y + this.vel.z)) this.vel.set(0, 0, 0);
-    if (this.vel.length() > SLEIGH_BOOST) this.vel.setLength(SLEIGH_BOOST);
-    this.pos.addScaledVector(this.vel, dt);
+    climb = clamp(climb + clamp(c.lift ?? 0, -1, 1), -1, 1);
+    let p = fly * pF + hoverish * pH;
+    let q = fly * qF + hoverish * qH;
+    const r = fly * rF + hoverish * rH;
+    const turn = fly * turnF;
+    if (onG) {
+      // the runners sit on the snow: it can only turn
+      p = 0;
+      q = 0;
+    }
+    const k = 1 - Math.exp(-10 * dt);
+    this.pRate += (p - this.pRate) * k;
+    this.qRate += (q - this.qRate) * k;
+    this.rRate += (r - this.rRate) * k;
+    this.magicTurn += (turn - this.magicTurn) * k;
 
-    // rotation
-    const rr = this.rRate + bankYaw;
-    const wx = this.fwd.x * this.pRate + this.right.x * this.qRate - this.up.x * rr;
-    const wy = this.fwd.y * this.pRate + this.right.y * this.qRate - this.up.y * rr;
-    const wz = this.fwd.z * this.pRate + this.right.z * this.qRate - this.up.z * rr;
+    // --- rotate: body rates, plus the level turn round the vertical ---
+    const wx = this.fwd.x * this.pRate + this.right.x * this.qRate - this.up.x * this.rRate;
+    const wy = this.fwd.y * this.pRate + this.right.y * this.qRate - this.up.y * this.rRate - this.magicTurn;
+    const wz = this.fwd.z * this.pRate + this.right.z * this.qRate - this.up.z * this.rRate;
     const wl = Math.sqrt(wx * wx + wy * wy + wz * wz);
     if (wl > 1e-9 && Number.isFinite(wl)) {
       _tmp.set(wx / wl, wy / wl, wz / wl);
@@ -1552,7 +1584,38 @@ export class FlightModel {
     this.updateAxes();
     this.pitchRate = this.qRate / DEG;
     this.rollRate = this.pRate / DEG;
-    this.yawRate = rr / DEG;
+    this.yawRate = (this.rRate + this.magicTurn) / DEG;
+
+    // --- the path: along the nose flying, level along the heading hovering, plus the lift ---
+    // (on the snow it slides along at a sleigh's pace until it lifts off)
+    if (onG && !(climb > 0.05)) targetV = Math.min(targetV, 30);
+    const vClimb = climb * SLEIGH_CLIMB;
+    _tmp.copy(this.fwd).multiplyScalar(targetV);
+    _tmp2.set(this.fwd.x, 0, this.fwd.z);
+    if (_tmp2.lengthSq() > 1e-6) _tmp2.normalize();
+    _tmp2.multiplyScalar(targetV);
+    _tmp.lerp(_tmp2, hoverish);
+    // (the climb / descend keys lift it at any speed; the stick does in a hover)
+    _tmp.y += hoverish * vClimb + fly * clamp(c.lift ?? 0, -1, 1) * SLEIGH_CLIMB;
+    const sT = _tmp.length();
+    // the speed: up at 30 m/s^2 (boost: 250); down at 45 m/s^2 or a third of the speed a second,
+    // whichever is more (from Mach 11 back to cruise in about ten seconds), twice that on the brakes
+    const aUp = 30 + 220 * this.magicBoost;
+    const aDown = braking ? Math.max(60, 0.6 * s0) : Math.max(45, 0.3 * s0);
+    const s1 = Math.max(0, s0 + clamp(sT - s0, -aDown * dt, aUp * dt));
+    // the direction: swings onto the target path quickly (the nose never turns faster than it can follow)
+    if (sT > 1e-3) _tmp.multiplyScalar(1 / sT);
+    if (s0 > 0.5) {
+      _tmp2.copy(this.vel).multiplyScalar(1 / s0);
+      if (sT > 1e-3) _tmp2.lerp(_tmp, 1 - Math.exp(-10 * dt));
+      if (_tmp2.lengthSq() > 1e-9) _tmp2.normalize();
+    } else _tmp2.copy(sT > 1e-3 ? _tmp : this.fwd);
+    _acc.copy(this.vel);
+    this.vel.copy(_tmp2).multiplyScalar(s1);
+    if (!Number.isFinite(this.vel.x + this.vel.y + this.vel.z)) this.vel.set(0, 0, 0);
+    if (this.vel.length() > vMax) this.vel.setLength(vMax);
+    this.accel.subVectors(this.vel, _acc).multiplyScalar(dt > 0 ? 1 / dt : 0);
+    this.pos.addScaledVector(this.vel, dt);
 
     // air data (no wind: magic)
     const Vn = this.vel.length();

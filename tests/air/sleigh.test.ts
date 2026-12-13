@@ -1,15 +1,16 @@
 // Santa's sleigh: an unarmed free-flight ship with a magical flight model (hover, vertical
-// takeoff, capped acceleration to 250 m/s cruise and 1,200 m/s boost, landing on its runners),
+// takeoff, capped acceleration to 250 m/s cruise and a Mach 11.2 boost, landing on its runners;
+// it goes where the nose points, turns level when banked, and flies straight to the mouse),
 // and its warp: a cinematic jump that never leaves the map or goes under the ground.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { FlightModel, neutralControls } from '../../src/aircraft/flightModel';
-import { SPECS, COMBAT_TYPES, jetAllowedIn, SLEIGH_CRUISE, SLEIGH_BOOST } from '../../src/aircraft/specs';
+import { SPECS, COMBAT_TYPES, jetAllowedIn, SLEIGH_CRUISE, SLEIGH_MACH } from '../../src/aircraft/specs';
 import { groundSurface } from '../../src/world/ground';
 import { sleighReadout } from '../../src/ui/hud/sleighHud';
 import { DEFAULT_BINDINGS } from '../../src/core/input';
-import { SleighWarp, warpDestination, WarpWorld, WARP_COOLDOWN, WARP_MARGIN, WARP_SAFE_AGL } from '../../src/aircraft/sleighWarp';
+import { SleighWarp, warpDestination, WarpWorld, WARP_COOLDOWN, WARP_MARGIN, WARP_SAFE_AGL, WARP_RANGE, WARP_TIME } from '../../src/aircraft/sleighWarp';
 
 const DT = 1 / 60;
 
@@ -35,7 +36,8 @@ test('spec: unarmed, free flight only, magical speeds', () => {
   assert.ok(jetAllowedIn('SLEIGH', 'free'));
   for (const m of ['dogfight', 'strike', 'recon', 'spotter', 'ranked']) assert.ok(!jetAllowedIn('SLEIGH', m));
   assert.equal(SLEIGH_CRUISE, 250);
-  assert.equal(SLEIGH_BOOST, 1200);
+  assert.equal(SLEIGH_MACH, 11.2);
+  assert.equal(s.maxMach, 11.2);
 });
 
 test('hovers stably with the throttle closed', () => {
@@ -58,7 +60,7 @@ test('takes off vertically from the ground', () => {
   assert.ok(!f.onGround && !f.crashed);
 });
 
-test('accelerates to 250 m/s cruise and boosts no faster than 1,200 m/s', () => {
+test('accelerates to 250 m/s cruise and boosts to Mach 11.2, no faster', () => {
   const f = fm();
   f.setAirborne(new THREE.Vector3(0, 6000, 0), 0, 0);
   run(f, 15, ctl(1));
@@ -71,10 +73,10 @@ test('accelerates to 250 m/s cruise and boosts no faster than 1,200 m/s', () => 
     f.step(DT, ctl(1.1));
     maxA = Math.max(maxA, (f.tas - prev) / DT);
     prev = f.tas;
-    assert.ok(f.tas <= SLEIGH_BOOST + 1e-6);
+    assert.ok(f.mach <= SLEIGH_MACH + 1e-6, `mach ${f.mach}`);
   }
-  assert.ok(f.tas > 1150, `boost ${f.tas.toFixed(1)}`);
-  assert.ok(maxA <= 121, `accel ${maxA.toFixed(1)}`);
+  assert.ok(f.mach > SLEIGH_MACH - 0.05, `boost Mach ${f.mach.toFixed(2)}`);
+  assert.ok(maxA <= 251, `accel ${maxA.toFixed(1)}`);
   assert.ok(f.magicBoost > 0.9);
 });
 
@@ -98,6 +100,80 @@ test('flown into the ground fast, it crashes', () => {
   f.setAirborne(new THREE.Vector3(0, gh + 300, 0), 0, 250, -30);
   run(f, 10, ctl(1));
   assert.ok(f.crashed);
+});
+
+/** a sleigh flying level at `v` m/s, 3 km up */
+function flying(v: number): FlightModel {
+  const f = fm();
+  f.setAirborne(new THREE.Vector3(0, 3000, 0), 0, v);
+  return f;
+}
+const slipDeg = (f: FlightModel) => (f.vel.length() < 1 ? 0 : Math.acos(Math.min(1, f.vel.clone().normalize().dot(f.fwd))) / (Math.PI / 180));
+
+test('it goes where the nose points: a full loop with the path never far off the nose', () => {
+  const f = flying(250);
+  let worst = 0, top = 0;
+  for (let i = 0; i < 6 / DT; i++) {
+    f.step(DT, ctl(1, { pitch: 1 }));
+    worst = Math.max(worst, slipDeg(f));
+    top = Math.max(top, f.pos.y);
+  }
+  assert.ok(worst < 6, `the path was ${worst.toFixed(1)} deg off the nose`);
+  assert.ok(top > 3700, `looped only up to ${top.toFixed(0)} m`);
+});
+
+test('banked and let go: it holds the bank, turns level and keeps its height (it used to roll over and dive)', () => {
+  const f = flying(200);
+  for (let i = 0; i < 0.5 / DT; i++) f.step(DT, ctl(0.8, { roll: 1 }));
+  const bank = f.bank;
+  const h0 = f.heading;
+  run(f, 6, ctl(0.8));
+  assert.ok(bank > 30, `banked ${bank.toFixed(0)}`);
+  assert.ok(Math.abs(f.bank - bank) < 15, `bank went from ${bank.toFixed(0)} to ${f.bank.toFixed(0)}`);
+  assert.ok(Math.abs(f.pos.y - 3000) < 30, `height ${f.pos.y.toFixed(0)}`);
+  assert.ok(((f.heading - h0 + 360) % 360) > 30, 'turned right');
+});
+
+test('mouse aim: the nose goes to the mouse and stops there, slow or at Mach 11', () => {
+  const DEG = Math.PI / 180;
+  for (const [v, secs] of [[200, 5], [250, 8], [0, 6]] as const) {
+    const f = flying(v);
+    const aim = new THREE.Vector3(Math.sin(120 * DEG), 0.1, -Math.cos(120 * DEG)).normalize();
+    let over = 0, prevErr = Infinity, closest = Infinity;
+    for (let i = 0; i < secs / DT; i++) {
+      f.step(DT, ctl(v / 250, { aim }));
+      const err = Math.acos(Math.min(1, f.fwd.dot(aim))) / DEG;
+      closest = Math.min(closest, err);
+      // (no swinging past: once close it never wanders off again)
+      if (closest < 3) over = Math.max(over, err - closest);
+      prevErr = err;
+    }
+    // (in a hover the nose stays level and the heading turns to the mouse)
+    const want = v === 0 ? 0.5 : 1;
+    const h = new THREE.Vector3(f.fwd.x, 0, f.fwd.z).normalize().dot(new THREE.Vector3(aim.x, 0, aim.z).normalize());
+    assert.ok(v === 0 ? h > Math.cos(2 * DEG) : prevErr < want, `${v} m/s: ${prevErr.toFixed(1)} deg off`);
+    assert.ok(over < 2, `${v} m/s: swung ${over.toFixed(1)} deg past`);
+  }
+  // at Mach 11.2 the turn is slower, and still exact
+  const f = fm();
+  f.setAirborne(new THREE.Vector3(0, 8000, 0), 0, 0);
+  run(f, 20, ctl(1.1));
+  assert.ok(f.mach > 11);
+  const aim = new THREE.Vector3(1, 0, 0);
+  run(f, 20, ctl(1.1, { aim }));
+  assert.ok(f.fwd.dot(aim) > Math.cos(1 * (Math.PI / 180)), 'turned 90 degrees at Mach 11');
+  assert.ok(Math.abs(f.pos.y - 8000) < 800, `height ${f.pos.y.toFixed(0)}`);
+});
+
+test('hovering: rolling turns it on the spot, and it rights itself when let go', () => {
+  const f = fm();
+  f.setAirborne(new THREE.Vector3(0, 2000, 0), 0, 0);
+  run(f, 1.5, ctl(0, { roll: 1 }));
+  assert.ok(Math.abs(f.bank) < 20, `bank ${f.bank.toFixed(0)} (it used to roll over)`);
+  assert.ok(f.heading > 30 && f.heading < 180, `turned to ${f.heading.toFixed(0)}`);
+  run(f, 3, ctl(0));
+  assert.ok(Math.abs(f.bank) < 1 && Math.abs(f.pitchAngle) < 1, 'level again');
+  assert.ok(Math.abs(f.pos.y - 2000) < 3 && f.vel.length() < 0.5, 'still hovering in place');
 });
 
 // ---------------------------------------------------------------------------
@@ -129,7 +205,15 @@ function fullWarp(w: SleighWarp, world: WarpWorld): { x: number; y: number; z: n
   return last;
 }
 
-test('warp: charges, moves 6-12 km ahead, exits and cools down', () => {
+test('warp: charges, jumps up to 240 km ahead (as far as the map allows), exits and cools down', () => {
+  // a big map: the whole 240 km
+  const big: WarpWorld = { mapHalf: 370000, heightAt: bumpy.heightAt };
+  const b = new SleighWarp();
+  assert.ok(b.press({ x: 0, y: 3000, z: 0 }, 90, 2000, big));
+  const far = fullWarp(b, big);
+  assert.ok(far && Math.abs(far.x - WARP_RANGE) < 1 && Math.abs(far.z) < 1, `jumped to ${far?.x}`);
+  assert.equal(WARP_RANGE, 240000);
+  // a small map: as far as it goes, short of the edge
   const w = new SleighWarp();
   assert.ok(w.press({ x: 0, y: 3000, z: 0 }, 90, 2000, bumpy));
   assert.equal(w.state, 'charging');
@@ -138,7 +222,7 @@ test('warp: charges, moves 6-12 km ahead, exits and cools down', () => {
   const end = fullWarp(w, bumpy);
   assert.ok(end);
   const dist = Math.hypot(end.x, end.z);
-  assert.ok(dist >= 6000 - 1 && dist <= 12000 + 1, `dist ${dist}`);
+  assert.ok(Math.abs(dist - (bumpy.mapHalf - WARP_MARGIN)) < 1, `dist ${dist}`);
   assert.ok(end.x > 0 && Math.abs(end.z) < 1, 'along the heading');
   assert.ok(w.state === 'cooldown' || w.state === 'idle');
 });
@@ -148,7 +232,7 @@ test('warp: no activation during a transition or the cooldown', () => {
   w.press({ x: 0, y: 3000, z: 0 }, 0, 2000, bumpy);
   w.update(1.1, bumpy);
   assert.equal(w.state, 'warping');
-  for (let i = 0; i < 6 / DT; i++) w.update(DT, bumpy);
+  for (let i = 0; i < (WARP_TIME + 0.05) / DT; i++) w.update(DT, bumpy);
   assert.equal(w.state, 'exiting');
   assert.ok(!w.press({ x: 0, y: 3000, z: 0 }, 0, 2000, bumpy));
   w.update(1.1, bumpy);
@@ -179,7 +263,7 @@ test('warp: cancel while charging, and while warping it eases to a stop where it
   for (let i = 0; i < 3 / DT; i++) q = v.update(DT, bumpy) ?? q;
   const stop = -q.z;
   assert.ok(stop >= at && stop < at + 1000, `stopped at ${stop.toFixed(0)} from ${at.toFixed(0)}`);
-  assert.ok(stop < 10000, 'did not finish the jump');
+  assert.ok(stop < 40000, 'did not finish the jump');
 });
 
 test('warp: refused near the terrain', () => {
