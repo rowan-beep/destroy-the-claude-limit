@@ -4,6 +4,13 @@ Every update gets a version number and notes here. The game shows the same
 notes under **NOTES** in each menu: the air combat menu lists the air combat
 updates and the space menu the space updates.
 
+## v7.20.1 (2026-12-14)
+
+### Air Combat: A better F-35A
+
+- **Improved: F-35A: rebuilt to the real shape**
+  - The F-35A is remodelled from the reference photos and a 3D model: a narrow keel between the intakes, the weapons bays and doors, the wing and tail, the intakes, canopy, fins and nozzle, and worn paint with stencils. Its weapons now hang from the new wing.
+
 ## v7.20.0 (2026-12-13)
 
 ### Air Combat: Nonstop sleigh warp

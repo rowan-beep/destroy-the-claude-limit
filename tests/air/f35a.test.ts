@@ -128,19 +128,21 @@ test('F-35A: Mach 1.6 at altitude, no faster; a sustained turn of about 4.6 G at
   assert.ok(n > 4.3 && n < 4.9, `sustained ${n.toFixed(2)} G`);
 });
 
-test('F-35A: the outline matches the two-view drawing (side and front, within 8 cm)', async () => {
-  // Read off a two-view drawing of the F-35A at 30.5 px a metre (the player's reference): body frame,
-  // nose tip at z -8, y up from the nose tip's datum. Side view: the top and bottom of the silhouette at z;
-  // front view: the half-width of the silhouette at height y (the body's own run out from the middle).
+test('F-35A: the outline matches the 3D reference model (side and front, within 8 cm)', async () => {
+  // First read off a two-view drawing; now set to a 3D scan of a reference model (scaled to the real
+  // 15.67 m length) wherever the two differ, the overall height kept at the real jet's. Body frame, nose tip
+  // at z -8, y up from the nose tip's datum. Side view: the top and bottom of the silhouette at z; front
+  // view: the half-width of the silhouette at height y (the body's own run out from the middle).
   const SIDE: [number, number, number][] = [
-    // z, top, bottom (the belly over the bays is 0.8 m down, 9-12 cm above the drawing's: the player asked
-    // for a shallower belly; behind the bays the keel fairing hangs to the drawing's -1.02 m)
-    [-7.0, 0.36, -0.46], [-5.5, 1.02, -0.62], [-4.25, 1.31, -0.69], [-2.0, 1.15, -0.85],
-    [0.0, 1.08, -0.82], [2.0, 1.02, -0.82], [3.75, 0.95, -1.02], [6.0, 2.56, NaN],
+    // z, top, bottom (the 3D model: the chin under the sensor fairing, the shallower lower nose, the keel
+    // fairing behind the bays hanging to -0.95 m)
+    [-7.0, 0.36, -0.52], [-5.5, 1.0, -0.52], [-4.25, 1.3, -0.68], [-2.0, 1.19, -0.84],
+    [0.0, 1.06, -0.84], [2.0, 1.01, -0.84], [3.75, 0.96, -0.95], [6.0, 2.56, NaN],
   ];
   const FRONT: [number, number][] = [
-    // y, half-width of the middle run (canopy and upper body); fins: outer edge
-    [1.21, 0.3], [1.01, 0.43], [0.82, 0.69], [0.62, 1.15], [-0.56, 1.51], [-0.76, 1.38],
+    // y, half-width of the middle run (canopy and upper body); fins: outer edge (the 3D model: the canopy
+    // 0.8-0.9 m wide near its top, the lower body as wide as the intakes)
+    [1.21, 0.22], [1.01, 0.38], [0.82, 0.55], [0.62, 0.83], [-0.56, 1.51], [-0.68, 1.43],
   ];
   const FIN_OUT: [number, number][] = [[1.9, 2.03], [1.31, 1.84]];
   const visual = await import('../../src/aircraft/models/visual');
@@ -203,4 +205,34 @@ test('F-35A: the outline matches the two-view drawing (side and front, within 8 
     const r = row(y);
     near((r[r.length - 1] + 1) / P, hw, tol, `fin outer edge at y ${y}`);
   }
+});
+
+test('F-35A: the body cross-sections match the 3D reference model (half-widths within 8 cm)', async () => {
+  // half-widths read off a 3D scan of a reference model (scaled to the real length), at three heights
+  // per station: the V-shaped lower nose, the lower body as wide as the intakes back to the wing's
+  // trailing edge (the bays and the main gear's bays), the spine above the wing root
+  const { F35A_SHAPE } = await import('../../src/aircraft/models/f35a');
+  const { ring, mirrorHalf } = await import('../../src/aircraft/models/kit');
+  const REF: [number, number, number][] = [
+    // [z, y, half-width]
+    [-6.8, -0.3, 0.3], [-6.8, 0.0, 0.48],
+    [-5.5, -0.5, 0.33], [-5.5, -0.3, 0.44], [-5.5, 0.1, 0.64],
+    [-4.7, -0.5, 0.39], [-4.7, 0.2, 0.73],
+    [0.6, -0.6, 1.54], [0.6, -0.5, 1.55], [0.6, 0.7, 0.64], [0.6, 0.9, 0.33],
+    [2.0, -0.5, 1.56],
+    [3.05, -0.5, 1.53],
+    [4.4, -0.5, 0.71], [5.0, -0.4, 0.59],
+  ];
+  const widthAt = (z: number, y: number) => {
+    // (smoothed as the model's own loft is: creases where its body has them)
+    const loop = ring(mirrorHalf(F35A_SHAPE.body(z)), [...F35A_SHAPE.sub, ...F35A_SHAPE.sub.slice().reverse()]);
+    let w = 0;
+    for (let i = 0; i < loop.length; i++) {
+      const a = loop[i], b = loop[(i + 1) % loop.length];
+      if ((a[1] - y) * (b[1] - y) > 0 || a[1] === b[1]) continue;
+      w = Math.max(w, Math.abs(a[0] + ((b[0] - a[0]) * (y - a[1])) / (b[1] - a[1])));
+    }
+    return w;
+  };
+  for (const [z, y, hw] of REF) near(widthAt(z, y), hw, 0.08, `half-width at z ${z}, y ${y}`);
 });

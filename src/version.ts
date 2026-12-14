@@ -41,6 +41,16 @@ const note = (h: string, ...d: string[]): Note => ({ h, d });
 
 export const RELEASES: Release[] = [
   {
+    version: '7.20.1',
+    date: '2026-12-14',
+    air: {
+      title: 'A better F-35A',
+      notes: [
+        improved('F-35A: rebuilt to the real shape', 'The F-35A is remodelled from the reference photos and a 3D model: a narrow keel between the intakes, the weapons bays and doors, the wing and tail, the intakes, canopy, fins and nozzle, and worn paint with stencils. Its weapons now hang from the new wing.'),
+      ],
+    },
+  },
+  {
     version: '7.20.0',
     date: '2026-12-13',
     air: {
