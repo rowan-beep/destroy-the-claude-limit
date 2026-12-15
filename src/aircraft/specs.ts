@@ -1975,7 +1975,7 @@ const F35A: AircraftSpec = {
     muzzleVelocity: 1036,
     damage: 12,
     dispersionMil: 4,
-    port: [-1.12, 0.52, -2.95],
+    port: [-1.48, 0.37, -2.48],
   },
   stations: [
     { id: 1, label: 'LW OB', pos: [-4.7, 0.13, 2.55], allowed: [AIM9], mount: 'pylon', hang: -0.2 },

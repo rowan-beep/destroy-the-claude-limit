@@ -236,3 +236,92 @@ test('F-35A: the body cross-sections match the 3D reference model (half-widths w
   };
   for (const [z, y, hw] of REF) near(widthAt(z, y), hw, 0.08, `half-width at z ${z}, y ${y}`);
 });
+
+test('F-35A: the skin faces outward and the intake ducts stay inside it', async () => {
+  // a loft run the wrong way round is see-through from outside (its far side shows instead), and a duct
+  // that comes up through the roof shows as a black crack; both look like holes in the skin
+  const visual = await import('../../src/aircraft/models/visual');
+  const { buildF35A } = await import('../../src/aircraft/models/f35a');
+  const { SPECS } = await import('../../src/aircraft/specs');
+  const v = new visual.AirframeVisual({ type: 'F35A', spec: SPECS.F35A, callsign: 'T', stations: [], team: 'blue' } as never);
+  buildF35A(v);
+  v.root.updateMatrixWorld(true);
+  const gear = new Set<THREE.Object3D>();
+  for (const g of (v as unknown as { gear: { pivot: THREE.Object3D }[] }).gear ?? []) g.pivot.traverse((o) => gear.add(o));
+  // (sorted into 10 cm slices of z, so each look only tries the triangles near it)
+  const slices = new Map<number, { a: THREE.Vector3; b: THREE.Vector3; c: THREE.Vector3; duct: boolean }[]>();
+  v.root.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh || !m.geometry || gear.has(o)) return;
+    const mat = m.material as THREE.MeshStandardMaterial;
+    const duct = !!mat.color && ['3a3e42', '08090a'].includes(mat.color.getHexString());
+    if (mat !== v.paintMat && !duct) return;
+    const g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry;
+    const p = g.attributes.position;
+    for (let i = 0; i < p.count; i += 3) {
+      const [a, b, c] = [0, 1, 2].map((k) => new THREE.Vector3().fromBufferAttribute(p, i + k).applyMatrix4(m.matrixWorld));
+      for (let k = Math.floor(Math.min(a.z, b.z, c.z) * 10); k <= Math.floor(Math.max(a.z, b.z, c.z) * 10); k++) {
+        const r = slices.get(k);
+        if (r) r.push({ a, b, c, duct });
+        else slices.set(k, [{ a, b, c, duct }]);
+      }
+    }
+  });
+  // the first surface met looking straight down (dir -1) or straight up (dir 1) at (x, z)
+  const first = (x: number, z: number, dir: 1 | -1) => {
+    let best: { y: number; ny: number; duct: boolean } | null = null;
+    for (const { a, b, c, duct } of slices.get(Math.floor(z * 10)) ?? []) {
+      if (Math.min(a.x, b.x, c.x) > x || Math.max(a.x, b.x, c.x) < x || Math.min(a.z, b.z, c.z) > z || Math.max(a.z, b.z, c.z) < z) continue;
+      const ny = (b.z - a.z) * (c.x - a.x) - (b.x - a.x) * (c.z - a.z);
+      if (Math.abs(ny) < 1e-9) continue;
+      const u = ((c.x - a.x) * (z - a.z) - (c.z - a.z) * (x - a.x)) / ny, w = ((x - a.x) * (b.z - a.z) - (z - a.z) * (b.x - a.x)) / ny;
+      if (u < 0 || w < 0 || u + w > 1) continue;
+      const y = a.y + u * (b.y - a.y) + w * (c.y - a.y);
+      if (!best || (y - best.y) * dir < 0) best = { y, ny, duct };
+    }
+    return best;
+  };
+  const bad: string[] = [];
+  let met = 0;
+  for (const sx of [-1, 1])
+    for (let x = 0.9; x <= 1.9; x += 0.053)
+      for (let z = -3.4; z <= 3.9; z += 0.117)
+        for (const dir of [-1, 1] as const) {
+          // (from below, ahead of the swept-back bottom lip, one looks up into the open mouth)
+          if (dir === 1 && z < -2.75) continue;
+          const h = first(x * sx, z, dir);
+          if (h) met++;
+          if (h && (h.duct || h.ny * dir > 0)) bad.push(`${dir < 0 ? 'top' : 'bottom'} ${(x * sx).toFixed(2)},${h.y.toFixed(2)},${z.toFixed(2)}${h.duct ? ' duct' : ''}`);
+        }
+  // closer together along the inner edge of the intake's roof, where a duct shows as a crack 1 cm wide
+  for (const sx of [-1, 1])
+    for (let x = 0.95; x <= 1.3; x += 0.0097)
+      for (let z = -3.3; z <= -2.4; z += 0.013) {
+        const h = first(x * sx, z, -1);
+        if (h?.duct) bad.push(`roof ${(x * sx).toFixed(2)},${h.y.toFixed(2)},${z.toFixed(2)} duct`);
+      }
+  assert.ok(met > 4000, `only ${met} looks met the skin`);
+  assert.ok(bad.length === 0, `${bad.length} places seen from inside: ${bad.slice(0, 12).join(' | ')}`);
+});
+
+test('F-35A: the paint sheets cover the whole jet, nose to tailplanes and tip to tip', async () => {
+  const visual = await import('../../src/aircraft/models/visual');
+  const { buildF35A } = await import('../../src/aircraft/models/f35a');
+  const { SPECS } = await import('../../src/aircraft/specs');
+  const v = new visual.AirframeVisual({ type: 'F35A', spec: SPECS.F35A, callsign: 'T', stations: [], team: 'blue' } as never);
+  buildF35A(v);
+  v.root.updateMatrixWorld(true);
+  // (past its sheet's edge the paint is the last row smeared on: until v7 the tail, from z 3.1 back)
+  const { skinBox, skinH } = v.paintMat!.userData.skinUniforms as { skinBox: { value: THREE.Vector4 }; skinH: { value: number } };
+  const [half, z0, len, y0] = skinBox.value.toArray();
+  const box = new THREE.Box3();
+  v.root.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (m.isMesh && m.material === v.paintMat) box.union(new THREE.Box3().setFromBufferAttribute(m.geometry.getAttribute('skin') as THREE.BufferAttribute));
+  });
+  assert.ok(box.max.z > 7 && box.min.z < -7, 'the painted skin was found');
+  assert.ok(box.min.z >= z0 - 0.01 && box.max.z <= z0 + 2 * half + 0.01, `from above and below: z ${box.min.z} to ${box.max.z}, the sheet ${z0} to ${z0 + 2 * half}`);
+  assert.ok(box.max.x <= half && box.min.x >= -half, 'tip to tip');
+  assert.ok(box.max.z <= z0 + len + 0.01, 'from the side');
+  assert.ok(box.min.y >= y0 - 0.01 && box.max.y <= y0 + skinH.value + 0.01, `the side's height: ${box.min.y} to ${box.max.y}, the sheet ${y0} to ${y0 + skinH.value}`);
+});

@@ -13,7 +13,7 @@ It has two programs, chosen on the launcher screen:
 | **AIR COMBAT** | Fly 13 real jets over four theaters: dogfights, campaigns, ranked 5v5, airstrikes, spy flights, carrier ops, aerial refuelling, airshows and online battles. |
 | **SPACE EXPLORATION** | Fly the Saturn V to the Moon, Starship to Mars, Falcon 9, Falcon Heavy and SLS missions, drive Perseverance and Curiosity, and tour the whole Solar System at real scale. |
 
-Current version: **7.20.1**. Full history in [CHANGELOG.md](CHANGELOG.md).
+Current version: **7.20.2**. Full history in [CHANGELOG.md](CHANGELOG.md).
 
 ---
 
@@ -721,6 +721,13 @@ The space program is split into its own lazily loaded chunk, so air players neve
 download its code.
 
 ---
+
+## Credits
+
+The F-35A's shape is fitted to measurements of "F-35A Lightning II" by shangus930 on Sketchfab
+(https://sketchfab.com/3d-models/f-35a-lightning-ii-a06d6113cfb44a0aa7b8f17106aca9c4), licensed
+CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). None of its mesh or textures are in the game,
+only numbers measured from it.
 
 ## Release notes
 

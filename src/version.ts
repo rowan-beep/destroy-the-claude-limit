@@ -41,6 +41,17 @@ const note = (h: string, ...d: string[]): Note => ({ h, d });
 
 export const RELEASES: Release[] = [
   {
+    version: '7.20.2',
+    date: '2026-12-15',
+    air: {
+      title: 'F-35A paint',
+      notes: [
+        improved('F-35A: paint details', 'The F-35A has proper paint markings: lighter coating strips with saw-toothed ends, the rescue arrow, ejection triangles, outlined panels with fastener heads, edge bands on the wings and tail, and light grey insignia. Its sensor windows are dark glass now.'),
+        fixed('F-35A: the tail paint', 'The paint now covers the whole jet, so the tail is no longer smeared with the last row of paint, and the fin\'s code and colour band stay on the fin.'),
+      ],
+    },
+  },
+  {
     version: '7.20.1',
     date: '2026-12-14',
     air: {

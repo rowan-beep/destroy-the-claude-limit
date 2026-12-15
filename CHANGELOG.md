@@ -4,6 +4,15 @@ Every update gets a version number and notes here. The game shows the same
 notes under **NOTES** in each menu: the air combat menu lists the air combat
 updates and the space menu the space updates.
 
+## v7.20.2 (2026-12-15)
+
+### Air Combat: F-35A paint
+
+- **Improved: F-35A: paint details**
+  - The F-35A has proper paint markings: lighter coating strips with saw-toothed ends, the rescue arrow, ejection triangles, outlined panels with fastener heads, edge bands on the wings and tail, and light grey insignia. Its sensor windows are dark glass now.
+- **Fixed: F-35A: the tail paint**
+  - The paint now covers the whole jet, so the tail is no longer smeared with the last row of paint, and the fin's code and colour band stay on the fin.
+
 ## v7.20.1 (2026-12-14)
 
 ### Air Combat: A better F-35A
