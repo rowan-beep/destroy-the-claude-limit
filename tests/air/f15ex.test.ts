@@ -498,3 +498,35 @@ test('F-15EX: plain grey from the factory, the two-tone camouflage a skin for th
   });
   near(lightest, 0.65 * top.g, 0.02, 'the lining at the lips');
 });
+
+test('F-15EX: the wing is one unbroken skin ahead of its flaps and ailerons', async () => {
+  const visual = await import('../../src/aircraft/models/visual');
+  const common = await import('../../src/aircraft/models/common');
+  const { buildF15EX } = await import('../../src/aircraft/models/f15ex');
+  const { SPECS } = await import('../../src/aircraft/specs');
+  const v = new visual.AirframeVisual({ type: 'F15EX', spec: SPECS.F15EX, callsign: 'T', stations: [], team: 'blue' } as never);
+  common.takeMainWing();
+  buildF15EX(v);
+  common.takeMainWing();
+  v.root.updateMatrixWorld(true);
+  const inv = v.body.matrixWorld.clone().invert();
+  const at = new THREE.Vector3(), n = new THREE.Vector3();
+  let seen = 0, edges = 0;
+  v.body.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh || m.material !== v.paintMat) return;
+    const M = new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld);
+    const p = m.geometry.getAttribute('position'), q = m.geometry.getAttribute('normal');
+    for (let i = 0; i < p.count; i++) {
+      at.fromBufferAttribute(p, i).applyMatrix4(M);
+      const x = Math.abs(at.x);
+      // the top skin at the flap's root (the boom's wall, hidden in the wing, ends at 2.045) and at the kink, from behind the leading edge to just ahead of the hinge
+      if (!((x > 2.046 && x < 2.08) || (x > 4.02 && x < 4.08)) || at.z < x - 2.1 || at.z > 4.4 || at.y < 0.34 || at.y > 0.75) continue;
+      seen++;
+      // (where two closed panels met, the edges' normals leaned sideways: the dark line)
+      if (Math.abs(n.fromBufferAttribute(q, i).x) > 0.3) edges++;
+    }
+  });
+  assert.ok(seen > 40, `${seen} points looked at`);
+  assert.equal(edges, 0, 'no panel edge from the leading edge to the flaps');
+});

@@ -2,8 +2,7 @@
 // lines, rivet rows, doors, fuel caps, grilles, stencils and latches are listed here in metres (body frame), read
 // off straight-on pictures of that model, and drawn by our own code: none of its mesh or textures is used. The
 // raised ones (antennas, scoops, cockpit fittings) are small meshes of our own.
-// (Two kinds moved off their places: the inner wings' fuel caps 0.4 m outboard, clear of our wing joint, and the
-// belly's brown grilles narrowed, clear of our pods.)
+// (One kind is off its place: the belly's brown grilles are narrowed, clear of our pods.)
 // GUESS: positions are good to about 2 cm, and they come from that model alone, not from drawings of the real jet.
 
 import * as THREE from 'three';
@@ -108,8 +107,8 @@ export const DETAILS: readonly Detail[] = [
   ['t', 0, 'O', [0.66, 5.83], [0.043, 0.043]],
   ['t', 0, 'X', [0.7, 6.12], [0, 0.209]],
   // wings from above
-  ['t', 0, 'C', [2.22, 2.83], [0.154, 0.135]],
-  ['t', 0, 'C', [2.24, 2.09], [0.154, 0.135]],
+  ['t', 0, 'C', [1.82, 2.83], [0.154, 0.135]],
+  ['t', 0, 'C', [1.84, 2.09], [0.154, 0.135]],
   ['t', 0, 'C', [3.06, 2.48], [0.145, 0.116]],
   ['t', 0, 'Q', [3.01, 1.35, 2.89, 1.35, 2.89, 1.58, 3.01, 1.58]],
   ['t', 0, 'Q', [4.25, 2.34, 4.09, 2.28, 4.09, 2.49, 4.25, 2.55]],

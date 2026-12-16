@@ -41,6 +41,16 @@ const note = (h: string, ...d: string[]): Note => ({ h, d });
 
 export const RELEASES: Release[] = [
   {
+    version: '7.21.1',
+    date: '2026-12-16',
+    air: {
+      title: 'F-15EX wings',
+      notes: [
+        fixed('F-15EX: no dark line down the wings', 'The dark line down each wing, from the leading edge back to the flap, is gone, above and below: the wing is one piece ahead of the flaps and ailerons, like the real jet. The wings\' inner fuel caps are back where they belong.'),
+      ],
+    },
+  },
+  {
     version: '7.21.0',
     date: '2026-12-16',
     air: {

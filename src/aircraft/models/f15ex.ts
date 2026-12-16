@@ -1836,7 +1836,17 @@ export function buildF15EX(v: AirframeVisual): void {
     { x0: FLAP.x0, x1: FLAP.x1, hinge: FLAP.hinge, kind: 'flap', maxDeg: 30 },
     { x0: AIL.x0, x1: AIL.x1, hinge: AIL.hinge, kind: 'aileron', maxDeg: 20 },
   ], { ...WING_OPT, tip: 'flat' });
-  skin(both(panels.fixed));
+  // ahead of the hinges the wing is one unbroken skin from root to cap: built in one piece, not from the panels
+  // (their end caps met at the flap's root and at the kink and drew a dark line from the leading edge back).
+  // Behind the hinge line only what doesn't move: beside the boom, and the sliver between flap and aileron
+  const hingeZ = (x: number) => (x < WING_KINK ? FLAP.hinge(x) : AIL.hinge(x));
+  const fixedAft = (sections: WingStation[]) => wing({ ...WING_OPT, sections, front: hingeZ, root: 'flat', tip: 'flat' });
+  const wingSkin = join([
+    wing({ ...WING_OPT, sections: [...WING.filter((s) => s.x < WING_CAP), wingSt(WING_CAP)], back: hingeZ, root: 'flat', tip: 'flat' }),
+    fixedAft([...WING.filter((s) => s.x < FLAP.x0), wingSt(FLAP.x0, stationAt(WING, FLAP.x0).le)]),
+    fixedAft([wingSt(FLAP.x1), wingSt(WING_KINK), wingSt(AIL.x0)]),
+  ]);
+  skin(both(wingSkin));
   const tipCap = wing({ ...WING_OPT, sections: [wingSt(WING_CAP), wingSt(WING_TIP.cornerX), wingSt(WING_TIP.x)], back: wingRake, backRound: true, tip: 'round', root: 'flat', spanSub: 10 });
   skin(both(tipCap));
   // on the tip's leading corner a small white antenna fairing pointing forward, and the position light's

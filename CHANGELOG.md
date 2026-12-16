@@ -4,6 +4,13 @@ Every update gets a version number and notes here. The game shows the same
 notes under **NOTES** in each menu: the air combat menu lists the air combat
 updates and the space menu the space updates.
 
+## v7.21.1 (2026-12-16)
+
+### Air Combat: F-15EX wings
+
+- **Fixed: F-15EX: no dark line down the wings**
+  - The dark line down each wing, from the leading edge back to the flap, is gone, above and below: the wing is one piece ahead of the flaps and ailerons, like the real jet. The wings' inner fuel caps are back where they belong.
+
 ## v7.21.0 (2026-12-16)
 
 ### Air Combat: A better F-15EX
