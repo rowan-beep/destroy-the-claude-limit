@@ -73,7 +73,10 @@ export function runModelTest(container: HTMLElement): void {
     ac.fm.rpm.fill(q.get('rpm') ? +q.get('rpm')! : 1);
     ac.fm.ab.fill(q.get('ab') ? 1 : 0);
     if (gearUp) ac.fm.pos.y += 3;
-    if (q.get('sb')) ac.fm.speedbrakePos = 1;
+    if (q.get('sb')) ac.fm.speedbrakePos = Number(q.get('sb'));
+    // hook=1: the arresting hook down; aoa= deg
+    if (q.get('hook')) ac.fm.hookDown = true;
+    if (q.get('aoa')) ac.fm.alpha = (Number(q.get('aoa')) * Math.PI) / 180;
     // pose the thrust-vectoring nozzles (radians): tvc=pitch,yaw,roll
     if (q.get('tvc')) {
       const [np, ny, nr] = q.get('tvc')!.split(',').map(Number);

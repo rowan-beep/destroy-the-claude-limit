@@ -4,6 +4,15 @@ Every update gets a version number and notes here. The game shows the same
 notes under **NOTES** in each menu: the air combat menu lists the air combat
 updates and the space menu the space updates.
 
+## v7.21.0 (2026-12-16)
+
+### Air Combat: A better F-15EX
+
+- **Improved: F-15EX Eagle II**
+  - Reshaped to photos of the real jet: new fins, tail, engine nozzles, canopy, shoulders and fuel tanks, the Eagle II's own warning sensors, and a plain grey paint. Up close: panel lines, rivets, doors, labels, tail markings and a fitted-out cockpit. The landing gear stands and folds like the real one, the tailhook drops, the speedbrake shows its jack and the intakes tip down. The two pods under the intakes wear the jet's own paint.
+- **New: F-15EX: EAGLE CAMO skin**
+  - The old two-tone blue-grey camouflage is now a skin of its own, only for the F-15EX, first in the paint shop wraps. Prefer the old dark look? Pick a solid custom colour, #434548, in the paint shop. Saved custom paint jobs are kept.
+
 ## v7.20.2 (2026-12-15)
 
 ### Air Combat: F-35A paint

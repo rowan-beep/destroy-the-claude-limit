@@ -42,7 +42,15 @@ export interface GearSpec {
     doorLen?: number;
     /** a heavier leg: the yoke at the top, a side brace to the airframe inboard, the axle knuckle down beside the wheel (F-15) */
     heavy?: boolean;
+    /** the whole leg turns this far round its own line as it folds (deg), so the wheel ends up lying flat (F-15: 90) */
+    twist?: number;
+    /** the folding leg also swings this far in toward the centre line (deg), so the wheel ends up in a bay inboard of it */
+    inboard?: number;
+    /** false: no bay door and no door on the leg (the jet builds its own, see gearDoor) */
+    doors?: boolean;
   };
+  /** the legs wait for the bay doors to open before they fold (for jets whose doors shut again with the gear down) */
+  lead?: boolean;
   doorColor: string;
   /** the legs' paint (default: bare light metal) */
   strutColor?: string;
@@ -172,7 +180,7 @@ function gearWheel(r: number, w: number, side: number): { tire: THREE.BufferGeom
 }
 
 /** A unit-length cylinder from the origin up +y (placed between two points each frame). */
-function unitRod(r: number, segs = 8): THREE.BufferGeometry {
+export function unitRod(r: number, segs = 8): THREE.BufferGeometry {
   const g = new THREE.CylinderGeometry(r, r, 1, segs);
   g.translate(0, 0.5, 0);
   return strip(g);
@@ -202,7 +210,7 @@ function knee(a: THREE.Vector3, b: THREE.Vector3, l1: number, l2: number, pole: 
   return out.copy(a).addScaledVector(dir, x).addScaledVector(pl, h);
 }
 /** Lay a unit +y object from a to b. */
-function span(o: THREE.Object3D, a: THREE.Vector3, b: THREE.Vector3): void {
+export function span(o: THREE.Object3D, a: THREE.Vector3, b: THREE.Vector3): void {
   _d.subVectors(b, a);
   const len = _d.length();
   o.position.copy(a);
@@ -240,6 +248,9 @@ interface LegOptions {
   panel: { w: number; h: number } | null;
   halfFork: boolean;
   heavy: boolean;
+  twist?: number;
+  inboard?: number;
+  lead?: boolean;
 }
 
 function buildLeg(v: AirframeVisual, o: LegOptions): void {
@@ -470,7 +481,12 @@ function buildLeg(v: AirframeVisual, o: LegOptions): void {
   // line the hinge is given at): how far the leg must tuck up for the wheels' lowest point to clear it
   let lowest = Infinity;
   const qs = new THREE.Quaternion().setFromAxisAngle(ax, (o.deg * Math.PI) / 180);
-  for (const c of wheelC) lowest = Math.min(lowest, c.clone().applyQuaternion(qs).y - o.r);
+  const twist = ((o.twist ?? 0) * Math.PI) / 180;
+  if (twist) qs.multiply(new THREE.Quaternion().setFromAxisAngle(dir, twist));
+  // (a wheel lying flat reaches down by half its width, not its radius)
+  const axleY = twist ? Math.min(1, Math.abs(V(1, 0, 0).applyQuaternion(qs).y)) : 0;
+  const reach = o.r * Math.sqrt(1 - axleY * axleY) + (o.w / 2) * axleY;
+  for (const c of wheelC) lowest = Math.min(lowest, c.clone().applyQuaternion(qs).y - reach);
   const rig: LegRig = {
     stow: Math.max(0, -lowest + 0.03),
     hinge: top.clone(),
@@ -485,7 +501,94 @@ function buildLeg(v: AirframeVisual, o: LegOptions): void {
     braces,
   };
   const leg: GearLeg = { pivot, axis: ax, retractDeg: o.deg, hideWhenUp: braces.flatMap((b) => [b.m1, b.m2]), rig };
+  if (twist) leg.twist = twist;
+  if (o.inboard) leg.inboard = (o.inboard * Math.PI) / 180;
+  if (o.lead) leg.lead = true;
   v.gear.push(leg);
+}
+
+/**
+ * A single gear door of any outline, for a jet whose doors don't follow the usual pattern. It is drawn
+ * hanging from its hinge: `outline` is [along the hinge, down] in metres from `hinge`, the hinge running
+ * along z or x. `tip` tilts the open door about the hinge (deg), `shut` is how far it turns from there to
+ * closed. `motion`: 'cycle' opens for the legs to pass and shuts again behind them, up or down; 'last'
+ * stays open with the gear down and shuts after the legs; 'leg' swings with them. `well` is the dark bay
+ * seen while the door is open, as [x, y, z, width, length].
+ */
+export function gearDoor(
+  v: AirframeVisual,
+  d: {
+    hinge: THREE.Vector3; along: 'x' | 'z'; outline: P2[]; tip?: number; shut: number; motion: 'cycle' | 'last' | 'leg';
+    mat: THREE.Material; inner?: { mat: THREE.Material; facing: number }; ribs?: THREE.Material; well?: [number, number, number, number, number];
+  },
+): void {
+  const M = gearMats();
+  const pivot = new THREE.Group();
+  pivot.position.copy(d.hinge);
+  v.body.add(pivot);
+  const axis = d.along === 'z' ? V(0, 0, 1) : V(1, 0, 0);
+  const T = 0.016;
+  // drawn in x (along) / y, then turned so the hinge runs along its axis and tilted to the open pose
+  const place = (g: THREE.BufferGeometry) => {
+    if (d.along === 'z') g.rotateY(-Math.PI / 2);
+    g.applyQuaternion(new THREE.Quaternion().setFromAxisAngle(axis, ((d.tip ?? 0) * Math.PI) / 180));
+    return g;
+  };
+  const shape = new THREE.Shape(d.outline.map(([u, h]) => new THREE.Vector2(u, -h)));
+  const add = (g: THREE.BufferGeometry, m: THREE.Material) => {
+    const mesh = new THREE.Mesh(g, m);
+    mesh.castShadow = true;
+    pivot.add(mesh);
+  };
+  add(place(strip(new THREE.ExtrudeGeometry(shape, { depth: T, bevelEnabled: false }).translate(0, 0, -T / 2))), d.mat);
+  if (d.inner) {
+    // the inner face, a hair off the plate, its picture filling the outline's box
+    const us = d.outline.map((p) => p[0]), hs = d.outline.map((p) => p[1]);
+    const u0 = Math.min(...us), u1 = Math.max(...us), h1 = Math.max(...hs);
+    const cu = (u0 + u1) / 2;
+    const f = new THREE.ShapeGeometry(new THREE.Shape(d.outline.map(([u, h]) => new THREE.Vector2(cu + (u - cu) * 0.94, -h1 / 2 + (h1 / 2 - h) * 0.94))));
+    // (local +z faces -x once the hinge is turned to run along z)
+    const s = d.along === 'z' ? -d.inner.facing : d.inner.facing;
+    const uv = f.getAttribute('uv') as THREE.BufferAttribute;
+    for (let i = 0; i < uv.count; i++) {
+      const k = (uv.getX(i) - u0) / (u1 - u0);
+      uv.setXY(i, s > 0 ? k : 1 - k, 1 + uv.getY(i) / h1);
+    }
+    if (s < 0) {
+      const ix = f.getIndex()!;
+      for (let i = 0; i < ix.count; i += 3) {
+        const a = ix.getX(i);
+        ix.setX(i, ix.getX(i + 1));
+        ix.setX(i + 1, a);
+      }
+    }
+    f.translate(0, 0, s * (T / 2 + 0.001));
+    f.computeVertexNormals();
+    add(place(f), d.inner.mat);
+    if (d.ribs) {
+      // the stiffeners on it: a spine along the door and ribs down from the hinge
+      const r: THREE.BufferGeometry[] = [new THREE.BoxGeometry((u1 - u0) * 0.8, 0.02, 0.02).translate(cu, -h1 * 0.4, s * 0.018)];
+      for (let k = 0; k < 4; k++) {
+        const u = u0 + (u1 - u0) * (0.16 + k * 0.2);
+        r.push(new THREE.BoxGeometry(0.018, h1 * 0.5, 0.018).translate(u, -h1 * 0.3, s * 0.017));
+      }
+      add(place(join(r.map((g) => strip(g)))), d.ribs);
+    }
+  }
+  const hide: THREE.Object3D[] = [];
+  if (d.well) {
+    const [x, y, z, w, l] = d.well;
+    const well = new THREE.Mesh(new THREE.PlaneGeometry(w, l), M.well);
+    well.rotation.x = Math.PI / 2;
+    well.position.set(x, y, z);
+    v.body.add(well);
+    hide.push(well);
+  }
+  const g: GearLeg = { pivot, axis, retractDeg: d.shut, hideWhenUp: hide };
+  if (d.motion === 'cycle') g.cycle = true;
+  else if (d.motion === 'last') g.door = true;
+  else g.lead = true;
+  v.gear.push(g);
 }
 
 /** A bay door (sequenced: open before the leg moves, shut after it) and the dark well behind it. */
@@ -565,6 +668,7 @@ export function buildGearSet(v: AirframeVisual, g: GearSpec): void {
       panel: n.panel ?? null,
       halfFork: n.fork === 'half' && !twin,
       heavy: false,
+      lead: g.lead,
     });
     if (n.doors !== false) {
       // two long doors either side of the bay, along the leg's path, hinged at the bay's edges
@@ -603,13 +707,18 @@ export function buildGearSet(v: AirframeVisual, g: GearSpec): void {
       side: sx,
       lights: false,
       launchBar: false,
-      door: { color: doorMat, inner: g.inner?.legDoor },
+      door: m.doors === false ? null : { color: doorMat, inner: g.inner?.legDoor },
       trailing: !!m.trailing,
       paint,
       panel: null,
       halfFork: false,
       heavy: !!m.heavy && !m.trailing,
+      // (the wheel's outer face turns up into the bay)
+      twist: m.twist ? -sx * m.twist : 0,
+      inboard: m.inboard ? sx * m.inboard : 0,
+      lead: g.lead,
     });
+    if (m.doors === false) continue;
     // the bay door, beside the bay along the leg's path, and the well under it
     const L = top.distanceTo(axle) + m.r;
     const wellAt = (cx: number) => (m.well ? { x: cx - sx * (m.well.dx ?? 0), w: m.well.w ?? 1, dy: m.well.dy ?? 0 } : undefined);
@@ -635,6 +744,7 @@ const _a = new THREE.Vector3();
 const _b = new THREE.Vector3();
 const _k = new THREE.Vector3();
 const _qb = new THREE.Quaternion();
+const _qt = new THREE.Quaternion();
 
 const smooth = (e0: number, e1: number, x: number) => {
   const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0)));
@@ -669,6 +779,9 @@ export function updateGear(gear: GearLeg[], st: GearState, mo: GearMotion): void
   // the sequence: doors open (or stay open) while the legs travel, shut once they are home
   const legK = smooth(0, 0.82, u);
   const doorK = smooth(0.8, 1, u);
+  // (jets whose bay doors shut again with the gear down: the doors open first, then the legs go)
+  const leadK = smooth(0.14, 0.84, u);
+  const cycK = u < 0.5 ? 1 - smooth(0, 0.15, u) : smooth(0.83, 1, u);
   // wheels: rolling on the ground; spinning down in the air, braked hard once the gear starts up
   if (st.onGround && st.gearPos > 0.98) mo.rate = st.gs;
   else mo.rate *= Math.exp(-st.dt * (u > 0.01 ? 4 : 0.35));
@@ -677,15 +790,22 @@ export function updateGear(gear: GearLeg[], st: GearState, mo: GearMotion): void
   mo.steer += (steerT - mo.steer) * Math.min(1, st.dt * 5);
   const vis = st.gearPos > 0.02;
   for (const g of gear) {
-    g.pivot.visible = vis;
-    for (const h of g.hideWhenUp) h.visible = vis;
-    if (!vis) continue;
-    g.pivot.quaternion.setFromAxisAngle(g.axis, (g.door ? doorK : legK) * g.retractDeg * (Math.PI / 180));
+    // (a door that has shut flush is the painted skin again)
+    const on = vis && !(g.cycle && cycK > 0.997);
+    g.pivot.visible = on;
+    for (const h of g.hideWhenUp) h.visible = on;
+    if (!on) continue;
+    const k = g.cycle ? cycK : g.door ? doorK : g.lead ? leadK : legK;
+    const swing = _qb.setFromAxisAngle(g.axis, k * g.retractDeg * (Math.PI / 180));
+    g.pivot.quaternion.copy(swing);
     const r = g.rig;
+    // (a leg that folds inboard as well: turned in early on, so its wheel passes between the bay's doors)
+    if (g.inboard) g.pivot.quaternion.copy(swing.premultiply(_qt.setFromAxisAngle(UP, g.inboard * smooth(0, 0.2, k))));
+    if (g.twist && r) g.pivot.quaternion.multiply(_qt.setFromAxisAngle(r.dir, g.twist * k));
     if (!r) continue;
     // over the last part of its swing the leg rises into its bay
     g.pivot.position.copy(r.hinge);
-    g.pivot.position.y += r.stow * smooth(0.55, 1, legK);
+    g.pivot.position.y += r.stow * smooth(0.55, 1, k);
     // the oleo: compressed on the ground by the jet's weight (and its squat, pitch and roll on the
     // struts), extended off it
     const base = g.pivot.position;
@@ -706,7 +826,8 @@ export function updateGear(gear: GearLeg[], st: GearState, mo: GearMotion): void
     }
     // braces: the leg's end of each, in the body frame, as the leg swings
     for (const b of r.braces) {
-      _a.copy(b.q).applyQuaternion(g.pivot.quaternion).add(base);
+      // (the leg turns inside the braces' collar: they only swing)
+      _a.copy(b.q).applyQuaternion(swing).add(base);
       if (b.kind === 'fold') {
         knee(b.p, _a, b.l1, b.l2, b.pole, _k);
         span(b.m1, b.p, _k);
@@ -723,5 +844,4 @@ export function updateGear(gear: GearLeg[], st: GearState, mo: GearMotion): void
       }
     }
   }
-  void _qb;
 }

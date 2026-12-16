@@ -265,8 +265,8 @@ const F15_RZ_IB = 2.45;
 const F15_RZ_OB = 3.45;
 const F15_RX_IB = 3.0;
 const F15_RX_OB = 4.55;
-const F15_HANG_IB = 0.125;
-const F15_HANG_OB = 0.148;
+const F15_HANG_IB = 0.287;
+const F15_HANG_OB = 0.312;
 /** the Eagle's wing pylons are slim: the blade ends level with the missiles' lower half, not below them */
 const F15_RACK_DEPTH = 0.07;
 /** the inner wing racks' lower tier (stations 14-17): a second pair of AMRAAM rails this far below
@@ -341,27 +341,27 @@ const F15EX: AircraftSpec = {
     muzzleVelocity: 1050,
     damage: 7,
     dispersionMil: 4.5,
-    port: [1.81, 0.31, -0.84],
+    port: [1.715, 0.475, -2.1],
   },
   stations: [
-    { id: 1, label: 'LW OB-O', pos: [-(F15_RX_OB + 0.3), -0.15, F15_RZ_OB], allowed: [AIM9, AIM120], mount: 'pylon', hang: F15_HANG_OB, rack: -F15_RX_OB, rackDepth: F15_RACK_DEPTH },
-    { id: 2, label: 'LW OB-I', pos: [-(F15_RX_OB - 0.3), -0.15, F15_RZ_OB], allowed: [AIM120, AIM9], mount: 'pylon', hang: F15_HANG_OB, rack: -F15_RX_OB, rackDepth: F15_RACK_DEPTH },
-    { id: 3, label: 'LW IB-O', pos: [-(F15_RX_IB + 0.3), -0.15, F15_RZ_IB], allowed: [AIM120, AIM9, TANK, GBU31], mount: 'pylon', hang: F15_HANG_IB, rack: -F15_RX_IB, rackDepth: F15_RACK_DEPTH },
-    { id: 4, label: 'LW IB-I', pos: [-(F15_RX_IB - 0.3), -0.15, F15_RZ_IB], allowed: [AIM120, AIM9], mount: 'pylon', hang: F15_HANG_IB, rack: -F15_RX_IB, rackDepth: F15_RACK_DEPTH },
-    { id: 5, label: 'L CFT-F', pos: [-1.98, -0.7, -1.4], allowed: [AIM120], mount: 'conformal', hang: -0.54 },
-    { id: 6, label: 'L CFT-A', pos: [-1.98, -0.77, 1.9], allowed: [AIM120, GBU31], mount: 'conformal', hang: -0.61 },
+    { id: 1, label: 'LW OB-O', pos: [-(F15_RX_OB + 0.3), 0, F15_RZ_OB], allowed: [AIM9, AIM120], mount: 'pylon', hang: F15_HANG_OB, rack: -F15_RX_OB, rackDepth: F15_RACK_DEPTH },
+    { id: 2, label: 'LW OB-I', pos: [-(F15_RX_OB - 0.3), 0, F15_RZ_OB], allowed: [AIM120, AIM9], mount: 'pylon', hang: F15_HANG_OB, rack: -F15_RX_OB, rackDepth: F15_RACK_DEPTH },
+    { id: 3, label: 'LW IB-O', pos: [-(F15_RX_IB + 0.3), 0, F15_RZ_IB], allowed: [AIM120, AIM9, TANK, GBU31], mount: 'pylon', hang: F15_HANG_IB, rack: -F15_RX_IB, rackDepth: F15_RACK_DEPTH },
+    { id: 4, label: 'LW IB-I', pos: [-(F15_RX_IB - 0.3), 0, F15_RZ_IB], allowed: [AIM120, AIM9], mount: 'pylon', hang: F15_HANG_IB, rack: -F15_RX_IB, rackDepth: F15_RACK_DEPTH },
+    { id: 5, label: 'L CFT-F', pos: [-1.98, -0.915, -0.5], allowed: [AIM120], mount: 'conformal', hang: -0.755 },
+    { id: 6, label: 'L CFT-A', pos: [-1.98, -0.94, 3.35], allowed: [AIM120, GBU31], mount: 'conformal', hang: -0.78 },
     { id: 7, label: 'CL', pos: [0, -1.2, 0.4], allowed: [TANK], mount: 'pylon' },
-    { id: 8, label: 'R CFT-A', pos: [1.98, -0.77, 1.9], allowed: [AIM120, GBU31], mount: 'conformal', hang: -0.61 },
-    { id: 9, label: 'R CFT-F', pos: [1.98, -0.7, -1.4], allowed: [AIM120], mount: 'conformal', hang: -0.54 },
-    { id: 10, label: 'RW IB-I', pos: [F15_RX_IB - 0.3, -0.15, F15_RZ_IB], allowed: [AIM120, AIM9], mount: 'pylon', hang: F15_HANG_IB, rack: F15_RX_IB, rackDepth: F15_RACK_DEPTH },
-    { id: 11, label: 'RW IB-O', pos: [F15_RX_IB + 0.3, -0.15, F15_RZ_IB], allowed: [AIM120, AIM9, TANK, GBU31], mount: 'pylon', hang: F15_HANG_IB, rack: F15_RX_IB, rackDepth: F15_RACK_DEPTH },
-    { id: 12, label: 'RW OB-I', pos: [F15_RX_OB - 0.3, -0.15, F15_RZ_OB], allowed: [AIM120, AIM9], mount: 'pylon', hang: F15_HANG_OB, rack: F15_RX_OB, rackDepth: F15_RACK_DEPTH },
-    { id: 13, label: 'RW OB-O', pos: [F15_RX_OB + 0.3, -0.15, F15_RZ_OB], allowed: [AIM9, AIM120], mount: 'pylon', hang: F15_HANG_OB, rack: F15_RX_OB, rackDepth: F15_RACK_DEPTH },
+    { id: 8, label: 'R CFT-A', pos: [1.98, -0.94, 3.35], allowed: [AIM120, GBU31], mount: 'conformal', hang: -0.78 },
+    { id: 9, label: 'R CFT-F', pos: [1.98, -0.915, -0.5], allowed: [AIM120], mount: 'conformal', hang: -0.755 },
+    { id: 10, label: 'RW IB-I', pos: [F15_RX_IB - 0.3, 0, F15_RZ_IB], allowed: [AIM120, AIM9], mount: 'pylon', hang: F15_HANG_IB, rack: F15_RX_IB, rackDepth: F15_RACK_DEPTH },
+    { id: 11, label: 'RW IB-O', pos: [F15_RX_IB + 0.3, 0, F15_RZ_IB], allowed: [AIM120, AIM9, TANK, GBU31], mount: 'pylon', hang: F15_HANG_IB, rack: F15_RX_IB, rackDepth: F15_RACK_DEPTH },
+    { id: 12, label: 'RW OB-I', pos: [F15_RX_OB - 0.3, 0, F15_RZ_OB], allowed: [AIM120, AIM9], mount: 'pylon', hang: F15_HANG_OB, rack: F15_RX_OB, rackDepth: F15_RACK_DEPTH },
+    { id: 13, label: 'RW OB-O', pos: [F15_RX_OB + 0.3, 0, F15_RZ_OB], allowed: [AIM9, AIM120], mount: 'pylon', hang: F15_HANG_OB, rack: F15_RX_OB, rackDepth: F15_RACK_DEPTH },
     // the inner wing racks' lower tier: two more AMRAAMs under each inner pylon (four a side)
-    { id: 14, label: 'LW IB-OL', pos: [-(F15_RX_IB + 0.3), -0.15 - F15_RACK_LOW, F15_RZ_IB], allowed: [AIM120], mount: 'pylon', hang: F15_HANG_IB, rack: -F15_RX_IB, rackDepth: F15_RACK_DEPTH, rackLow: F15_RACK_LOW },
-    { id: 15, label: 'LW IB-IL', pos: [-(F15_RX_IB - 0.3), -0.15 - F15_RACK_LOW, F15_RZ_IB], allowed: [AIM120], mount: 'pylon', hang: F15_HANG_IB, rack: -F15_RX_IB, rackDepth: F15_RACK_DEPTH, rackLow: F15_RACK_LOW },
-    { id: 16, label: 'RW IB-IL', pos: [F15_RX_IB - 0.3, -0.15 - F15_RACK_LOW, F15_RZ_IB], allowed: [AIM120], mount: 'pylon', hang: F15_HANG_IB, rack: F15_RX_IB, rackDepth: F15_RACK_DEPTH, rackLow: F15_RACK_LOW },
-    { id: 17, label: 'RW IB-OL', pos: [F15_RX_IB + 0.3, -0.15 - F15_RACK_LOW, F15_RZ_IB], allowed: [AIM120], mount: 'pylon', hang: F15_HANG_IB, rack: F15_RX_IB, rackDepth: F15_RACK_DEPTH, rackLow: F15_RACK_LOW },
+    { id: 14, label: 'LW IB-OL', pos: [-(F15_RX_IB + 0.3), -F15_RACK_LOW, F15_RZ_IB], allowed: [AIM120], mount: 'pylon', hang: F15_HANG_IB, rack: -F15_RX_IB, rackDepth: F15_RACK_DEPTH, rackLow: F15_RACK_LOW },
+    { id: 15, label: 'LW IB-IL', pos: [-(F15_RX_IB - 0.3), -F15_RACK_LOW, F15_RZ_IB], allowed: [AIM120], mount: 'pylon', hang: F15_HANG_IB, rack: -F15_RX_IB, rackDepth: F15_RACK_DEPTH, rackLow: F15_RACK_LOW },
+    { id: 16, label: 'RW IB-IL', pos: [F15_RX_IB - 0.3, -F15_RACK_LOW, F15_RZ_IB], allowed: [AIM120], mount: 'pylon', hang: F15_HANG_IB, rack: F15_RX_IB, rackDepth: F15_RACK_DEPTH, rackLow: F15_RACK_LOW },
+    { id: 17, label: 'RW IB-OL', pos: [F15_RX_IB + 0.3, -F15_RACK_LOW, F15_RZ_IB], allowed: [AIM120], mount: 'pylon', hang: F15_HANG_IB, rack: F15_RX_IB, rackDepth: F15_RACK_DEPTH, rackLow: F15_RACK_LOW },
   ],
   loadouts: [
     {
@@ -407,9 +407,10 @@ const F15EX: AircraftSpec = {
   flares: 60,
   rcs: 10,
   irSignature: 1.15,
-  gear: { nose: -4.25, main: 1.2, track: 1.4, height: 2.05 },
+  // (measured on a side photo of the real jet: the wheels stand 6.5 m and 11.95 m behind the nose's tip)
+  gear: { nose: -3.35, main: 2.1, track: 1.4, height: 2.05 },
   hitRadius: 5.5,
-  paint: { top: '#5d646a', bottom: '#737a80', accent: '#3e4448' },
+  paint: { top: '#868b8f', bottom: '#868b8f', accent: '#5f6468' },
 };
 
 // ---------------------------------------------------------------------------

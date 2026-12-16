@@ -291,6 +291,8 @@ export interface WingSpec {
   droop?: (x: number) => number;
   /** chord fraction the leading-edge droop runs back over (default 0.3) */
   droopChord?: number;
+  /** how far (m) the trailing edge hangs below the chord line at span x: a straight fall from 30% of the chord back */
+  washDrop?: (x: number) => number;
   /** close a `back` cut with a rounded edge instead of a flat hinge face (a raked wingtip cap) */
   backRound?: boolean;
   /** position of max thickness (0.3 NACA 4-digit, 0.4..0.5 for thin supersonic sections) */
@@ -373,7 +375,8 @@ export function wing(spec: WingSpec): THREE.BufferGeometry {
     const ht = (c: number) => halfThick(c, tp) * w.t * chord * 0.5 * s.ts;
     const dr = spec.droop ? spec.droop(s.x) : 0;
     const dc = spec.droopChord ?? 0.3;
-    const cam = (c: number) => camber * chord * 4 * c * (1 - c) - (c < dc ? dr * (1 - c / dc) * (1 - c / dc) : 0);
+    const wash = spec.washDrop ? spec.washDrop(s.x) / 0.7 : 0;
+    const cam = (c: number) => camber * chord * 4 * c * (1 - c) - (c < dc ? dr * (1 - c / dc) * (1 - c / dc) : 0) - (wash ? wash * Math.max(0, c - 0.3) : 0);
     const pts: P2[] = [];
     // upper surface front -> back (cosine spacing)
     const cs: number[] = [];
@@ -916,7 +919,10 @@ const SKIN_FRAG = /* glsl */ `
         base = ice * shade * 0.6;
         skinGlow = crackCol * tx.r * ( 0.1 + 0.2 * t ) + customB * tx.g * 0.1 * t;
       }
-      if ( customMode > 6.5 ) {
+      if ( customMode > 7.5 ) {
+        // EAGLE CAMO: the F-15EX's two blue-greys, shaded underneath as its factory paint is
+        base = mix( customA * mix( 1.06, 1.0, up ), customB * mix( 0.92, 1.0, up ), camoMask( vSkin ) );
+      } else if ( customMode > 6.5 ) {
         // RAPTOR CAMO: the F-22's two greys, its soft-edged patches running on over every surface
         base = mix( customA, customB, camoMask( vSkin ) ) * shade;
       }
@@ -1225,6 +1231,32 @@ function applySkin(mat: THREE.MeshStandardMaterial, uniforms: Record<string, THR
   };
   mat.customProgramCacheKey = () => 'skin-v17';
   void id;
+}
+
+const bares = new WeakMap<THREE.Material, THREE.MeshStandardMaterial>();
+let blankMarks: THREE.DataTexture | null = null;
+
+/**
+ * The same paint without the drawn markings (panel lines, stencils, codes), for something hung under the airframe
+ * that the markings above it would be projected onto. It shares every other setting with `m`, so it follows its colours.
+ */
+export function barePaint(m: THREE.MeshStandardMaterial): THREE.MeshStandardMaterial {
+  let b = bares.get(m);
+  if (!b) {
+    if (!blankMarks) {
+      blankMarks = new THREE.DataTexture(new Uint8Array(4), 1, 1);
+      blankMarks.needsUpdate = true;
+    }
+    const u: Record<string, THREE.IUniform> = { ...(m.userData.skinUniforms as Record<string, THREE.IUniform>) };
+    for (const k of ['skinTop', 'skinBot', 'skinSide', 'skinSideR']) u[k] = { value: blankMarks };
+    b = new THREE.MeshStandardMaterial({ color: 0xffffff });
+    applySkin(b, u);
+    b.userData.bare = true;
+    bares.set(m, b);
+  }
+  b.roughness = m.roughness;
+  b.metalness = m.metalness;
+  return b;
 }
 
 /** Clone a material, keeping the livery shader if it has one. */

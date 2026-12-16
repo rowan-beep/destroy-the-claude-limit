@@ -4,7 +4,7 @@
 
 import { el, button, clearEl } from '../dom';
 import { AIRCRAFT_TYPES, AircraftType, SPECS } from '../../aircraft/specs';
-import { PaintConfig, PaintMode, SOLID_COLORS, WRAPS, FINISHES, loadPaint, savePaint, defaultPaint, wrapPreview, WrapId, SUIT_COLORS } from '../../aircraft/models/paint';
+import { PaintConfig, PaintMode, SOLID_COLORS, WRAPS, wrapsFor, FINISHES, loadPaint, savePaint, defaultPaint, wrapPreview, WrapId, SUIT_COLORS } from '../../aircraft/models/paint';
 import type { Hangar } from './hangar';
 
 export class CustomizeScreen {
@@ -126,7 +126,7 @@ export class CustomizeScreen {
     if (d.mode === 'wrap') {
       const ws = sec('WRAP PATTERN');
       const grid = el('div', 'cz-wraps', ws);
-      for (const w of WRAPS) {
+      for (const w of wrapsFor(this.type)) {
         const b = el('button', 'cz-wrap' + (d.wrap === w.id ? ' active' : ''), grid);
         const img = el('img', '', b);
         img.src = this.preview(w.id, w.a, w.b);

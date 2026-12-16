@@ -18,11 +18,11 @@ import { DEG } from '../../core/constants';
 import { clamp, smoothstep } from '../../core/math';
 import { makeInsignia } from './decals';
 import { Cockpit } from './cockpit';
-import { customSkinMaterial, Livery } from './kit';
+import { customSkinMaterial, barePaint, Livery } from './kit';
 import { burnerMaterial, partMaterials } from './parts';
 import { PilotRig, updatePilot, rigFrames, cloneSuit } from './pilot';
 import { PaintConfig, WRAPS, wrapMask } from './paint';
-import { updateGear, type LegRig, type GearMotion } from './gear';
+import { span, updateGear, type LegRig, type GearMotion } from './gear';
 import type { AoVolume } from './ao';
 import type { HazeSource } from '../../render/heatHaze';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -87,9 +87,47 @@ export interface GearLeg {
   base?: THREE.Vector3;
   /** a bay door: opens before the legs move and shuts after them (see gear.ts) */
   door?: boolean;
+  /** a bay door that opens only while the legs travel and shuts again behind them, up or down */
+  cycle?: boolean;
+  /** waits for such doors to open before it moves */
+  lead?: boolean;
+  /** how far the leg turns round its own line as it folds (rad), so the wheel stows flat */
+  twist?: number;
+  /** how far the folding leg also swings in toward the centre line (rad, about the vertical) */
+  inboard?: number;
   /** the leg's moving parts: oleo, wheels, steering, links, braces (see gear.ts) */
   rig?: LegRig;
 }
+
+/** A part on a hinge of its own, driven by the jet's state: the arresting hook. */
+export interface Mover {
+  pivot: THREE.Object3D;
+  axis: THREE.Vector3;
+  maxDeg: number;
+  drive: 'hook';
+  /** seconds end to end */
+  secs: number;
+  /** 0 stowed .. 1 out */
+  k: number;
+  /** shown only while it is out (the open bay it comes from) */
+  show: THREE.Object3D[];
+  /** the hook: its point in the body frame, stowed; on the ground it stops at the surface */
+  tip?: THREE.Vector3;
+}
+
+/** The jack that pushes a speedbrake up: from `base` (body frame) to `at` on the brake (its pivot's frame). */
+export interface BrakeStrut {
+  base: THREE.Vector3;
+  at: THREE.Vector3;
+  barrel: THREE.Object3D;
+  rod: THREE.Object3D;
+  /** the barrel's and the rod's length (m) */
+  len: number;
+}
+
+const _mB = new THREE.Vector3();
+const _mC = new THREE.Vector3();
+const _mD = new THREE.Vector3();
 
 export interface Nozzle {
   pos: THREE.Vector3;
@@ -102,6 +140,8 @@ export interface Nozzle {
   aspect?: number;
   /** exit size fully closed and fully open, relative to `radius` (a variable nozzle) */
   area?: [number, number];
+  /** how fast the petals swing at most (full swings a second, default 1.1) */
+  swing?: number;
 }
 
 // Afterburner plume: three nested, shaped layers per engine, all additive and
@@ -250,7 +290,12 @@ export class AirframeVisual {
   surfaces: ControlSurface[] = [];
   gear: GearLeg[] = [];
   /** `more`: further petals of a split speedbrake, each on its own hinge, opening with the first */
-  speedbrake: { pivot: THREE.Object3D; axis: THREE.Vector3; maxDeg: number; more?: { pivot: THREE.Object3D; axis: THREE.Vector3 }[] } | null = null;
+  speedbrake: { pivot: THREE.Object3D; axis: THREE.Vector3; maxDeg: number; more?: { pivot: THREE.Object3D; axis: THREE.Vector3 }[]; strut?: BrakeStrut; /** shown only with the brake open: the well under it */ show?: THREE.Object3D[] } | null = null;
+  /** parts with their own hinge and drive: the hook */
+  movers: Mover[] = [];
+  /** intake fronts that tilt down about their hinge (one morph target each), and how far they are (0..1) */
+  inletMorphs: THREE.Mesh[] = [];
+  private inletK = -1;
   /** airframes that brake by splaying both rudders outward (Su-35S): how far, 0..1 */
   rudderBrake = 0;
   nozzles: Nozzle[] = [];
@@ -489,13 +534,18 @@ export class AirframeVisual {
     this.applySuit(cfg?.suit ?? '');
     const base = this.paintMat;
     if (!base) return;
+    // a wrap that belongs to another jet: the factory paint instead
+    const own = cfg?.mode === 'wrap' ? WRAPS.find((x) => x.id === cfg!.wrap)?.only : undefined;
+    if (cfg && own && own !== this.ac.type) cfg = { ...cfg, mode: 'factory' };
+    // (the jet's own camouflage goes under the factory markings, touched-up panels and all)
+    if (own) plain = null;
     const stock = !cfg || (cfg.mode === 'factory' && Math.abs(cfg.brightness - 1) < 0.01 && cfg.finish === 'satin');
     let target: THREE.Material = base;
     if (!stock) {
       if (!this.customMat) this.customMat = customSkinMaterial(base, cfg!.mode === 'factory' ? null : plain);
       const m = this.customMat;
       const u = m.userData.skinUniforms as Record<string, THREE.IUniform>;
-      // factory mode keeps the stock markings (and the F-15's camouflage)
+      // factory mode keeps the stock markings (and so does a jet's own camouflage)
       if (cfg!.mode === 'factory' || !plain) {
         const bu = base.userData.skinUniforms as Record<string, THREE.IUniform>;
         for (const k of ['skinTop', 'skinBot', 'skinSide', 'skinSideR']) u[k].value = bu[k].value;
@@ -525,7 +575,8 @@ export class AirframeVisual {
     const prev = target === base ? this.customMat : base;
     this.body.traverse((o) => {
       const mesh = o as THREE.Mesh;
-      if (mesh.isMesh && (mesh.material === prev || mesh.material === base || mesh.material === this.customMat)) mesh.material = target;
+      if (mesh.isMesh && (mesh.material as THREE.Material).userData?.bare) mesh.material = barePaint(target as THREE.MeshStandardMaterial);
+      else if (mesh.isMesh && (mesh.material === prev || mesh.material === base || mesh.material === this.customMat)) mesh.material = target;
     });
     if (this.speck) this.speck.material = target;
   }
@@ -578,7 +629,7 @@ export class AirframeVisual {
    * the small detail parts stay live.
    */
   lodSources(): THREE.Mesh[] {
-    const skip = new Set<THREE.Object3D>([...this.detail, ...this.insignia, ...this.navLights.map((l) => l.mesh)]);
+    const skip = new Set<THREE.Object3D>([...this.openOnly(), ...this.detail, ...this.insignia, ...this.navLights.map((l) => l.mesh)]);
     for (const g of this.gear) {
       skip.add(g.pivot);
       g.hideWhenUp.forEach((o) => skip.add(o));
@@ -624,6 +675,7 @@ export class AirframeVisual {
       rigid.add(this.speedbrake.pivot);
       for (const p of this.speedbrake.more ?? []) rigid.add(p.pivot);
     }
+    for (const m of this.movers) rigid.add(m.pivot);
     for (const g of this.vectoring) rigid.add(g.pivot);
     for (const d of this.bayDoors) rigid.add(d.pivot);
     for (const n of this.nozzles) if (n.parent) rigid.add(n.parent);
@@ -635,6 +687,8 @@ export class AirframeVisual {
     }
     for (const r of this.pilots) rigFrames(r).forEach((o) => rigid.add(o));
     for (const n of this.nozzleMorphs) keep.add(n.mesh);
+    for (const m of this.inletMorphs) keep.add(m);
+    for (const o of this.openOnly()) keep.add(o);
     for (const c of this.bayCavities) keep.add(c.mesh);
     if (this.canopy) keep.add(this.canopy);
     const nozzleIn = partMaterials().nozzleIn;
@@ -888,7 +942,9 @@ export class AirframeVisual {
       };
       return { ...g, pivot: M(g.pivot), axis: g.axis.clone(), hideWhenUp: g.hideWhenUp.map(M), rig };
     });
-    v.speedbrake = this.speedbrake ? { ...this.speedbrake, pivot: M(this.speedbrake.pivot), more: this.speedbrake.more?.map((p) => ({ pivot: M(p.pivot), axis: p.axis.clone() })) } : null;
+    v.speedbrake = this.speedbrake ? { ...this.speedbrake, pivot: M(this.speedbrake.pivot), more: this.speedbrake.more?.map((p) => ({ pivot: M(p.pivot), axis: p.axis.clone() })), strut: this.speedbrake.strut && { ...this.speedbrake.strut, barrel: M(this.speedbrake.strut.barrel), rod: M(this.speedbrake.strut.rod) }, show: this.speedbrake.show?.map(M) } : null;
+    v.movers = this.movers.map((m) => ({ ...m, pivot: M(m.pivot), axis: m.axis.clone(), show: m.show.map(M), k: 0 }));
+    v.inletMorphs = this.inletMorphs.map(M);
     v.rudderBrake = this.rudderBrake;
     v.nozzles = this.nozzles.map((n) => ({ ...n, pos: n.pos.clone(), parent: n.parent ? M(n.parent) : undefined }));
     v.nozzleMorphs = this.nozzleMorphs.map((n) => ({ mesh: M(n.mesh), i: n.i }));
@@ -1192,6 +1248,7 @@ export class AirframeVisual {
       this.speedbrake.pivot.quaternion.setFromAxisAngle(this.speedbrake.axis, fm.speedbrakePos * this.speedbrake.maxDeg * DEG);
       for (const p of this.speedbrake.more ?? []) p.pivot.quaternion.setFromAxisAngle(p.axis, fm.speedbrakePos * this.speedbrake.maxDeg * DEG);
     }
+    this.updateMovers(dt, alive, aoa);
     // weapons bays: doors swing on their hinges, the interior shows, and the
     // stores come down on their launchers (eased like the hydraulics)
     if (this.bayDoors.length) {
@@ -1318,6 +1375,63 @@ export class AirframeVisual {
     this.strobeGlow = mk(['strobe'], 4);
   }
 
+  /** Parts seen only while something is open (the speedbrake's strut and well, the hook's bay). */
+  private openOnly(): THREE.Object3D[] {
+    const s = this.speedbrake;
+    return [...(s?.show ?? []), ...(s?.strut ? [s.strut.barrel, s.strut.rod] : []), ...this.movers.flatMap((m) => m.show)];
+  }
+
+  /** The speedbrake's strut and well, the hook and the tilting intakes (jets that have them). */
+  private updateMovers(dt: number, alive: boolean, aoa: number): void {
+    const fm = this.ac.fm;
+    const sb = this.speedbrake;
+    if (sb?.show || sb?.strut) {
+      const out = fm.speedbrakePos > 0.01;
+      for (const o of sb.show ?? []) o.visible = out;
+      if (sb.strut) {
+        const s = sb.strut;
+        s.barrel.visible = s.rod.visible = out;
+        if (out) {
+          // the jack: its barrel from the well toward the brake, the bright rod from the brake back into it
+          _mB.copy(s.at).applyQuaternion(sb.pivot.quaternion).add(sb.pivot.position);
+          _mD.subVectors(_mB, s.base);
+          const len = _mD.length();
+          _mD.divideScalar(Math.max(len, 1e-6));
+          span(s.barrel, s.base, _mC.copy(s.base).addScaledVector(_mD, Math.min(s.len, len)));
+          span(s.rod, _mB, _mC.copy(_mB).addScaledVector(_mD, -Math.min(s.len, len)));
+        }
+      }
+    }
+    if (this.movers.length) {
+      for (const m of this.movers) {
+        const want = alive && fm.hookDown ? 1 : 0;
+        m.k += clamp(want - m.k, -dt / m.secs, dt / m.secs);
+        let a = smoothstep(0, 1, m.k) * m.maxDeg * DEG;
+        if (m.tip && a > 0 && fm.onGround) {
+          // the point rides on the ground, whatever the jet's attitude on its wheels
+          const p = (fm.groundPitch + fm.sus.p) * DEG;
+          const dy = m.tip.y - m.pivot.position.y, dz = m.tip.z - m.pivot.position.z;
+          const floor = (z: number) => -(this.ac.spec.gear.height - fm.sus.h) / Math.cos(p) + z * Math.tan(p) + 0.03;
+          for (let i = 0; i < 24 && a > 0; i++) {
+            const y = m.pivot.position.y + dy * Math.cos(a) - dz * Math.sin(a);
+            if (y >= floor(m.pivot.position.z + dy * Math.sin(a) + dz * Math.cos(a))) break;
+            a -= 1.5 * DEG;
+          }
+        }
+        m.pivot.quaternion.setFromAxisAngle(m.axis, Math.max(0, a));
+        for (const o of m.show) o.visible = m.k > 0.01;
+      }
+    }
+    if (this.inletMorphs.length) {
+      // the intake fronts: down with the gear and as the nose comes up, level at speed, up with the engines stopped
+      let want = 0;
+      if (alive && fm.fuelTotal > 0 && fm.engineOut.some((o) => !o) && fm.rpm.some((r) => r > 0.3 || fm.flapLive))
+        want = fm.gearPos > 0.5 ? 1 : smoothstep(4, 14, aoa) * (1 - smoothstep(0.9, 1.4, fm.mach));
+      this.inletK = this.inletK < 0 ? want : this.inletK + clamp(want - this.inletK, -dt / 1.5, dt / 1.5);
+      for (const m of this.inletMorphs) m.morphTargetInfluences![0] = this.inletK;
+    }
+  }
+
   /**
    * Variable exhaust nozzles. The engine control sets the nozzle area from the
    * engine state and hydraulic actuators drive the petals there at a limited
@@ -1345,8 +1459,9 @@ export class AirframeVisual {
       }
       let o = this.nozzleOpen[i] ?? -1;
       if (o < 0) o = target;
-      // hydraulic actuators: quick to start, rate-limited (about a second end to end)
-      o += clamp((target - o) * 4.5, -1.1, 1.1) * Math.min(dt, 0.1);
+      // hydraulic actuators: quick to start, rate-limited (about a second end to end, unless the jet says otherwise)
+      const rate = this.nozzles[i].swing ?? 1.1;
+      o += clamp((target - o) * 4.5, -rate, rate) * Math.min(dt, 0.1);
       this.nozzleOpen[i] = o;
     }
     // in the burner the control loop hunts a little around its setting

@@ -41,6 +41,17 @@ const note = (h: string, ...d: string[]): Note => ({ h, d });
 
 export const RELEASES: Release[] = [
   {
+    version: '7.21.0',
+    date: '2026-12-16',
+    air: {
+      title: 'A better F-15EX',
+      notes: [
+        improved('F-15EX Eagle II', "Reshaped to photos of the real jet: new fins, tail, engine nozzles, canopy, shoulders and fuel tanks, the Eagle II's own warning sensors, and a plain grey paint. Up close: panel lines, rivets, doors, labels, tail markings and a fitted-out cockpit. The landing gear stands and folds like the real one, the tailhook drops, the speedbrake shows its jack and the intakes tip down. The two pods under the intakes wear the jet's own paint."),
+        added('F-15EX: EAGLE CAMO skin', 'The old two-tone blue-grey camouflage is now a skin of its own, only for the F-15EX, first in the paint shop wraps. Prefer the old dark look? Pick a solid custom colour, #434548, in the paint shop. Saved custom paint jobs are kept.'),
+      ],
+    },
+  },
+  {
     version: '7.20.2',
     date: '2026-12-15',
     air: {

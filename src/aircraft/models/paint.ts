@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import type { AircraftType } from '../specs';
 
 export type PaintMode = 'factory' | 'solid' | 'wrap';
-export type WrapId = 'blackice' | 'inferno' | 'aurora' | 'galaxy' | 'raptor' | 'digital' | 'splinter' | 'tiger' | 'hex' | 'woodland' | 'arctic' | 'carbon' | 'chevron';
+export type WrapId = 'blackice' | 'inferno' | 'aurora' | 'galaxy' | 'raptor' | 'eagle' | 'digital' | 'splinter' | 'tiger' | 'hex' | 'woodland' | 'arctic' | 'carbon' | 'chevron';
 export type Finish = 'matte' | 'satin' | 'gloss' | 'metallic';
 
 export interface PaintConfig {
@@ -57,8 +57,10 @@ export const SOLID_COLORS: [string, string][] = [
   ['LIME', '#8cc63f'],
 ];
 
-/** full: the whole-jet art style drawn by the skin shader (3 Black Ice, 4 Inferno, 5 Aurora, 6 Galaxy, 7 Raptor camo). */
-export const WRAPS: { id: WrapId; name: string; a: string; b: string; tileM: number; full?: number }[] = [
+/** full: the whole-jet art style drawn by the skin shader (3 Black Ice, 4 Inferno, 5 Aurora, 6 Galaxy, 7 Raptor camo, 8 Eagle camo). only: the one jet that can wear it. */
+export const WRAPS: { id: WrapId; name: string; a: string; b: string; tileM: number; full?: number; only?: AircraftType }[] = [
+  // the F-15EX's own two blue-greys, on the F-15EX alone
+  { id: 'eagle', name: 'EAGLE CAMO', a: '#7e8b96', b: '#5f6e7b', tileM: 6, full: 8, only: 'F15EX' },
   { id: 'blackice', name: 'BLACK ICE', a: '#020405', b: '#2ec4d4', tileM: 5, full: 3 },
   { id: 'inferno', name: 'INFERNO', a: '#0d0706', b: '#ff5a14', tileM: 5, full: 4 },
   { id: 'aurora', name: 'AURORA', a: '#050d24', b: '#2effa8', tileM: 6, full: 5 },
@@ -74,6 +76,11 @@ export const WRAPS: { id: WrapId; name: string; a: string; b: string; tileM: num
   { id: 'carbon', name: 'CARBON', a: '#1d1f22', b: '#3b3f44', tileM: 0.5 },
   { id: 'chevron', name: 'CHEVRON', a: '#d9dcdf', b: '#b3222a', tileM: 3 },
 ];
+
+/** The wraps a jet can wear: all but the ones that belong to another jet. */
+export function wrapsFor(t: AircraftType): typeof WRAPS {
+  return WRAPS.filter((w) => !w.only || w.only === t);
+}
 
 export const FINISHES: [Finish, string][] = [
   ['matte', 'MATTE'],
@@ -276,6 +283,7 @@ function drawMask(id: WrapId, g: CanvasRenderingContext2D): void {
       }
       break;
     }
+    case 'eagle':
     case 'raptor': {
       // (the shader draws the real thing in 3D; this is the swatch) irregular patches from a
       // warped, tileable value noise, cut at a level that leaves a little under half of it dark
@@ -706,7 +714,7 @@ export function randomPaint(): PaintConfig {
     const c = pick(SOLID_COLORS)[1];
     return { mode: 'solid', color: c, color2: c, wrap: 'digital', finish, brightness };
   }
-  const w = pick(WRAPS);
+  const w = pick(WRAPS.filter((x) => !x.only));
   // half the wraps keep their own colours, the rest get a random pair
   const own = w.full || Math.random() < 0.5;
   const a = own ? w.a : pick(SOLID_COLORS)[1];

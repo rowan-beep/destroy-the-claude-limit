@@ -106,8 +106,10 @@ export function wingPanels(secs: WingStation[], cuts: CutDef[], opt: Partial<Win
       });
       const s0 = stationAt(secs, a);
       const s1 = stationAt(secs, b);
-      const h0 = new THREE.Vector3(a, s0.y ?? 0, c.hinge(a));
-      const h1 = new THREE.Vector3(b, s1.y ?? 0, c.hinge(b));
+      // (the hinge line follows the wing down where its trailing edge hangs low)
+      const low = (x: number, w: { le: number; te: number }) => (opt.washDrop ? (opt.washDrop(x) / 0.7) * Math.max(0, (c.hinge(x) - w.le) / (w.te - w.le) - 0.3) : 0);
+      const h0 = new THREE.Vector3(a, (s0.y ?? 0) - low(a, s0), c.hinge(a));
+      const h1 = new THREE.Vector3(b, (s1.y ?? 0) - low(b, s1), c.hinge(b));
       moving.push({ geo, hinge: h0, axis: h1.sub(h0).normalize(), kind: c.kind, maxDeg: c.maxDeg });
     }
   }

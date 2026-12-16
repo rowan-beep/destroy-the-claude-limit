@@ -1,4 +1,4 @@
-// F-15EX Eagle II: 19.43 m long, 13.05 m span, 5.63 m tall.
+// F-15EX Eagle II: 19.45 m long, 13.05 m span, 5.63 m tall.
 // Two-seat cockpit under a big bubble canopy, raked rectangular intakes with
 // the fuselage sides behind them carrying conformal fuel tanks, 45-degree
 // cropped delta wing, twin fins on tail booms, dog-toothed stabilators and
@@ -10,10 +10,12 @@ import { addPilot } from './pilot';
 import { Section } from './builder';
 import {
   P2, loftProfile, keyedProfile, stations, mergeStations, wing, WingStation, finMatrix, both, mirror, join, stamp, lathe, rrect, ring, mirrorHalf,
-  Livery, skinMaterial, line, rivets, weather, prng, roundel, LINE, LINE_LIGHT, deform, sstep, curve, crSeg, offsetLoop, colorize,
+  strip, Livery, skinMaterial, barePaint, line, rivets, weather, prng, roundel, LINE, LINE_LIGHT, deform, sstep, curve, crSeg, offsetLoop, colorize,
 } from './kit';
 import { intake, partMaterials, blade, probe, formationStrip } from './parts';
 import { nozzleF15EX } from './nozzles';
+import { paintDetails, buildDetails, finShield } from './f15exDetails';
+import { gearDoor, unitRod } from './gear';
 import { buildCanopy, buildGearSet, wingPanels, finPanels, sectionsFromProfile } from './common';
 
 /** 12 points on a circle (bottom centre -> top centre, right half). */
@@ -44,23 +46,23 @@ function split(pts: P2[], i: number, ts: number[]): P2[] {
 
 // intake trunk walls (body frame, at the true station z): inner and outer x, top and bottom y,
 // corner radius. The intake's movable capsule, from the top lip back to its hinge over the cowl lip
-// (z -1.95), is a straight box: its side plates parallel, 0.8 m apart, its top corners crisp. Behind
+// (z -2.3), is nearly a straight box: its side plates 0.8 m apart, the outer one flaring 4 cm, its top corners crisp. Behind
 // it the fixed trunk's outer wall steps out toward the wing glove (the three-view's top view has it
 // ~1.8 m out by z -1.5, where the conformal tank covers it), the inner wall closes onto the fuselage
 // side (the boundary-layer gap ends just behind the cowl lip) and the bottom starts at the cowl lip.
-const T_IN = curve([[-4.2, 0.69], [-1.95, 0.69], [-1.5, 0.535], [-0.9, 0.58], [0.4, 0.62], [1.6, 0.66]]);
-const T_OUT = curve([[-4.2, 1.49], [-1.95, 1.49], [-1.5, 1.755], [-1.2, 1.819], [-0.9, 1.84], [0.4, 1.91], [1.6, 1.91]]);
-// (behind the cowl the top stays up near the capsule's height back to the wing root: falling away to
-// 0.39 m there sank the deck beside the spine into a trough, 10 cm below the engine bays behind it)
-const T_TOP = curve([[-4.2, 0.71], [-4.0, 0.7], [-3.6, 0.672], [-3.2, 0.656], [-2.75, 0.65], [-1.9, 0.64], [-0.9, 0.622], [0.4, 0.578], [1.6, 0.53]]);
-const T_BOT = curve([[-1.9, -0.65], [-1.4, -0.665], [-0.9, -0.7], [0.4, -0.81], [1.6, -0.79]]);
+const T_IN = curve([[-4.4, 0.69], [-2.3, 0.69], [-1.76, 0.64], [-1.3, 0.57], [-0.8, 0.55], [0.4, 0.62], [1.6, 0.66]]);
+// (the trunk's outer wall runs straight back: the pointed shoulder fairing (gloveSection) and the conformal
+// tank lie outside it, as on the jet)
+const T_OUT = curve([[-4.4, 1.49], [-3.6, 1.51], [-3, 1.53], [-2.6, 1.53], [-2.25, 1.505], [-1.9, 1.5], [-0.9, 1.5], [0.4, 1.54], [1.6, 1.6]]);
+// (level with the wing's root back to the wing: read off photos of the jet with the camera solved, the deck
+// beside the spine is 0.58-0.64 m up from z -1.7 to 0.4)
+const T_TOP = curve([[-4.4, 0.526], [-4.1, 0.541], [-3.5, 0.571], [-2.9, 0.601], [-2.4, 0.626], [-1.9, 0.64], [-0.9, 0.637], [0.4, 0.612], [1.6, 0.575]]);
+const T_BOT = curve([[-2.32, -0.65], [-2.2, -0.677], [-2, -0.712], [-1.7, -0.748], [-1.4, -0.773], [-0.9, -0.79], [0.4, -0.812], [1.6, -0.8]]);
 const T_R = curve([[-4.1, 0.12], [-2.75, 0.15], [-0.9, 0.2], [1.6, 0.22]]);
-// the trunk's own corner radii: the top corner a crisp chine along the intake capsule, rounding off
-// behind the cowl lip into the soft shoulder the wing root and the body wrap (a crisp corner all the
-// way back drew a long straight edge down the jet's back and made it read as a box), the mouth's
-// rounded lower corners at the cowl lip growing into the trunk's rounded corners behind
-const T_RT = curve([[-4.2, 0.03], [-2.7, 0.035], [-1.9, 0.045], [-1.4, 0.09], [-0.9, 0.15], [-0.3, 0.19], [0.4, 0.2], [1.6, 0.22]]);
-const T_RB = curve([[-1.9, 0.11], [-1.2, 0.17], [-0.9, 0.2], [1.6, 0.22]]);
+// the trunk's own corner radii: the top corner crisp along the intake capsule and, behind it, flush under the
+// shoulder fairing; the mouth's rounded lower corners growing into the trunk's behind
+const T_RT = curve([[-4.2, 0.03], [-2.7, 0.035], [1.6, 0.035]]);
+const T_RB = curve([[-2.32, 0.11], [-1.5, 0.17], [-0.9, 0.2], [1.6, 0.22]]);
 
 /** A rounded rectangle with its own corner radius on top and underneath (from the bottom-right corner, CCW). */
 function rrect2(cx: number, cy: number, hw: number, hh: number, rTop: number, rBot: number, sub = 4): P2[] {
@@ -98,21 +100,6 @@ function deck(z: number, xFoot: number): P2[] {
   const top = T_TOP(z);
   const edge: P2 = [0.8, top + 0.004], foot: P2 = [xFoot, top + 0.03];
   return [[0.87, top - 0.03], [0.83, top - 0.012], edge, [edge[0] + (foot[0] - edge[0]) * 0.7, edge[1] + (foot[1] - edge[1]) * 0.7 - 0.002], foot];
-}
-
-/**
- * Where the body takes over the intake trunks (from the wing root back): points
- * 7-10 of a body section round the trunk's top outer corner and along its top,
- * just outside it (a bigger shell, 5 cm out, rose out of the trunk's corner as
- * a ridge with a bump where it met the deck), then on towards the spine's `foot`.
- */
-function wrap(z: number, foot: P2): P2[] {
-  const r = T_R(z), cx = T_OUT(z) - r, cy = T_TOP(z) - r, o = r + 0.012;
-  const at = (deg: number): P2 => [cx + o * Math.cos((deg * Math.PI) / 180), cy + o * Math.sin((deg * Math.PI) / 180)];
-  const edge: P2 = [cx - 0.08, T_TOP(z) + 0.012];
-  // (the deck crowned a little between the trunk's edge and the spine: a straight line between them read
-  // as a hollow next to the round spine)
-  return [at(15), at(60), edge, [(edge[0] + foot[0]) / 2, (edge[1] + foot[1]) / 2 + 0.014]];
 }
 
 /**
@@ -169,7 +156,7 @@ function trunkLoop(z: number): P2[] {
 /** the intake lips' thickness */
 const INTAKE_LIP = 0.022;
 /** the duct: its length from the cowl lip to the engine's fan, the fan (trunk frame), and how far down it keeps the mouth's shape */
-const DUCT_DEPTH = 3.4;
+const DUCT_DEPTH = 3.82;
 const FAN = { cx: 0.95, cy: 0.0, r: 0.43 };
 const DUCT_STRAIGHT = 0.4;
 
@@ -186,8 +173,8 @@ function ductRing(u: number, zb: number, inner0: P2[]): P2[] {
   const fade = Math.max(0, 1 - (zb - INTAKE_MOUTH) / INTAKE_FADE);
   const v = Math.min(1, Math.max(0, (u - DUCT_STRAIGHT) / (1 - DUCT_STRAIGHT)));
   const m = v * v * (3 - 2 * v);
-  // the walls: the lip at the mouth, 4 cm a little further in
-  const w = INTAKE_LIP + 0.018 * Math.min(1, u / 0.12);
+  // the walls: the lip at the mouth, 7 cm a little further in (the 3D model's plates are 8 cm thick)
+  const w = INTAKE_LIP + 0.048 * Math.min(1, u / 0.16);
   // (each point keeps its bearing from the mouth's centre)
   const cx = (MW.x0 + MW.x1) / 2, cy = (MW.y0 + MW.y1) / 2;
   return inner0.map(([x0, y0]) => {
@@ -219,12 +206,52 @@ function trunkGeometry(): { skin: THREE.BufferGeometry; duct: THREE.BufferGeomet
     rakeFade: INTAKE_FADE,
     exactLoop: true,
     ductRings: 40,
-    // (the F-15's intakes are painted white inside: light at the lips, the shade closing in deeper down)
+    // (light at the lips, the shade closing in deeper down; the lining's own grey is intakeDuctMaterial's)
     ductShade: { k0: 0.6, fall: 2.3, floor: 0.012 },
     ductShadeRaked: true,
     ductRing,
   });
   return { ...t, fan: fanGeometry() };
+}
+
+/**
+ * The intakes' fronts tilt: the whole mouth turns nose-down about a hinge low on its side, 10 degrees on the 3D
+ * model, so the air meets it straight when the jet is slow or its nose is high. Here that is a morph target on
+ * everything that belongs to the front of the trunk (its skin, duct and ramp, and the small parts standing on
+ * it), fading out over the 35 cm round the hinge where the real one slides into the fixed part.
+ */
+const INLET = { y: -0.36, z: -2.29, deg: 10 };
+function tiltIntakes(v: AirframeVisual, trunk: Set<THREE.Object3D>): void {
+  const s = Math.sin((INLET.deg * Math.PI) / 180), c = Math.cos((INLET.deg * Math.PI) / 180);
+  for (const o of [...v.body.children]) {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh || !m.geometry || m.geometry.morphAttributes.position) continue;
+    const own = trunk.has(m);
+    // (the big painted skins beside it stay put: only the trunk's own parts and small details go along)
+    if (!own && !m.userData.detail) continue;
+    const p = m.geometry.getAttribute('position') as THREE.BufferAttribute, n = m.geometry.getAttribute('normal') as THREE.BufferAttribute | undefined;
+    const dp = new Float32Array(p.count * 3), dn = new Float32Array(p.count * 3);
+    let any = false;
+    for (let i = 0; i < p.count; i++) {
+      const x = Math.abs(p.getX(i)), y = p.getY(i), z = p.getZ(i);
+      const w = sstep(INLET.z + 0.15, INLET.z - 0.2, z);
+      if (w <= 0 || (!own && (x < 0.68 || x > 1.56 || y < -0.75 || y > 0.7))) continue;
+      any = true;
+      const dy = y - INLET.y, dz = z - INLET.z;
+      dp[i * 3 + 1] = w * (dy * c + dz * s - dy);
+      dp[i * 3 + 2] = w * (dz * c - dy * s - dz);
+      if (!n) continue;
+      const ny = n.getY(i), nz = n.getZ(i);
+      dn[i * 3 + 1] = w * (ny * c + nz * s - ny);
+      dn[i * 3 + 2] = w * (nz * c - ny * s - nz);
+    }
+    if (!any) continue;
+    m.geometry.morphAttributes.position = [new THREE.BufferAttribute(dp, 3)];
+    if (n) m.geometry.morphAttributes.normal = [new THREE.BufferAttribute(dn, 3)];
+    m.geometry.morphTargetsRelative = true;
+    m.updateMorphTargets();
+    v.inletMorphs.push(m);
+  }
 }
 
 /**
@@ -420,7 +447,7 @@ function rampGeometry(): THREE.BufferGeometry {
   for (let i = 0; i <= N; i++) {
     const u = i / N;
     const Z = z0 + u * 2.7;
-    const y = MW.y1 - INTAKE_LIP - 0.012 - (u < 0.4 ? u * 0.16 : 0.064 + (u - 0.4) * 0.53);
+    const y = MW.y1 - INTAKE_LIP - 0.012 - (u < 0.4 ? u * 0.34 : 0.136 + (u - 0.4) * 0.5);
     const [xi, xo] = ductWallsAt(ductLoopAt(stationAt(Z, y)), y);
     const k = 0.5 * Math.pow(1 - u, 1.7) + 0.02;
     for (const x of [xi + 0.006, xo - 0.006]) {
@@ -440,135 +467,140 @@ function rampGeometry(): THREE.BufferGeometry {
   return rg;
 }
 
-// Conformal fuel tanks: a long fairing over each trunk's outer side, from the glove line under the trunk's
-// top corner down to the trunk's bottom (side photos: the tank's top edge runs level ~0.5 m up, its bottom
-// ~0.55 m down), bulging ~0.2-0.6 m out of the trunk wall (from below and head-on its outer side is ~2.1 m
-// out). The nose is a soft wedge faired into the trunk side behind the intake capsule: its tip at the top
-// (z -2.85), its front edge raked back and down to the bottom ~0.9 m further aft, its plan rounded. Under
-// the wing the top runs inside the wing (on the wing's chord plane, read off WING so it follows the wing)
-// and ahead of the wing's root it rises to the glove line. The tail tapers up and in along the nacelle to
-// the boom, ending ahead of the stabilator.
-const CFT_TIP = -2.85;
-const CFT_END = 5.5;
-/** the wing's leading edge z and chord-plane y at span x (linear between the WING stations) */
-function wingAt(x: number): { le: number; y: number } {
-  const w = WING;
-  let i = 0;
-  while (i < w.length - 2 && w[i + 1].x < x) i++;
-  const t = Math.min(1, Math.max(0, (x - w[i].x) / (w[i + 1].x - w[i].x)));
-  return { le: w[i].le + (w[i + 1].le - w[i].le) * t, y: (w[i].y ?? 0) + ((w[i + 1].y ?? 0) - (w[i].y ?? 0)) * t };
+// The shoulder fairing ("glove") outside each trunk's top: a long pointed cone that starts beside the intake's
+// hinge (its tip at z -2.87, 0.4 m up), swells back over the conformal tank and runs into the wing's leading
+// edge. The gun's port opens in the right one's nose. (Photos of the F-15EX; a camera solved on one of them
+// puts the tip at z -2.86 and the port at z -2.05, 0.44 up.)
+const GLOVE_Z0 = -2.87, GLOVE_Z1 = 1.0;
+const GLOVE_X = curve([[-2.87, 1.5], [-2.8, 1.57], [-2.6, 1.655], [-2.4, 1.72], [-2, 1.81], [-1.6, 1.88], [-1.2, 1.93], [-0.8, 1.965], [-0.4, 2.0], [0, 2.01], [0.5, 1.98], [1.0, 1.9]]);
+/** its section at z (CCW): the underside (inside the tank's top), the rounded outer edge, the top in to the trunk */
+function gloveSection(z: number): P2[] {
+  const xo = GLOVE_X(z), xi = 1.42, yc = 0.405;
+  const k = sstep(GLOVE_Z0 - 0.02, GLOVE_Z0 + 0.5, z);
+  // where it meets the trunk: from the tip's height up to the trunk's top, then just flush with it
+  const yw = yc + 0.01 + (T_TOP(z) + 0.003 - yc - 0.01) * sstep(GLOVE_Z0, -1.75, z) - 0.05 * sstep(0.45, 1.0, z);
+  const top: P2[] = [0.04, 0.14, 0.32, 0.58, 0.85].map((f) => [xo - (xo - 1.47) * f, yc + (yw - yc) * Math.pow(1 - (1 - f) * (1 - f), 0.68)] as P2);
+  return [[xi, yc - 0.15 * k - 0.005], [xo - 0.09, yc - 0.15 * k - 0.004], [xo - 0.025, yc - 0.09 * k - 0.002], [xo, yc], ...top, [1.47, yw], [xi, yw - 0.02]];
 }
-const CFT_BOT = curve([[-1.9, -0.52], [-0.6, -0.57], [1.2, -0.61], [2.6, -0.59], [3.5, -0.5], [4.4, -0.33], [5.1, -0.12]]);
-/** the tank's outer side */
-const CFT_X = curve([[-2.0, 2.05], [-1.0, 2.1], [2.8, 2.12], [3.6, 2.06], [4.4, 1.94], [5.0, 1.84], [5.5, 1.76]]);
-/** the trunk (and, aft, the nacelle) side the tank lies on, a little inside it */
-const CFT_WALL = (z: number) => (z < 0.4 ? T_OUT(z) : curve([[0.4, 1.9], [2.4, 1.92], [3.3, 1.92], [4.4, 1.77], [5.5, 1.6]])(z)) - 0.035;
-/** a quarter superellipse closing toward an end: 0 at the end, 1 a length `len` away */
-const closeEnd = (d: number, len: number, p: number) => (d <= 0 ? 0 : d >= len ? 1 : Math.pow(1 - Math.pow(1 - d / len, p), 1 / p));
-/**
- * The tank's top at z: `wall`, where it tucks under the trunk's rounded top corner (at `xTop`, inside it),
- * and `shoulder`, the crease along its upper outer edge (the tank's top line seen from the side). Ahead of
- * the wing the top runs just under the trunk's top and the crease ~0.5 m up (the side photos), the top
- * sloping down outboard as the glove does; toward the wing the crease comes down onto the wing's leading
- * edge where it meets the tank's side, and the top at the trunk sinks into the wing behind the root, so the
- * tank fairs into the wing (its top inside the wing from there back: on its chord plane, read off WING).
- */
-function cftTop(z: number): { wall: number; shoulder: number; xTop: number } {
-  const xw = CFT_WALL(z);
-  const root = wingAt(xw + 0.035), tip = wingAt(CFT_X(z));
-  const yUnder = Math.min(root.y, tip.y) - 0.012;
-  const top = T_TOP(z), rt = z < 0.4 ? T_RT(z) : T_R(z);
-  const yGl = top - 0.03 - 0.09 * (1 - sstep(CFT_TIP, CFT_TIP + 0.8, z));
-  const wall = yGl + (yUnder + 0.03 - yGl) * sstep(root.le - 0.15, root.le + 2.2, z);
-  const crease = Math.max(0.46, top - 0.14);
-  const shoulder = Math.min(wall - 0.03, crease + (yUnder - crease) * sstep(tip.le - 0.9, tip.le + 0.05, z));
-  // (inside the trunk's corner: its centre is rt in from the wall and down from the top)
-  const xTop = Math.min(xw, (z < 0.4 ? T_OUT(z) : xw + 0.035) - 0.75 * rt);
-  return { wall, shoulder, xTop };
-}
-/** the tank's top line seen from the side (its upper outer crease) */
-const CFT_TOP = (z: number) => cftTop(z).shoulder;
-/** the tank's section at z: a closed loop (CCW), from its foot on the wall round the bottom, up the outer side, over the top back to the wall, then down inside the wall */
+const GLOVE_SUB = [1, 2, 2, 2, 2, 2, 2, 2, 2, 1, 1];
+
+// Conformal fuel tanks on each trunk's outer side, under the shoulder fairing and the wing: a wedge of a nose
+// behind the intake capsule (tip z -2.87), full depth from z -1.4, the outer side leaning out to 2.1 m, and a
+// long tail that runs on under the tail boom and closes in a point at z 7.1. (The old ones stopped at 5.5 and
+// were 0.2 m shallower. On a photo with its camera solved the tail's point is at z 7.0, 0.27 m down, the nose
+// at -2.86, the bottom 0.73 m down at z 5.)
+const CFT_TIP = -2.87;
+const CFT_END = 7.1;
+const CFT_BOT = curve([[-2.87, 0.25], [-2.8, 0.17], [-2.6, -0.07], [-2.4, -0.3], [-2.2, -0.48], [-2, -0.6], [-1.6, -0.705], [-1.2, -0.77], [-0.4, -0.808], [1.2, -0.825], [3, -0.81], [4, -0.782], [4.8, -0.729], [5.6, -0.657], [6.2, -0.574], [6.6, -0.466], [6.9, -0.348], [7.1, -0.28]]);
+/** the tank's outer side (its widest, about halfway up) */
+const CFT_X = curve([[-2.87, 1.49], [-2.8, 1.56], [-2.6, 1.64], [-2.4, 1.72], [-2, 1.84], [-1.6, 1.94], [-1.2, 2.01], [-0.8, 2.045], [0, 2.08], [0.8, 2.1], [2, 2.1], [3.2, 2.08], [4.4, 2.05], [5.2, 2.003], [6, 1.945], [6.6, 1.9], [7.1, 1.78]]);
+/** its top, inside the shoulder fairing and the wing, then along the boom's side */
+const CFT_TOP = curve([[-2.87, 0.3], [-2.4, 0.31], [0, 0.31], [1, 0.26], [3.4, 0.22], [4.1, 0.12], [4.5, -0.04], [5, -0.2], [5.5, -0.25], [7.1, -0.275]]);
+/** inside the trunk and, aft, the nacelle */
+const CFT_WALL = curve([[-2.87, 1.44], [-1.9, 1.43], [3.5, 1.42], [5.2, 1.22], [7.1, 1.2]]);
+/** its lower corner: a big soft round at the front, tighter aft (the 3D model) */
+const CFT_R = curve([[-2.87, 0.36], [-1.5, 0.32], [-0.8, 0.28], [1, 0.26], [4, 0.25], [5, 0.19], [5.7, 0.14], [7.1, 0.11]]);
+/** the tank's section at z (CCW): the flat bottom, the rounded lower corner, the side, the top back to the wall */
 function cftSection(z: number): P2[] {
-  const xw = CFT_WALL(z);
-  const { wall: yt, shoulder: ytOut, xTop } = cftTop(z);
-  // nose and tail: the depth closes up toward the top (the nose's front edge raked back from the tip at the
-  // top) and the bulge in toward the wall, about as fast as the depth near the tip (sections there as wide
-  // as deep: a rounded wedge, no blade and no overhanging brow), the tail long and tapering
-  // (the nose a wedge with straight edges: its depth and its width both close linearly toward the tip,
-  // so its front and sides are flat raked faces, not a rounded blob)
-  // (the nose grows out of the trunk side tangentially and reaches its full width with no edge where the
-  // flat side begins: a linear wedge left a vertical crease there, and a crisp upper edge stood out
-  // over the trunk side like a shelf)
-  const kn = sstep(0, 1.1, z - CFT_TIP);
-  const kh = kn * closeEnd(CFT_END - z, 1.6, 1.5);
-  const kw = sstep(0, 1.9, z - CFT_TIP) * closeEnd(CFT_END - z, 0.7, 1.8);
-  const yb = yt - (yt - CFT_BOT(z)) * Math.max(kh, 0.004);
-  // the outer face is laid out from the intake capsule's side, so it runs on smoothly where the trunk
-  // wall under the tank steps out behind the capsule
-  const outer = CFT_XW0 + (CFT_X(z) - CFT_XW0) * Math.max(kw, 0.004);
-  const w = Math.max(0.004, outer - xw);
-  const h = yt - yb;
-  const yo = Math.min(ytOut, yt - 0.03 * kh);
-  const X = (f: number) => xw + w * f;
-  // a flat bottom with a rounded corner, a straight (barely leaning) outer face, a well rounded upper
-  // edge (the tank's top line in the side photos) and the top running in to the trunk wall
-  const rc = Math.max(0.004, Math.min(0.11, w * 0.35, (yo - yb) * 0.3));
-  const cx = X(1.0) - rc, cy = yo - rc;
-  const arc = [0, 30, 60, 90].map((d) => [cx + rc * Math.cos((d * Math.PI) / 180), cy + rc * Math.sin((d * Math.PI) / 180)] as P2);
-  const pts: P2[] = [
-    [X(0), yb + h * 0.02],
-    [X(0.12), yb],
-    [X(0.8), yb],
-    [X(0.96), yb + h * 0.04],
-    [X(1.0), yb + h * 0.14],
-    [X(1.006), yb + (cy - yb) * 0.6],
-    ...arc,
-    [xTop, yt],
-    // down inside the trunk wall
-    [Math.min(xTop, xw - 0.03), yt - h * 0.35],
-    [xw - 0.03, yb + h * 0.3],
+  const xw = CFT_WALL(z), xo = CFT_X(z), yb = CFT_BOT(z), yt = Math.max(CFT_TOP(z), yb + 0.01);
+  const h = yt - yb, w = xo - xw;
+  const r = Math.max(0.002, Math.min(CFT_R(z), w * 0.54, h * 0.45));
+  const lean = 0.09 * Math.min(1, h);
+  return [
+    [xw, yb + 0.002], [xo - 1.8 * r, yb], [xo - 0.95 * r, yb + 0.08 * r], [xo - 0.38 * r, yb + 0.42 * r], [xo - 0.08 * r, yb + 1.05 * r],
+    [xo, yb + Math.max(0.5 * h, 1.15 * r)], [xo - lean * 0.45, yb + 0.8 * h], [xo - lean, yt], [xw, yt - 0.001],
   ];
-  return pts;
 }
-/** the intake capsule's side, where the tank's nose starts */
-const CFT_XW0 = T_OUT(CFT_TIP) - 0.035;
-/** samples per segment of cftSection's loop: plain straight runs, the arcs of the lower corner and the
- * rounded upper edge sampled more finely */
-const CFT_SUB = [1, 1, 2, 2, 1, 1, 2, 2, 2, 2, 1, 1, 1];
+/** samples per segment of cftSection's loop */
+const CFT_SUB = [2, 2, 3, 3, 2, 2, 2, 1, 2];
+
+/** The pods' mounts, front and rear (m along the jet), the same on both sides. */
+const MOUNT_Z0 = -2.17, MOUNT_Z1 = -0.51;
 
 /**
- * A pod under an intake (hero detail): body of revolution along z from z0 (nose) to z0 + len, radius r,
- * centred at (cx, cy); `nose` shapes the front (a rounded sensor head or a radome), a dark window over it.
+ * The two pods under the intakes and what they hang from (hero detail), off photos of F-15EXs at Kadena in 2026: side-on,
+ * from the front quarter and nearly head-on. Drawn round (cx, cy), nose at z0, `top` the trunk's flat bottom above.
+ * The left one: a targeting pod, its head a chisel with a dark window above and below the edge. The right one: a plain tube
+ * with a round nose, a pale joint near its rear and two pairs of yellow marks. Both hang from the same mount, mirrored: a
+ * thick rail under a wide wedge that fills the gap to the trunk. It is the right one's on the real jet; the player asked for
+ * the two to match (the real left one is a slim blade whose front edge leans forward going up: F-15EX 20-0004).
+ * Pods and mounts wear the jet's own paint, so they change with the skin (the player's choice; the real ones are dark grey
+ * and blue-grey). `trim` is what keeps its colour: the joint and the yellow marks.
+ * GUESS: the mount's rear end and the rail's width (hidden or in shadow in every photo).
  */
-function podGeometry(cx: number, cy: number, z0: number, len: number, r: number, kind: 'sniper' | 'nav'): { body: THREE.BufferGeometry; glass: THREE.BufferGeometry } {
-  const prof: P2[] =
-    kind === 'sniper'
-      ? [[0.001, z0], [r * 0.45, z0 + 0.02], [r * 0.78, z0 + 0.07], [r * 0.95, z0 + 0.15], [r, z0 + 0.27], [r, z0 + 0.45], [r * 1.03, z0 + 0.5], [r * 1.03, z0 + len - 0.5], [r, z0 + len - 0.45], [r * 0.82, z0 + len - 0.2], [r * 0.45, z0 + len - 0.05], [0.001, z0 + len]]
-      : [[0.001, z0], [r * 0.5, z0 + 0.03], [r * 0.82, z0 + 0.11], [r * 0.97, z0 + 0.24], [r, z0 + 0.4], [r, z0 + len - 0.4], [r * 0.85, z0 + len - 0.18], [r * 0.5, z0 + len - 0.04], [0.001, z0 + len]];
-  const body = lathe(prof, 20, cx, cy);
-  let glass: THREE.BufferGeometry;
-  if (kind === 'sniper') {
-    // the faceted window over the sensor head
-    glass = lathe([[0.001, z0 - 0.003], [r * 0.455, z0 + 0.017], [r * 0.785, z0 + 0.067], [r * 0.955, z0 + 0.15], [r * 1.006, z0 + 0.26]], 20, cx, cy);
-  } else {
-    // the navigation FLIR's square window high on the nose, above the terrain-following radar
-    glass = new THREE.BoxGeometry(r * 1.1, r * 0.75, 0.05);
-    glass.rotateX(0.35);
-    glass.translate(cx, cy + r * 0.55, z0 + 0.2);
+function podGeometry(kind: 'target' | 'tube', cx: number, cy: number, z0: number, len: number, r: number, top: number): { body: THREE.BufferGeometry; trim: THREE.BufferGeometry | null; glass: THREE.BufferGeometry | null } {
+  const tint = (g: THREE.BufferGeometry, c: [number, number, number]) => colorize(strip(g), (_p, o) => o.setRGB(...c));
+  const yt = top + 0.04;
+  // a plate hanging from the trunk: front and rear z at its top and its foot, half as thick as `w`, its ends rounded
+  const blade = (y1: number, y0: number, f1: number, f0: number, b1: number, b0: number, w: number) => {
+    const K = 16, at = (u: number, y: number) => {
+      const h = (y - y0) / (y1 - y0);
+      return THREE.MathUtils.lerp(THREE.MathUtils.lerp(f0, f1, h), THREE.MathUtils.lerp(b0, b1, h), u);
+    };
+    const pos: number[] = [], idx: number[] = [];
+    const us = Array.from({ length: K + 1 }, (_, k) => 0.5 - 0.5 * Math.cos((k / K) * Math.PI));
+    const ring = [...us.map((u) => [u, 1]), ...[...us].reverse().slice(1, -1).map((u) => [u, -1])];
+    for (const y of [y0, y1])
+      for (const [u, side] of ring) pos.push(cx + side * w * Math.pow(Math.max(0, 1 - Math.pow(Math.abs(u * 2 - 1), 7)), 0.5), y, at(u, y));
+    const n = ring.length;
+    for (let k = 0; k < n; k++) {
+      const a = k, b = (k + 1) % n;
+      idx.push(a, a + n, b, b, a + n, b + n);
+    }
+    for (let k = 1; k < n - 1; k++) idx.push(0, k, k + 1);
+    let g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setIndex(idx);
+    g = g.toNonIndexed();
+    g.computeVertexNormals();
+    return strip(g);
+  };
+  // (the mount stands at the same place on both sides, whichever pod is on it)
+  const yr = cy + r + 0.125;
+  const mount = [blade(yr, cy + r * 0.8, MOUNT_Z0 + 0.04, MOUNT_Z0, MOUNT_Z1 - 0.02, MOUNT_Z1, 0.11), blade(yt, yr - 0.004, MOUNT_Z0 + 0.28, MOUNT_Z0 + 0.12, MOUNT_Z1 - 0.16, MOUNT_Z1 - 0.06, 0.095)];
+  if (kind === 'target') {
+    const tail = lathe([[r, z0 + 0.27], [r, z0 + 0.5], [r * 1.03, z0 + 0.53], [r * 1.03, z0 + len - 0.5], [r, z0 + len - 0.45], [r * 0.82, z0 + len - 0.2], [r * 0.45, z0 + len - 0.05], [0.001, z0 + len]], 20, cx, cy);
+    // the head: square with its corners cut off, the top and the longer underside meeting in a level edge
+    const head = (from: number, to: number, grow: number) => loftProfile({
+      stations: stations(from, to, 6),
+      profile: (z) => {
+        const f = THREE.MathUtils.clamp((z - z0) / 0.2, 0, 1), e = 0.22 * r;
+        const hi = THREE.MathUtils.lerp(e + 0.006, 0.9 * r, Math.min(1, f * 1.6)) + grow, lo = THREE.MathUtils.lerp(e - 0.006, -0.9 * r, f) - grow;
+        return rrect2(cx, cy + (hi + lo) / 2, 0.86 * r + grow, (hi - lo) / 2, Math.min(0.4 * r, (hi - lo) * 0.4), Math.min(0.4 * r, (hi - lo) * 0.4), 2);
+      },
+      sub: 1, full: true, capStart: true, capEnd: true,
+    });
+    return {
+      body: join([strip(tail), strip(head(z0, z0 + 0.3, 0)), ...mount]),
+      trim: null,
+      glass: strip(head(z0 - 0.003, z0 + 0.15, 0.003)),
+    };
   }
-  return { body, glass };
+  const tube = lathe([[0.001, z0], [r * 0.3, z0 + 0.008], [r * 0.57, z0 + 0.031], [r * 0.79, z0 + 0.067], [r * 0.93, z0 + 0.112], [r * 0.99, z0 + 0.16], [r, z0 + 0.2], [r, z0 + 0.22], [r, z0 + 0.6], [r, z0 + 1.1], [r, z0 + len - 0.12], [r, z0 + len - 0.1], [r * 0.93, z0 + len - 0.03], [r * 0.8, z0 + len], [0.001, z0 + len]], 28, cx, cy);
+  const parts = [tint(lathe([[r - 0.001, z0 + 1.4], [r + 0.003, z0 + 1.403], [r + 0.003, z0 + 1.42], [r - 0.001, z0 + 1.423]], 28, cx, cy), [0.4, 0.41, 0.42])];
+  for (const z of [0.52, 1.32])
+    for (const y of [0.35, -0.3])
+      for (const sd of [-1, 1]) {
+        const a = Math.asin(y), m = new THREE.BoxGeometry(0.006, 0.035, 0.04);
+        m.rotateZ(a).translate(Math.cos(a) * r, Math.sin(a) * r, 0);
+        if (sd < 0) m.rotateY(Math.PI);
+        parts.push(tint(m.translate(cx, cy, z0 + z), [0.62, 0.5, 0.06]));
+      }
+  return { body: join([strip(tube), ...mount]), trim: join(parts), glass: null };
 }
 
 /**
- * The intake ducts' lining: painted white as on the jet, but a deep tunnel the sun hardly reaches (most
+ * The intake ducts' lining: grey like the factory paint (the player's choice; it was white), a deep tunnel the sun hardly reaches (most
  * direct light cut, as in the nozzles), so it greys and darkens toward the fan. One per page, its own
  * shader key.
  */
 let DUCT_MAT: THREE.MeshStandardMaterial | null = null;
 function intakeDuctMaterial(): THREE.MeshStandardMaterial {
   if (DUCT_MAT) return DUCT_MAT;
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, metalness: 0.08, side: THREE.DoubleSide });
+  // (the shade at the lips is 0.6, so this makes them two thirds as light as the factory grey: open to the sky, the
+  // full grey still read as white)
+  const grey = new THREE.Color(F15_GREY).multiplyScalar(0.65 / 0.6);
+  const m = new THREE.MeshStandardMaterial({ color: grey, vertexColors: true, roughness: 0.78, metalness: 0.08, side: THREE.DoubleSide });
   m.onBeforeCompile = (sh) => {
     sh.fragmentShader = sh.fragmentShader.replace(
       '#include <lights_fragment_end>',
@@ -595,20 +627,19 @@ function intakeDuctMaterial(): THREE.MeshStandardMaterial {
 // over the trunks (deck() above) and up the dorsal spine: 7-8 the trunk's top
 // corner, 9 the deck's outer edge, 10 the middle of the deck, 11 the foot of
 // the spine, 12 its side, 13-14 its top; from the wing root back the body
-// wraps the trunks whole (wrap() above: 7-8 the side and the top corner).
+// wraps the trunks whole (7-8 the side and the top corner, under the shoulder fairing).
 // The radome is long and drooped: round at its base, flatter and wider than
-// tall toward the tip (in plan it is a full ogive, 0.6 m across 0.5 m behind the
-// tip where it is only 0.36 m deep, as on the three-view and the photos from
-// above), the tip below the centre line of the base.
+// tall toward the tip (0.49 m across and 0.43 deep 0.5 m behind the
+// tip: the depth off a side photo with its camera solved, the width off the 3D model
+// the player chose), the tip below the centre line of the base.
 const fwd = (pts: P2[]) => split(pts, 8, [0.06, 0.16, 0.3]);
-const aft = (pts: P2[]) => split(split(pts, 10, [0.5]), 9, [1 / 3, 2 / 3]);
 const BODY = keyedProfile([
   { z: -9.86, pts: fwd(circ(0.012, -0.13)) },
-  { z: -9.66, pts: fwd(oval(0.17, -0.112, 0.07, 0.07)) },
-  { z: -9.36, pts: fwd(oval(0.3, -0.075, 0.18, 0.18)) },
-  { z: -8.86, pts: fwd(oval(0.425, -0.04, 0.325, 0.325)) },
-  { z: -8.36, pts: fwd(oval(0.5, 0.02, 0.415, 0.475, 2.05, 2.0)) },
-  { z: -7.86, pts: fwd(oval(0.556, 0.07, 0.495, 0.58, 2.1, 2.0)) },
+  { z: -9.66, pts: fwd(oval(0.138, -0.11, 0.105, 0.105)) },
+  { z: -9.36, pts: fwd(oval(0.245, -0.08, 0.215, 0.215)) },
+  { z: -8.86, pts: fwd(oval(0.378, -0.035, 0.36, 0.36)) },
+  { z: -8.36, pts: fwd(oval(0.474, 0.015, 0.455, 0.465, 2.05, 2.0)) },
+  { z: -7.86, pts: fwd(oval(0.542, 0.07, 0.52, 0.565, 2.1, 2.0)) },
   // radome joint: widest a little above its centre, the lower half an ellipse (head-on the real one
   // narrows below as the forebody does)
   { z: -7.24, pts: fwd(oval(0.6, 0.14, 0.55, 0.68, 2.15, 2.0)) },
@@ -631,46 +662,53 @@ const BODY = keyedProfile([
   { z: -5.75, pts: fwd([[0, -0.552], [0.196, -0.508], [0.39, -0.363], [0.526, -0.159], [0.609, 0.094], [0.632, 0.278], [0.633, 0.497], [0.622, 0.637], [0.581, 0.753], [0.444, 0.851], [0.349, 0.785], [0, 0.7]]) },
   { z: -5.0, pts: fwd([[0, -0.556], [0.196, -0.512], [0.391, -0.364], [0.526, -0.157], [0.61, 0.1], [0.633, 0.287], [0.634, 0.523], [0.624, 0.669], [0.584, 0.786], [0.477, 0.876], [0.382, 0.54], [0, 0.4]]) },
   { z: -4.35, pts: fwd([[0, -0.562], [0.196, -0.517], [0.391, -0.367], [0.526, -0.156], [0.61, 0.106], [0.633, 0.296], [0.634, 0.539], [0.624, 0.689], [0.584, 0.811], [0.492, 0.896], [0.397, 0.56], [0, 0.42]]) },
-  // at the intakes' top lip the side starts to tuck in under the shoulder
-  { z: -4.12, pts: fwd([[0, -0.564], [0.24, -0.54], [0.39, -0.46], [0.47, -0.34], [0.53, -0.12], [0.57, 0.119], [0.605, 0.4], [0.632, 0.62], [0.6, 0.78], [0.499, 0.913], [0.404, 0.66], [0, 0.47]]) },
-  // between the intakes the lower fuselage tucks in (the boundary-layer gap),
-  // the shoulder overhangs the intake tops and the rear cockpit's walls rise
-  { z: -3.9, pts: fwd([[0, -0.565], [0.28, -0.562], [0.42, -0.53], [0.49, -0.41], [0.5, -0.12], [0.5, 0.2], [0.515, 0.5], [0.7, 0.713], [0.63, 0.79], [0.513, 0.929], [0.411, 0.7], [0, 0.52]]) },
-  { z: -3.0, pts: fwd([[0, -0.58], [0.28, -0.577], [0.42, -0.545], [0.49, -0.42], [0.5, -0.12], [0.5, 0.2], [0.515, 0.5], [0.77, 0.652], [0.66, 0.72], [0.532, 0.989], [0.45, 0.8], [0, 0.6]]) },
+  { z: -4.12, pts: fwd([[0, -0.567], [0.2, -0.528], [0.402, -0.4], [0.52, -0.205], [0.606, 0.02], [0.633, 0.2], [0.64, 0.42], [0.632, 0.62], [0.6, 0.78], [0.499, 0.913], [0.404, 0.66], [0, 0.47]]) },
+  // between the intakes the forebody runs on as the same rounded egg, a little slimmer (the 3D model: it used to
+  // square off into a box here, 10 cm out at the bottom corners), the shoulder overhanging the intake tops and the
+  // rear cockpit's walls rising
+  { z: -3.9, pts: fwd([[0, -0.572], [0.2, -0.53], [0.403, -0.4], [0.52, -0.205], [0.604, 0.02], [0.628, 0.2], [0.632, 0.42], [0.64, 0.58], [0.605, 0.73], [0.5, 0.925], [0.4, 0.7], [0, 0.52]]) },
+  { z: -3.0, pts: fwd([[0, -0.591], [0.2, -0.553], [0.405, -0.4], [0.518, -0.2], [0.59, 0.02], [0.606, 0.2], [0.606, 0.45], [0.7, 0.605], [0.58, 0.72], [0.437, 0.99], [0.36, 0.8], [0, 0.6]]) },
   // the rear cockpit's side comes down smoothly onto the trunk tops, meeting them in a soft valley at
   // x ~0.75, y ~0.68 (user3), the deck then spreading out of it flush (a ledge still 5 cm up here dropped
   // onto the deck in an S: a bump behind the canopy; a ledge pushed out to 0.78 here, from 0.66 at z -3,
   // read as an S-shaped ridge behind the rear cockpit)
-  { z: -2.6, pts: [[0, -0.593], [0.28, -0.59], [0.42, -0.558], [0.49, -0.433], [0.5, -0.12], [0.5, 0.2], [0.519, 0.5], [0.79, 0.635], [0.715, 0.683], [0.69, 0.703], [0.668, 0.73], [0.635, 0.775], [0.538, 1.012], [0.443, 0.859], [0, 0.704]] },
+  { z: -2.6, pts: [[0, -0.597], [0.2, -0.56], [0.418, -0.4], [0.52, -0.2], [0.575, 0.02], [0.59, 0.2], [0.59, 0.5], [0.79, 0.63], [0.67, 0.663], [0.635, 0.685], [0.605, 0.72], [0.565, 0.79], [0.385, 1.08], [0.3, 1.0], [0, 0.95]] },
+  // the glass ends here, 2.3 m behind the bow: the turtle deck stands right up behind it and falls away in the
+  // louvred panel (photo with its camera solved: 1.37 m up at z -2.4, 1.16 at -1.98, 1.03 at -1.25)
+  { z: -2.34, pts: [[0, -0.599], [0.2, -0.563], [0.428, -0.4], [0.525, -0.2], [0.575, 0.02], [0.585, 0.2], [0.585, 0.5], ...deck(-2.34, 0.68), [0.49, 0.87], [0.265, 1.175], [0, 1.3]] },
   // the end of the ramps: the deck spreads across the trunk tops in a few
   // centimetres, beside the rear cockpit's raised walls
-  { z: -2.15, pts: [[0, -0.607], [0.283, -0.604], [0.427, -0.573], [0.5, -0.446], [0.513, -0.12], [0.513, 0.2], [0.542, 0.5], ...deck(-2.15, 0.74), [0.528, 1.02], [0.384, 0.992], [0, 0.932]] },
+  { z: -2.15, pts: [[0, -0.601], [0.2, -0.567], [0.437, -0.4], [0.535, -0.2], [0.575, 0.02], [0.585, 0.2], [0.585, 0.5], ...deck(-2.15, 0.68), [0.475, 0.86], [0.26, 1.11], [0, 1.215]] },
   // the canopy's tail closes onto the dorsal spine, which falls away going aft
   // with the speedbrake lying on its top
-  { z: -1.6, pts: [[0, -0.62], [0.3, -0.62], [0.46, -0.59], [0.54, -0.46], [0.56, -0.12], [0.56, 0.2], [0.58, 0.5], ...deck(-1.6, 0.73), [0.55, 1.0], [0.32, 1.12], [0, 1.17]] },
-  { z: -0.9, pts: [[0, -0.63], [0.32, -0.64], [0.5, -0.62], [0.58, -0.5], [0.6, -0.12], [0.6, 0.2], [0.62, 0.46], ...deck(-0.9, 0.69), [0.62, 0.78], [0.4, 0.928], [0, 1.0]] },
+  { z: -1.6, pts: [[0, -0.6], [0.2, -0.572], [0.36, -0.505], [0.55, -0.385], [0.6, -0.12], [0.6, 0.2], [0.6, 0.5], ...deck(-1.6, 0.68), [0.47, 0.82], [0.27, 0.99], [0, 1.06]] },
+  { z: -0.9, pts: [[0, -0.596], [0.2, -0.575], [0.42, -0.542], [0.62, -0.52], [0.66, -0.12], [0.6, 0.2], [0.62, 0.46], ...deck(-0.9, 0.67), [0.48, 0.765], [0.29, 0.9], [0, 0.973]] },
   // (the deck stays flat beside the trunk's chine right up to the wing root; the lower points are inside
   // the trunk, on their way out to the nacelle)
   // (behind the canopy the back falls away at once and runs low to the tail, the spine a broad, gentle
   // crown, an arc from the deck's foot over the centre line: a tall dorsal hump stood up behind the
   // glass, and a flat-topped one read as a box; its side runs straight down from the canopy to the
   // tail: a low point here once left a groove along it with a bump behind)
-  { z: -0.3, pts: [[0, -0.635], [0.384, -0.649], [0.707, -0.721], [1.003, -0.67], [1.18, -0.405], [1.221, -0.094], [1.223, 0.202], ...deck(-0.3, 0.675), [0.6, 0.702], [0.42, 0.803], [0, 0.87]] },
+  { z: -0.3, pts: [[0, -0.589], [0.3, -0.586], [0.56, -0.745], [1.003, -0.74], [1.18, -0.405], [1.221, -0.094], [1.223, 0.202], ...deck(-0.3, 0.67), [0.5, 0.69], [0.3, 0.805], [0, 0.882]] },
+  // (underneath, a flat channel 0.4 m wide runs back between the engine trunks, its sides stepping down 0.2 m to
+  // them: the 3D model. It used to be an open V)
   // the body takes over the intake trunks (wrapping their top corner clear of
   // it); the deck runs on to the engine bays and the spine falls away to the tail
-  { z: 0.4, pts: [[0, -0.64], [0.46, -0.66], [0.95, -0.84], [1.5, -0.87], [1.86, -0.74], [1.95, -0.44], [1.93, -0.1], ...wrap(0.4, [0.68, 0.6]), [0.68, 0.6], [0.58, 0.675], [0.4, 0.738], [0, 0.78]] },
-  { z: 1.5, pts: [[0, -0.625], [0.456, -0.645], [0.95, -0.817], [1.49, -0.843], [1.849, -0.717], [1.939, -0.432], [1.93, -0.108], ...wrap(1.5, [0.72, 0.592]), [0.72, 0.592], [0.56, 0.626], [0.36, 0.673], [0, 0.7]] },
-  { z: 2.4, pts: [[0, -0.612], [0.453, -0.632], [0.95, -0.799], [1.486, -0.821], [1.84, -0.697], [1.929, -0.428], [1.948, -0.114], [1.938, 0.086], [1.865, 0.33], [1.53, 0.512], [1.19, 0.562], [0.85, 0.588], [0.55, 0.632], [0.3, 0.65], [0, 0.656]] },
-  { z: 3.3, pts: aft([[0, -0.6], [0.45, -0.62], [0.95, -0.78], [1.48, -0.8], [1.83, -0.68], [1.92, -0.42], [1.94, -0.12], [1.93, 0.08], [1.86, 0.345], [1.55, 0.485], [0.8, 0.582], [0, 0.6]]) },
+  { z: 0.4, pts: [[0, -0.587], [0.23, -0.592], [0.5, -0.79], [1.5, -0.83], [1.86, -0.74], [1.95, -0.44], [1.93, -0.1], [1.95, 0.36], [1.87, 0.525], [1.6, 0.6], [1.12, 0.615], [0.69, 0.63], [0.54, 0.645], [0.32, 0.722], [0, 0.79]] },
+  { z: 1.5, pts: [[0, -0.586], [0.2, -0.597], [0.43, -0.79], [1.49, -0.822], [1.849, -0.717], [1.939, -0.432], [1.93, -0.108], [1.95, 0.35], [1.89, 0.52], [1.6, 0.57], [1.12, 0.578], [0.7, 0.586], [0.54, 0.604], [0.32, 0.648], [0, 0.675]] },
+  { z: 2.4, pts: [[0, -0.586], [0.17, -0.597], [0.4, -0.787], [1.486, -0.81], [1.84, -0.697], [1.929, -0.428], [1.948, -0.114], [1.945, 0.31], [1.88, 0.48], [1.53, 0.535], [1.19, 0.545], [0.85, 0.58], [0.6, 0.585], [0.3, 0.585], [0, 0.605]] },
+  { z: 3.3, pts: [[0, -0.58], [0.17, -0.61], [0.44, -0.77], [1.48, -0.79], [1.83, -0.68], [1.92, -0.42], [1.94, -0.12], [1.93, 0.25], [1.86, 0.43], [1.55, 0.46], [1.2, 0.495], [0.94, 0.6], [0.68, 0.64], [0.33, 0.555], [0, 0.505]] },
   // the engine bays: two nacelles (round, on the nozzle axes), their outer sides inside the tail booms,
   // the conformal tanks' tails on them till 4.9, a shallow valley between them on top and a keel
-  // between them underneath; they end round the nozzles' roots
-  { z: 4.4, pts: [[0, -0.56], [0.36, -0.63], [0.8, -0.77], [1.3, -0.73], [1.64, -0.58], [1.78, -0.39], [1.8, -0.14], [1.78, 0.12], [1.6, 0.47], [1.2, 0.568], [0.94, 0.625], [0.62, 0.6], [0.43, 0.572], [0.22, 0.556], [0, 0.553]] },
-  { z: 5.3, pts: [[0, -0.52], [0.26, -0.62], [0.72, -0.74], [1.224, -0.634], [1.544, -0.39], [1.663, -0.137], [1.658, 0.082], [1.527, 0.331], [1.252, 0.54], [0.95, 0.639], [0.696, 0.66], [0.42, 0.6], [0.25, 0.555], [0.12, 0.54], [0, 0.535]] },
-  { z: 6.3, pts: [[0, -0.48], [0.22, -0.6], [0.72, -0.73], [1.152, -0.627], [1.427, -0.39], [1.528, -0.145], [1.524, 0.068], [1.412, 0.31], [1.176, 0.514], [0.917, 0.61], [0.696, 0.63], [0.42, 0.57], [0.25, 0.51], [0.12, 0.49], [0, 0.485]] },
-  { z: 6.9, pts: [[0, -0.45], [0.17, -0.565], [0.72, -0.7], [1.08, -0.6], [1.31, -0.375], [1.4, -0.14], [1.396, 0.062], [1.3, 0.294], [1.1, 0.488], [0.884, 0.58], [0.697, 0.6], [0.43, 0.535], [0.26, 0.455], [0.12, 0.425], [0, 0.42]] },
+  // between them underneath; they end round the nozzles' roots. The valley's floor is flat, above and below, 0.2 m
+  // wide over the wing narrowing to 0.15 on top and widening to 0.3 underneath (close scans of the 3D model; ours
+  // used to come to a point)
+  { z: 4.4, pts: [[0, -0.546], [0.1, -0.559], [0.26, -0.727], [0.72, -0.779], [1.3, -0.735], [1.7, -0.5], [1.8, -0.14], [1.72, 0.1], [1.4, 0.39], [1.2, 0.492], [0.9, 0.649], [0.6, 0.663], [0.3, 0.528], [0.13, 0.414], [0, 0.412]] },
+  { z: 5.3, pts: [[0, -0.491], [0.095, -0.501], [0.26, -0.669], [0.72, -0.734], [1.22, -0.69], [1.6, -0.28], [1.64, 0.02], [1.45, 0.2], [1.26, 0.405], [0.95, 0.627], [0.7, 0.676], [0.36, 0.568], [0.21, 0.437], [0.1, 0.334], [0, 0.329]] },
+  { z: 6.3, pts: [[0, -0.381], [0.11, -0.383], [0.25, -0.54], [0.72, -0.662], [1.12, -0.572], [1.44, -0.28], [1.48, -0.02], [1.34, 0.17], [1.15, 0.447], [0.92, 0.587], [0.7, 0.632], [0.36, 0.536], [0.16, 0.338], [0.085, 0.218], [0, 0.216]] },
+  { z: 6.9, pts: [[0, -0.301], [0.15, -0.307], [0.27, -0.447], [0.72, -0.612], [1.06, -0.492], [1.28, -0.2], [1.32, -0.01], [1.27, 0.14], [1.09, 0.442], [0.88, 0.564], [0.7, 0.593], [0.36, 0.498], [0.16, 0.286], [0.075, 0.142], [0, 0.137]] },
   // (z = AFT_END)
-  { z: 7.3, pts: [[0, -0.42], [0.11, -0.51], [0.72, -0.678], [1.055, -0.584], [1.275, -0.364], [1.37, -0.137], [1.366, 0.059], [1.264, 0.283], [1.072, 0.47], [0.873, 0.559], [0.698, 0.578], [0.43, 0.51], [0.27, 0.415], [0.12, 0.375], [0, 0.365]] },
+  { z: 7.05, pts: [[0, -0.285], [0.16, -0.288], [0.27, -0.43], [0.72, -0.606], [1.05, -0.472], [1.26, -0.2], [1.305, 0], [1.25, 0.15], [1.07, 0.44], [0.875, 0.556], [0.7, 0.585], [0.36, 0.486], [0.16, 0.262], [0.075, 0.121], [0, 0.116]] },
 ]);
 // (smooth all round: a single-sample crease on the shoulder ledge also ran a
 // straight facet down the round radome, where the same two points sit)
@@ -684,21 +722,24 @@ const BODY_SUB = [4, 3, 3, 3, 2, 3, 2, 3, 2, 2, 2, 2, 2, 4];
 // tail lying on the spine behind that read as a strange sliver).
 // The rail sits on the shoulder ledge beside the front seat and climbs the
 // raised side walls of the rear cockpit.
-const CROWN = curve([[-6.56, 0.81], [-6.36, 0.995], [-5.86, 1.275], [-5.36, 1.455], [-4.86, 1.585], [-4.36, 1.645], [-3.86, 1.665], [-3.36, 1.625], [-2.86, 1.555], [-2.36, 1.425], [-2.0, 1.31], [-1.8, 1.26], [-1.6, 1.205], [-1.5, 1.17], [-1.42, 1.13]]);
-const RAIL = curve([[-6.56, 0.775], [-6.2, 0.795], [-5.75, 0.815], [-5, 0.84], [-4.35, 0.86], [-3.9, 0.895], [-3.4, 0.93], [-3, 0.955], [-2.6, 0.963], [-2.4, 0.969], [-2.2, 0.978], [-2, 1.02], [-1.8, 1.06], [-1.6, 1.075], [-1.42, 1.075]]);
+// (the crown and the glass's end are off a side photo of an F-15EX with its camera solved, the 3D model the player
+// chose within 5 cm of it: the crown peaks at 1.67 m over the front seat's back, and the glass ends 2.3 m behind
+// the bow, rounded, its sill sweeping up to meet the top. It used to run on another metre, as on the three-view.)
+const CROWN = curve([[-6.56, 0.83], [-6.36, 1.005], [-5.86, 1.29], [-5.36, 1.498], [-4.86, 1.62], [-4.36, 1.668], [-3.86, 1.656], [-3.36, 1.595], [-2.86, 1.485], [-2.6, 1.4], [-2.45, 1.345], [-2.36, 1.31], [-2.3, 1.283]]);
+const RAIL = curve([[-6.56, 0.775], [-6.2, 0.795], [-5.75, 0.815], [-5, 0.84], [-4.35, 0.86], [-3.9, 0.895], [-3.4, 0.93], [-3.0, 0.965], [-2.8, 1.01], [-2.6, 1.085], [-2.45, 1.16], [-2.36, 1.22], [-2.3, 1.25]]);
 // (the windscreen rounded in plan at the front, as on the jet: a blunt 0.9 m front edge forced the
 // forebody's upper corners to flare out into a hood right behind the radome)
-const CANOPY_W = curve([[-6.56, 0.2], [-6.42, 0.31], [-6.2, 0.39], [-5.85, 0.44], [-5.5, 0.465], [-5.15, 0.478], [-4.6, 0.49], [-4.1, 0.505], [-3.6, 0.52], [-3.1, 0.53], [-2.6, 0.528], [-2.3, 0.5], [-2, 0.46], [-1.8, 0.42], [-1.65, 0.36], [-1.55, 0.28], [-1.47, 0.17], [-1.42, 0.08]]);
+const CANOPY_W = curve([[-6.56, 0.19], [-6.42, 0.295], [-6.2, 0.375], [-5.85, 0.44], [-5.5, 0.483], [-5.15, 0.502], [-4.6, 0.51], [-4.2, 0.503], [-3.9, 0.492], [-3.6, 0.475], [-3.3, 0.452], [-3, 0.425], [-2.8, 0.4], [-2.65, 0.373], [-2.55, 0.35], [-2.46, 0.31], [-2.38, 0.24], [-2.33, 0.165], [-2.3, 0.08]]);
 // the glass's section: an arch, not a box -- head-on the windscreen's sides lean in from the sill
 // and curve over into a rounded top, the bubble behind it a little fuller, rounder still at the tail
-const CANOPY_N = curve([[-6.56, 2.0], [-6.2, 2.1], [-5.6, 2.2], [-5.15, 2.35], [-4.2, 2.45], [-3, 2.4], [-2.2, 2.3], [-1.6, 2.2], [-1.42, 2.1]]);
+const CANOPY_N = curve([[-6.56, 1.8], [-6.05, 1.8], [-5.75, 1.88], [-5.4, 2.05], [-5, 2.28], [-4.6, 2.4], [-4.2, 2.48], [-3.9, 2.4], [-3.3, 2.18], [-3, 2.0], [-2.65, 1.78], [-2.3, 1.75]]);
 /**
  * The windscreen's rear frame and the bow between the cockpits, where the three-view has them (the
  * photos agree to within the accuracy of cameras fitted to them, about 0.3 m along the canopy).
  */
-const ARCH_Z = -5.2;
-const BOW_Z = -3.8;
-const CANOPY: Section[] = [-6.56, -6.45, -6.3, -6.05, -5.75, -5.4, ARCH_Z, -5.0, -4.6, -4.2, BOW_Z, -3.6, -3.3, -3.0, -2.6, -2.25, -1.95, -1.8, -1.68, -1.58, -1.5, -1.42].map((z, i, all) => {
+const ARCH_Z = -5.4;
+const BOW_Z = -3.9;
+const CANOPY: Section[] = [-6.56, -6.45, -6.3, -6.05, -5.75, ARCH_Z, -5.0, -4.6, -4.2, BOW_Z, -3.6, -3.3, -3.0, -2.8, -2.65, -2.55, -2.47, -2.4, -2.35, -2.3].map((z, i, all) => {
   const y = RAIL(z) + 0.03;
   const last = i === all.length - 1;
   return { z, w: CANOPY_W(z), top: Math.max(0.01, CROWN(z) - y), bot: last ? 0.01 : 0.03, y, n: CANOPY_N(z) };
@@ -712,7 +753,7 @@ const EYE_REAR = new THREE.Vector3(0, 1.32, -3.25);
 // the canopy and fairs forward into it, the flaps' trailing edge straight
 // across, the ailerons' sweeping back 15.6 degrees from the kink, and the
 // clipped tip cap, raked 30 degrees. 57 m2 to the centre line (the jet's
-// reference area is 56.5), 13.04 m span. The root runs on inside the trunk,
+// reference area is 56.5), 13.05 m span. The root runs on inside the trunk,
 // the body and the boom (from z -1.15 to 5.17 at x 1.45, at the same height as
 // before), so the junction never opens.
 const WING_LE0 = -2.4; // the leading edge: z = x + WING_LE0
@@ -721,23 +762,27 @@ const WING_KINK = 4.05; // the trailing-edge kink between flap and aileron
 const WING_TE_SWEEP = 0.279; // the ailerons' trailing edge: dz per metre of span
 const WING_CAP = 5.78; // the tip cap's joint
 // the tip: its short streamwise edge at x from le to rake, then the raked edge in to the trailing corner at cornerX
-const WING_TIP = { x: 6.52, le: 4.12, rake: 4.5, cornerX: 5.84 };
+const WING_TIP = { x: 6.475, le: 4.075, rake: 4.577, cornerX: 5.84 }; // (its rounded edge adds 5 cm: 13.05 m across)
 /** the trailing edge's z at span x (on the tip cap, the line the raked edge cuts off) */
 const wingTE = (x: number) => WING_TE + Math.max(0, x - WING_KINK) * WING_TE_SWEEP;
 /**
- * thickness / chord as the section builder takes it: NACA 64A006.6 at the root thinning to 64A203 at the
- * tip (the builder makes a section half as thick as its t, so these are twice the real ratios)
+ * thickness / chord as the section builder takes it: 5.9% at the root (NACA 64A(.055)5.9; other lists say
+ * 64A006.6, and the 3D model is thinner still, 5.1%) thinning to 64A203 at the tip (the builder makes a section half as thick as its t, so these are twice the real ratios)
  */
-const wingT = (x: number) => 2 * (0.066 - 0.036 * Math.min(1, Math.max(0, (x - 1.9) / (WING_TIP.x - 1.9))));
+const wingT = (x: number) => 2 * (0.059 - 0.029 * Math.min(1, Math.max(0, (x - 1.9) / (WING_TIP.x - 1.9))));
 /**
  * Inboard of x 2.06 the wing keeps its crest level with the deck behind the trunks instead of thickening
  * on with its chord, and sinks just under the deck at x 1.6: wing and deck make one surface there, as on
  * the jet (a root thinned to meet the trunk's side wall read far too thin head-on; at full thickness the
  * root rose through the deck as a plate).
  */
-const WING_CREST = (x: number) => 0.4126 - (2.06 - x) * 0.012;
-/** the chord plane: the root at its old height in the trunk, then 1 degree of anhedral */
-const wingY = (x: number) => (x < 2 ? 0.245 - (x - 1.45) * 0.0182 : 0.235 - (x - 2) * 0.0175);
+const WING_CREST = (x: number) => wingY(2.06) + (wingT(2.06) * (wingTE(2.06) - 2.06 - WING_LE0)) / 4 - (2.06 - x) * 0.012;
+/**
+ * the chord plane: level with the fuselage's top, as on the jet, with 0.9 degrees of anhedral. (It sat 15 cm
+ * lower. The leading edge is 0.40 m up at the root and 0.32 at half span on the photo with its camera solved,
+ * 0.37 on one from straight ahead, 0.39 on the player's 3D model.)
+ */
+const wingY = (x: number) => (x < 2 ? 0.4 - (x - 1.45) * 0.0182 : 0.39 - (x - 2) * 0.0155);
 const wingSt = (x: number, le = x + WING_LE0, te = wingTE(x)): WingStation => ({ x, le, te, y: wingY(x), t: x < 2.06 ? (4 * (WING_CREST(x) - wingY(x))) / (te - le) : wingT(x) });
 /**
  * The tip cap's raked edge in plan, [x, z] from its outer end (the aft end of the tip's short streamwise
@@ -752,7 +797,9 @@ const wingRake = (x: number) => {
 };
 /** conical camber: the leading edge droops more and more toward the tip */
 const wingDroop = (x: number) => 0.02 * (wingTE(x) - x - WING_LE0) * Math.min(1, Math.max(0, (x - 2.1) / (WING_TIP.x - 2.1)));
-const WING_OPT = { chordPts: 34, thickPos: 0.4, droop: wingDroop };
+/** the wing's twist: its trailing edge hangs 5 cm low at the root, fading out 4.7 m out (the 3D model) */
+const wingWash = (x: number) => Math.max(0, 4.7 - Math.max(2, x)) * 0.0205;
+const WING_OPT = { chordPts: 34, thickPos: 0.4, droop: wingDroop, washDrop: wingWash };
 // the leading edge's fillet into the trunk's outer wall: a quadratic from inside the trunk round the corner
 // where the straight edge would meet the wall, out onto the straight edge; it crosses the wall at z -0.59
 // at 33 degrees instead of 45 (a fillet tangent to the wall ran forward along it as a thin blade)
@@ -772,74 +819,96 @@ const WING: WingStation[] = [
 // (the flap starts at the boom's outer wall, x 2.05, which runs straight from z 3.4 to the stab)
 const FLAP = { x0: 2.05, x1: WING_KINK - 0.01, hinge: (_x: number) => 4.555 };
 const AIL = { x0: WING_KINK + 0.01, x1: WING_CAP, hinge: (x: number) => 4.555 + (x - WING_KINK) * 0.38 };
+const STAB_Y = -0.09;
 const STAB: WingStation[] = [
-  // off the three-view's planform (its top view): the inboard leading edge at 49 deg from the boom to
-  // the dogtooth 2.8 m out, where a notch steps forward 0.26 m to the outboard leading edge (52 deg)
-  // running out to the tip's corner 4.36 m out; the tip raked back inboard to the trailing edge, which
-  // sweeps back 15 deg from the boom to it. Root inside the boom's side wall. No dihedral.
-  { x: 1.74, le: 5.91, te: 8.84, y: -0.02, t: 0.045 },
-  { x: 2.81, le: 7.14, te: 9.12, y: -0.02, t: 0.042 },
-  { x: 2.95, le: 6.88, te: 9.16, y: -0.02, t: 0.041 },
-  { x: 3.78, le: 7.94, te: 9.38, y: -0.02, t: 0.034 },
-  { x: 3.95, le: 8.16, te: 9.385, y: -0.02, t: 0.033 },
-  { x: 4.05, le: 8.29, te: 9.33, y: -0.02, t: 0.033 },
-  { x: 4.2, le: 8.48, te: 9.02, y: -0.02, t: 0.032 },
-  { x: 4.3, le: 8.62, te: 8.82, y: -0.02, t: 0.032 },
-  { x: 4.35, le: 8.7, te: 8.74, y: -0.02, t: 0.032 },
+  // the inboard leading edge at 49 deg from the boom to the dogtooth 2.7 m out, where a notch steps forward
+  // 0.3 m to the outboard leading edge running out to the tip's corner 4.3 m out (28 ft 3 in across, the
+  // published figure); the tip raked back inboard to the trailing edge, which sweeps back 13 deg to it and
+  // ends the jet: 19.45 m (63.8 ft) behind the nose. Root inside the boom's side wall. No dihedral.
+  // 12 cm thick at the root and 8 cm 3.8 m out (the 3D model; they were half that).
+  { x: 1.74, le: 5.91, te: 9.12, y: STAB_Y, t: 0.077 },
+  { x: 2.7, le: 7.02, te: 9.335, y: STAB_Y, t: 0.093 },
+  { x: 2.81, le: 6.74, te: 9.36, y: STAB_Y, t: 0.081 },
+  { x: 3.74, le: 7.86, te: 9.575, y: STAB_Y, t: 0.097 },
+  { x: 3.86, le: 8.01, te: 9.585, y: STAB_Y, t: 0.101 },
+  { x: 3.98, le: 8.15, te: 9.49, y: STAB_Y, t: 0.112 },
+  { x: 4.15, le: 8.37, te: 9.2, y: STAB_Y, t: 0.135 },
+  { x: 4.25, le: 8.52, te: 9.02, y: STAB_Y, t: 0.12 },
+  { x: 4.305, le: 8.62, te: 8.86, y: STAB_Y, t: 0.06 },
 ];
 const STAB_PIVOT_Z = 7.62;
-// fin in its own frame: x = height above FIN_ROOT.y, (le, te) in body z. Off the three-view's side view
-// (checked against camera solves on the photos): the leading edge sweeps back at 40 deg from the boom
-// top, behind the wing's trailing edge, to the tip pod; the trailing edge leans back 3.5 deg.
+// fin in its own frame: x = height above FIN_ROOT.y, (le, te) in body z. Off photos of the F-15EX's tail, the
+// camera solved (leading edge at the boom z 5.20, trailing edge 8.13; at the tip 7.5 and 8.3), and two scans of the 3D
+// model the player chose: the leading edge sweeps back 36.7 deg, the trailing edge leans back 3.5. Its area
+// comes out at 6.0 m2 (62.6 sq ft, 5.8 m2, published). The three-view this used to follow has it 0.6 m
+// further aft and swept 40 deg; the photos rule that out.
 const FIN: WingStation[] = [
-  { x: 0, le: 5.57, te: 8.755, t: 0.07 },
-  { x: 3.1, le: 8.14, te: 8.955, t: 0.036 },
+  // (14 cm thick at the root, 4 cm at the tip: the 3D model)
+  { x: 0, le: 5.08, te: 8.145, t: 0.096 },
+  { x: 3.23, le: 7.515, te: 8.37, t: 0.098 },
 ];
-const FIN_ROOT = { x: 1.62, y: 0.38, cant: 0 };
+// (toe: each fin's front edge stands 6 cm further out than its rear edge at the root, as on the 3D model)
+const FIN_ROOT = { x: 1.745, y: 0.25, cant: 0, toe: 1.25, toeZ: 8.15 };
 // The intake mouth, outside: 0.8 m wide and 1.36 m tall (off a head-on photo, perspective taken out),
 // its inner wall in line with the radome's edge, its top level with the shoulder beside the cockpit,
 // the top corners nearly square, the bottom ones rounded. The top lip (the first ramp's leading edge)
-// is the front of the mouth; the side plates' leading edges sweep back from it ~59 degrees (three-view,
-// user1/user2 and side photos) to the cowl lip 2.2 m further aft, so from the side and the front
+// is the front of the mouth; the side plates' leading edges sweep back from it ~64 degrees (3D model,
+// user1/user2 and side photos) to the cowl lip 2.1 m further aft, whose bottom 0.15 m stands upright (close scan), so from the side and the front
 // quarter the mouth is a deep raked scoop under the ramp. The mouth at height y lies at
 // z = INTAKE_MOUTH + INTAKE_RAKE(y) (INTAKE_MOUTH: the cowl lip, at the mouth's bottom MW.y0).
-const MW = { x0: 0.69, x1: 1.49, y0: -0.65, y1: 0.71 };
-const INTAKE_SWEEP = 1.65;
-const INTAKE_MOUTH = -1.9;
-const INTAKE_RAKE = (y: number) => -INTAKE_SWEEP * (y - MW.y0);
+// (The capsule in front of the hinge nods down in flight: it is drawn 3 degrees down, the top lip 0.53 m up at
+// z -4.4, as on the 3D model the player chose. On a photo of the jet in flight with its camera solved it is
+// nodded further: 0.34 m up at z -4.2.)
+const MW = { x0: 0.69, x1: 1.49, y0: -0.65, y1: 0.53 };
+const INTAKE_SWEEP = 2.05;
+const INTAKE_MOUTH = -2.32;
+/** the cowl lip stands upright up to here (the rake starts at this height, rounded over 12 cm) */
+const INTAKE_LIP_TOP = -0.47;
+const INTAKE_RAKE = (y: number) => {
+  const d = y - INTAKE_LIP_TOP;
+  return -INTAKE_SWEEP * (d < -0.06 ? 0 : d > 0.06 ? d : ((d + 0.06) * (d + 0.06)) / 0.24);
+};
 /** how far behind the cowl lip the rake has faded out of the trunk's skin and duct (longer than the rake itself) */
 const INTAKE_FADE = 3.4;
-const RUDDER = { h0: 0.12, h1: 1.95, hinge: (h: number) => 7.62 + h * 0.02 };
-// The fins stand 1.66 m out (the three-view's front view puts their root faces at 1.61 and 1.73), the
-// rudder over the lower half of their trailing edge, its hinge leaning back with the edge: set here with
-// the rest of the tail (the lines above sit among the intake's constants)
-Object.assign(FIN_ROOT, { x: 1.66 });
-Object.assign(RUDDER, { h0: 0.34, h1: 1.72, hinge: (h: number) => 8.06 + (h - 0.34) * 0.232 });
+// the rudder: the lower half of the trailing edge, its hinge leaning back more than the edge (both photos)
+const RUDDER = { h0: 0.3, h1: 1.76, hinge: (h: number) => 7.37 + (h - 0.3) * 0.247 };
 // the engines: the nozzle axes and the bare nozzles (from the sync ring to the exit); the body ends
 // round the nozzle roots, just inside them
-const NOZ = { x: 0.72, y: -0.05, z0: 7.18, z1: 8.08, r0: 0.6, r1: 0.52 };
-const AFT_END = 7.3; // (the BODY's last key)
-// Tail booms outboard of the engines (right side), off the three-view's top and side views. They start
-// inside the body at the trunk's end (z 2.4) and their top rises out of the trunk top tangentially and
-// gently to the fin root (0.78 m up); ahead of the flaps' trailing edge their outer wall stands just
-// at the flap's root end (x 2.05), behind it it fairs out to 4.16 m across (x 2.08) back to the
-// stabilator's leading edge, where the wall steps in to 1.77 for the stabilator's root; the fin stands
-// on their top, the stabilator comes out of the outer wall, and behind the fin's trailing edge they
-// close into a short stinger at the stabilator's height. Inner and outer wall x, top and bottom y, and
-// how round the corners are (0 square .. 1 a full radius).
-const BOOM_XI = curve([[2.4, 1.6], [3.0, 1.52], [3.6, 1.48], [4.4, 1.46], [5.2, 1.45], [5.9, 1.44], [6.6, 1.42], [7.0, 1.39], [7.45, 1.37], [8.0, 1.38], [8.15, 1.42], [8.45, 1.52], [8.75, 1.58], [9.0, 1.6], [9.3, 1.635], [9.52, 1.68]]);
-const BOOM_XO = curve([[2.4, 1.8], [3.0, 1.86], [3.4, 2.05], [5.12, 2.05], [5.6, 2.065], [5.85, 2.08], [6.2, 2.07], [6.55, 2.04], [6.75, 1.99], [6.86, 1.9], [6.95, 1.8], [7.05, 1.77], [8.75, 1.77], [9.0, 1.765], [9.3, 1.745], [9.52, 1.71]]);
-const BOOM_T = curve([[2.4, 0.3], [2.9, 0.345], [3.4, 0.4], [3.9, 0.47], [4.4, 0.55], [4.9, 0.625], [5.4, 0.7], [5.9, 0.76], [6.4, 0.78], [6.8, 0.77], [7.4, 0.71], [8.1, 0.65], [8.7, 0.6], [8.8, 0.52], [8.9, 0.3], [9.0, 0.17], [9.2, 0.125], [9.4, 0.07], [9.52, 0.02]]);
-const BOOM_B = curve([[2.4, 0.0], [3.0, -0.1], [3.6, -0.25], [4.4, -0.4], [5.0, -0.46], [5.9, -0.42], [6.6, -0.36], [7.4, -0.3], [8.1, -0.22], [8.7, -0.165], [9.0, -0.13], [9.2, -0.1], [9.4, -0.06], [9.52, -0.02]]);
-const BOOM_R = curve([[2.4, 0.9], [3.2, 0.6], [4.0, 0.4], [7.4, 0.36], [8.6, 0.45], [8.85, 0.7], [9.0, 0.92]]);
-const BOOM_Z0 = 2.4, BOOM_Z1 = 9.52;
+// (the axis, the 1.14 m ring and the exit at z 7.96 are off the close scan of the player's 3D model; its photos agree)
+const NOZ = { x: 0.72, y: -0.01, z0: 6.98, z1: 7.96, r0: 0.583, r1: 0.48, floor: 5.68 };
+const AFT_END = 7.05; // (the BODY's last key)
+// Tail booms outboard of the engines (right side): they start inside the body at the trunk's end (z 2.4), their
+// top runs back level with the wing's root and falls gently to 0.25 m up beside the fin; the outer wall stands
+// at the flap's root end (x 2.05) and comes in behind it to 1.78 at the stabilator's root. Behind the fin the
+// F-15EX carries the EPAWSS fairing: a deep box, its end cut off square at z 9.0 (see EPAWSS below), where the
+// older jets have a pointed stinger. Inner and outer wall x, top and bottom y, and how round the corners are
+// (0 square .. 1 a full radius).
+// The section behind the wing is a wedge, not a box: from a narrow top beside the fin the inner face slopes down and
+// in to a nose low against the nozzle, and only over the last half metre does it fill out to the square end (the
+// close scan of the player's 3D model, and photos of the jet landing at Kadena). Its inner side: the nose (x, y), the middle
+// of the slope (x, y), and the x of the top's inner edge.
+const BOOM_XI = curve([[2.4, 1.6], [3.0, 1.52], [3.6, 1.48], [4.4, 1.43], [5.0, 1.35], [5.9, 1.32], [6.3, 1.33], [6.6, 1.335], [6.9, 1.32], [7.2, 1.28], [7.8, 1.27], [8.2, 1.37], [8.6, 1.5], [8.8, 1.57], [8.93, 1.597], [9.0, 1.6]]);
+const BOOM_YI = curve([[2.4, 0.2], [3.0, 0.28], [4.0, 0.33], [5.0, 0.335], [5.9, 0.25], [6.3, 0.2], [6.6, 0.16], [6.9, 0.11], [7.2, 0.03], [7.4, -0.03], [7.8, -0.09], [8.2, -0.08], [8.6, -0.03], [8.8, 0.02], [9.0, 0.06]]);
+const BOOM_XM = curve([[2.4, 1.65], [3.0, 1.6], [4.4, 1.53], [5.0, 1.46], [5.7, 1.61], [6, 1.57], [6.3, 1.51], [6.6, 1.5], [7.8, 1.5], [8.2, 1.5], [8.6, 1.555], [8.8, 1.585], [9.0, 1.603]]);
+const BOOM_YM = curve([[2.4, 0.28], [3.0, 0.35], [4.0, 0.41], [5.0, 0.355], [5.7, 0.291], [6, 0.262], [6.3, 0.227], [6.6, 0.2], [6.9, 0.17], [7.2, 0.132], [7.5, 0.088], [7.8, 0.044], [8.1, 0.016], [8.4, 0.02], [8.6, 0.055], [8.8, 0.13], [9.0, 0.17]]);
+const BOOM_XT = curve([[2.4, 1.7], [3.0, 1.68], [4.4, 1.63], [5.0, 1.64], [5.7, 1.69], [7.2, 1.69], [7.8, 1.69], [8.2, 1.7], [8.6, 1.67], [8.8, 1.645], [9.0, 1.635]]);
+const BOOM_XO = curve([[2.4, 1.8], [3.0, 1.86], [3.4, 2.04], [5.12, 2.05], [5.6, 2.05], [6.0, 2.03], [6.4, 1.98], [6.8, 1.91], [7.2, 1.84], [7.6, 1.805], [8.0, 1.785], [9.0, 1.78]]);
+const BOOM_T = curve([[2.4, 0.3], [2.9, 0.38], [3.4, 0.42], [3.9, 0.43], [4.4, 0.405], [5.0, 0.356], [5.4, 0.32], [5.7, 0.315], [6, 0.336], [6.3, 0.348], [7.2, 0.348], [7.5, 0.312], [7.8, 0.264], [8.1, 0.228], [8.4, 0.256], [8.7, 0.284], [9.0, 0.28]]);
+/** the flat top outboard of the fin; inboard of it the top climbs to BOOM_T in a slanted fillet along the fin's foot (close scan) */
+const BOOM_TO = curve([[2.4, 0.3], [2.9, 0.38], [3.4, 0.42], [3.9, 0.43], [4.4, 0.405], [5.0, 0.355], [5.6, 0.302], [6, 0.268], [6.3, 0.23], [6.6, 0.204], [6.9, 0.172], [7.2, 0.16], [7.8, 0.175], [8.2, 0.205], [8.6, 0.255], [9.0, 0.28]]);
+const BOOM_B = curve([[2.4, 0.0], [3.0, -0.1], [3.6, -0.25], [4.4, -0.4], [5.0, -0.42], [5.9, -0.36], [6.4, -0.29], [6.9, -0.252], [7.4, -0.242], [7.8, -0.23], [8.2, -0.205], [8.5, -0.18], [8.8, -0.152], [9.0, -0.13]]);
+const BOOM_R = curve([[2.4, 0.9], [3.2, 0.6], [4.0, 0.35], [4.6, 0.18], [5.1, 0.1], [6.3, 0.14], [7.4, 0.3], [8.6, 0.4], [9.0, 0.42]]);
+const BOOM_Z0 = 2.4, BOOM_Z1 = 9.0;
 /** the boom's section at z: a rounded rectangle, CCW from the middle of its underside (seen from behind) */
 function boomSection(z: number): P2[] {
-  const xi = BOOM_XI(z), xo = BOOM_XO(z), yt = BOOM_T(z), yb = BOOM_B(z);
-  const xm = (xi + xo) / 2, r = Math.min(xo - xi, yt - yb) * 0.5 * Math.min(0.92, BOOM_R(z)), d = r * 0.293;
+  const xi = BOOM_XI(z), yi = BOOM_YI(z), xm = BOOM_XM(z), ym = BOOM_YM(z), xt = BOOM_XT(z);
+  const xo = BOOM_XO(z), yt = BOOM_T(z), yo = BOOM_TO(z), yb = BOOM_B(z);
+  const r = Math.min(xo - xi, yt - yb) * 0.5 * Math.min(0.92, BOOM_R(z)), ro = Math.min(r, (xo - xt) * 0.55), d = ro * 0.293;
+  // (the nose's underside: a short chamfer down to the flat bottom)
+  const yn = yi - Math.min(0.12, (yi - yb) * 0.45), xc = xi + Math.min(0.1, (xo - xi) * 0.22);
   return [
-    [xm, yb], [xo - r, yb], [xo - d, yb + d], [xo, yb + r], [xo, yt - r], [xo - d, yt - d], [xo - r, yt],
-    [xm, yt], [xi + r, yt], [xi + d, yt - d], [xi, yt - r], [xi, yb + r], [xi + d, yb + d], [xi + r, yb],
+    [(xc + xo) / 2, yb], [xo - ro, yb], [xo - d, yb + d], [xo, yb + ro], [xo, yo - ro], [xo - d, yo - d], [xo - ro, yo],
+    [(xo - ro + xt) / 2, (yo + yt) / 2], [xt, yt], [(xt + xm) / 2, (yt + ym) / 2 + 0.004], [xm, ym], [(xm + xi) / 2, (ym + yi) / 2], [xi, yi], [xi + 0.008, yn], [xc, yb + 0.008],
   ];
 }
 
@@ -862,16 +931,16 @@ function stationAt(st: WingStation[], x: number): { le: number; te: number; y: n
 
 /**
  * The factory finish's markings, projected onto the airframe from above, below and
- * the sides. The paint itself (near-black gunship grey, a dark metallic finish) is the
+ * the sides. The paint itself (the factory grey) is the
  * material's colour: the canvases carry the seams (dark strokes the shader engraves),
- * the stencils (light grey), the codes (flat black) and the weathering. Everything on
+ * the stencils (dark grey), the codes (flat black) and the weathering. Everything on
  * the wings, fins, stabilators, intakes and canopy is placed from those parts'
  * geometry constants, so it stays on them when their shapes change.
  * `withCamo`: the factory scheme's barely visible patchwork of touched-up panels
  * (off under a custom paint job, which keeps only the markings).
  */
 function livery(team: string, withCamo = true): Livery {
-  const L = new Livery({ half: 10.5, z0: -10.6, len: 21, y0: -2.4, height: 6.4 });
+  const L = new Livery({ half: 10.5, z0: -10.6, len: 21, y0: -2.4, height: 6.4 }, 3072, 2048, 3072); // (fine enough for the rivets and stencils)
   const { gt, gb, gs } = L;
   const rnd = prng(15);
   const T = (x: number, z: number) => L.T(x, z);
@@ -881,8 +950,8 @@ function livery(team: string, withCamo = true): Livery {
   // seams: darker than the paint (the shader engraves them and they catch the light)
   const SEAM = 'rgba(6,7,9,0.6)';
   const SEAM_L = 'rgba(6,7,9,0.38)';
-  // stencils: light grey on the dark paint; codes: flat black
-  const STEN = 'rgba(170,175,178,0.9)';
+  // stencils: dark grey on the light paint; codes: flat black
+  const STEN = 'rgba(44,50,57,0.85)';
   const BLACK = 'rgba(12,13,15,0.97)';
   const red = 'rgba(176,44,36,0.92)';
   const fill = (g: CanvasRenderingContext2D, pts: P2[], col: string | CanvasGradient) => {
@@ -897,7 +966,7 @@ function livery(team: string, withCamo = true): Livery {
   const screws = (g: CanvasRenderingContext2D, a: P2, b: P2, step: number) => {
     for (const [p, q] of [[a, [b[0], a[1]]], [[b[0], a[1]], b], [b, [a[0], b[1]]], [[a[0], b[1]], a]] as [P2, P2][]) rivets(g, p, q, step, 0.75, 'rgba(4,5,6,0.45)');
   };
-  /** small stencil text: a few lines of light grey "writing" (legible only up close, as on the jet) */
+  /** small stencil text: a few lines of dark grey "writing" (legible only up close, as on the jet) */
   const stencilBlock = (g: CanvasRenderingContext2D, x: number, y: number, w: number, lines: number, px: number, col = STEN) => {
     g.fillStyle = col;
     for (let i = 0; i < lines; i++) {
@@ -914,15 +983,9 @@ function livery(team: string, withCamo = true): Livery {
   const finY = (h: number) => FIN_ROOT.y + h * Math.cos(cant);
   const FIN_H = FIN[FIN.length - 1].x;
   // the wing from where it leaves the trunk (its first stations lie inside it) to the tip
-  const WROOT = Math.max(WING[0].x, T_OUT(1.6) + 0.06), WTIP = WING[WING.length - 1].x;
-  /** where the wing's leading edge meets the trunk's outer wall */
-  const junction = (() => {
-    for (let x = WING[0].x; x < WING[0].x + 1.5; x += 0.01) {
-      const le = wingAt(x).le;
-      if (x >= T_OUT(le)) return { x, z: le };
-    }
-    return { x: WING[0].x, z: WING[0].le };
-  })();
+  const WROOT = 2.04, WTIP = WING[WING.length - 1].x;
+  /** where the wing's leading edge leaves the shoulder fairing */
+  const junction = { x: 2.0, z: 2.0 + WING_LE0 };
   const SROOT = STAB[0].x, STIP = STAB[STAB.length - 1].x;
   const windscreen = CANOPY[0].z, canopyTail = CANOPY[CANOPY.length - 1].z;
   const lip = (y: number) => INTAKE_MOUTH + INTAKE_RAKE(y);
@@ -948,16 +1011,7 @@ function livery(team: string, withCamo = true): Livery {
     // the intake ramps' top panels: lighter, weathered (user3)
     for (const sx of [-1, 1]) {
       const z0 = topLip + 0.12, z1 = z0 + 1.25;
-      fill(gt, [T(sx * (T_IN(z0) + 0.05), z0), T(sx * (T_OUT(z0) - 0.06), z0), T(sx * (T_OUT(z1) - 0.08), z1), T(sx * (T_IN(z1) + 0.05), z1)], 'rgba(150,154,158,0.26)');
-      // (the marker aft of the lower lip and the duct's painted first metre: projected from
-      // above, anything over the mouth also lands on the lip's floor)
-      const zc = z0 + 0.35 < INTAKE_MOUTH - 0.05 ? z0 + 0.35 : INTAKE_MOUTH + 0.45;
-      const [cx, cy] = T(sx * (T_IN(z0) + 0.22), zc);
-      const q = 0.05 * pt;
-      for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) {
-        gt.fillStyle = (i + j) % 2 ? 'rgba(20,21,23,0.85)' : 'rgba(205,208,206,0.85)';
-        gt.fillRect(cx - 2 * q + i * q, cy - 2 * q + j * q, q, q);
-      }
+      fill(gt, [T(sx * (T_IN(z0) + 0.05), z0), T(sx * (T_OUT(z0) - 0.06), z0), T(sx * (T_OUT(z1) - 0.08), z1), T(sx * (T_IN(z1) + 0.05), z1)], 'rgba(170,177,183,0.3)');
     }
     // the sides: an avionics door and the trunk panels resprayed
     patch(gs, [S(windscreen + 0.2, -0.32), S(windscreen + 0.95, -0.32), S(windscreen + 0.95, 0.02), S(windscreen + 0.2, 0.02)], true, 0.07);
@@ -989,133 +1043,26 @@ function livery(team: string, withCamo = true): Livery {
   }
 
   // --- panel lines: fuselage ------------------------------------------------------
-  // frames across the top (not across the open cockpit, nor out onto the wings)
-  const topHalf = (z: number) => (z < topLip ? 0.62 : Math.min(T_OUT(Math.min(z, 1.6)) - 0.05, 1.9));
-  const rootTE = wingAt(WROOT).te;
-  // (no frame line right at the glass's tail: it cut a step across the point where the glass runs out)
-  for (const z of [RADOME_Z + 0.32, windscreen - 0.12, -0.2, 1.4, 2.4, 3.0, 4.4, 5.6, 6.8, 7.8]) {
-    const h = z > rootTE + 0.1 ? 1.85 : z > 2.4 ? 1.15 : topHalf(z);
-    line(gt, [T(-h, z), T(h, z)], 1.2, z === RADOME_Z + 0.32 ? SEAM : SEAM_L);
-    line(gb, [B(-h, z), B(h, z)], 1.1, SEAM_L);
-  }
-  // the deck over the trunks: its edges, the spine's foot, the engine bays
-  for (const sx of [-1, 1]) {
-    line(gt, [T(sx * 0.62, canopyTail + 0.1), T(sx * 0.6, 2.4), T(sx * 0.45, 8.5)], 1.1, SEAM_L);
-    line(gt, [T(sx * (T_OUT(-1.9) - T_R(-1.9) - 0.1), -1.9), T(sx * (T_OUT(0.4) - T_R(0.4) - 0.1), 0.4), T(sx * 1.25, 2.4), T(sx * 1.12, 5.6), T(sx * 1.0, 8.4)], 1.1, SEAM_L);
-    line(gt, [T(sx * 0.12, 2.4), T(sx * 0.12, 8.5)], 1.0, SEAM_L);
-    // engine-bay doors on top
-    rect(gt, T(sx * 0.18, 3.05), T(sx * 1.05, 5.5), 1.2, SEAM);
-    rect(gt, T(sx * 0.22, 5.65), T(sx * 0.95, 7.75), 1.2, SEAM);
-    screws(gt, T(sx * 0.2, 3.08), T(sx * 1.03, 5.47), 0.06 * pt);
-    screws(gt, T(sx * 0.24, 5.68), T(sx * 0.93, 7.72), 0.06 * pt);
-  }
-  line(gt, [T(0, canopyTail + 0.1), T(0, 2.4)], 0.9, SEAM_L);
-  // the sides: the forebody's lower crease and the shoulder, the trunks, the aft body
-  line(gs, [S(RADOME_Z, -0.27), S(windscreen, -0.29), S(topLip + 0.2, -0.31)], 1.3, SEAM);
-  line(gs, [S(RADOME_Z + 0.32, 0.6), S(windscreen, 0.66), S(topLip + 0.1, 0.68)], 1.1, SEAM_L);
-  line(gs, [S(windscreen, RAIL(windscreen) - 0.06), ...[ARCH_Z, BOW_Z, canopyTail + 0.3].map((z) => S(z, RAIL(z) - 0.06))], 1.1, SEAM_L);
-  for (const z of [RADOME_Z + 0.32, windscreen - 0.12, ARCH_Z, BOW_Z - 0.25]) line(gs, [S(z, -0.42), S(z, Math.min(RAIL(Math.max(z, windscreen)) - 0.08, 0.62))], 1.2, SEAM);
+  // (the fuselage's, the wings' and the belly's own seams, doors and rivets: f15exDetails.ts)
+  line(gt, [T(0, 3.0), T(0, 6.4)], 0.9, SEAM_L);
   // the trunks: the intake cowl's seam a little behind the lip, the ramp hinge, the bottom
   {
     const yl = (z: number) => T_BOT(z) + 0.06, yh = (z: number) => T_TOP(z) - 0.04;
     const raked = (dz: number, y0 = yl(INTAKE_MOUTH)) => [S(lip(y0) + dz, y0), S(lip(yh(INTAKE_MOUTH)) + dz, yh(INTAKE_MOUTH))];
-    line(gs, raked(0.3), 1.2, SEAM);
-    // (the second one only above the tank's top, which fairs into the trunk's side behind the mouth)
-    line(gs, raked(1.25, 0.2), 1.3, SEAM);
-    line(gs, [S(lip(0) + 1.25, 0.08), S(0.4, 0.06), S(2.4, 0.0)], 1.1, SEAM_L);
-    line(gs, [S(lip(-0.5) + 0.3, T_BOT(INTAKE_MOUTH + 0.3) + 0.1), S(-0.9, T_BOT(-0.9) + 0.12), S(0.4, T_BOT(0.4) + 0.14)], 1.1, SEAM_L);
-    for (const z of [-1.6, -0.2, 1.4]) line(gs, [S(z, T_BOT(Math.min(z, 1.6)) + 0.12), S(z, T_TOP(Math.min(z, 1.6)) - 0.06)], 1.1, SEAM_L);
+    // (only ahead of the conformal tank's nose, which starts right behind the lower lip)
+    line(gs, raked(0.3, 0.12), 1.2, SEAM);
   }
-  // the conformal tanks (their panel breaks and the joint along the middle)
-  line(gs, [S(-2.2, -0.44), S(4.3, -0.44)], 1.1, SEAM_L);
-  for (const z of [-1.3, 0.2, 1.7, 3.2]) line(gs, [S(z, -0.72), S(z, 0.16)], 1.1, SEAM_L);
-  // aft body: the engine-bay doors and the booms
-  rect(gs, S(3.1, -0.5), S(5.5, 0.2), 1.2, SEAM);
-  rect(gs, S(5.6, -0.45), S(7.8, 0.18), 1.2, SEAM);
-  screws(gs, S(3.13, -0.47), S(5.47, 0.17), 0.06 * ps);
-  screws(gs, S(5.63, -0.42), S(7.77, 0.15), 0.06 * ps);
-  line(gs, [S(2.4, 0.3), S(8.6, 0.32)], 1.0, SEAM_L);
-  // underneath: the gear bays' doors, the centre line, the engine-bay doors
-  rect(gb, B(-0.19, -4.75), B(0.19, -3.45), 1.0, SEAM);
-  line(gb, [B(0, -4.75), B(0, -3.45)], 0.8, SEAM_L);
-  for (const sx of [-1, 1]) {
-    rect(gb, B(sx * 0.95, -0.3), B(sx * 1.6, 1.75), 1.0, SEAM);
-    rect(gb, B(sx * 0.2, 2.6), B(sx * 1.05, 5.4), 1.0, SEAM);
-    rect(gb, B(sx * 0.22, 5.5), B(sx * 1.0, 8.2), 1.0, SEAM);
-  }
-  line(gb, [B(0, -6.9), B(0, 2.5)], 0.8, SEAM_L);
-
   // --- panel lines: wings ----------------------------------------------------------
   for (const sx of [-1, 1]) {
     const W = (x: number, z: number) => T(x * sx, z);
     const Wb = (x: number, z: number) => B(x * sx, z);
-    const xs: number[] = [];
-    for (let x = WROOT + 0.25; x <= WTIP - 0.1; x += 0.25) xs.push(x);
-    const along = (f: number, x0 = WROOT + 0.25, x1 = WTIP - 0.15) => xs.filter((x) => x >= x0 && x <= x1).map((x) => [x, (() => { const w = wingAt(x); return w.le + f * (w.te - w.le); })()] as P2);
-    const hinge = (x: number) => (x <= FLAP.x1 ? FLAP.hinge(Math.max(x, FLAP.x0)) : AIL.hinge(Math.min(Math.max(x, AIL.x0), AIL.x1)));
-    /** the rear spar: just ahead of the flap and aileron hinges, on the tip cap at 70% of the chord */
-    const rearSpar = (x: number) => {
-      const w = wingAt(x);
-      return x <= AIL.x1 ? Math.min(hinge(x) - 0.1, w.te - 0.15) : w.le + 0.7 * (w.te - w.le);
-    };
     for (const [g, M] of [[gt, W], [gb, Wb]] as const) {
-      // leading-edge skin, front and rear spars
-      line(g, along(0.07).map(([x, z]) => M(x, z)), 1.1, SEAM_L);
-      line(g, along(0.2).map(([x, z]) => M(x, z)), 1.2, SEAM);
-      line(g, xs.map((x) => M(x, rearSpar(x))), 1.2, SEAM);
-      // ribs between the spars
-      for (const f of [0.18, 0.36, 0.54, 0.72, 0.88]) {
-        const x = WROOT + 0.3 + f * (WTIP - WROOT - 0.5);
-        const w = wingAt(x);
-        line(g, [M(x, w.le + 0.2 * (w.te - w.le)), M(x, rearSpar(x))], 1.0, SEAM_L);
-      }
       // the tip cap's joint, at the aileron's outboard end
       const tc = wingAt(AIL.x1);
       line(g, [M(AIL.x1, tc.le + 0.02), M(AIL.x1, tc.te - 0.02)], 1.1, SEAM);
       // flap and aileron hinge lines
       line(g, [M(FLAP.x0, FLAP.hinge(FLAP.x0)), M(FLAP.x1, FLAP.hinge(FLAP.x1))], 1.4, SEAM);
       line(g, [M(AIL.x0, AIL.hinge(AIL.x0)), M(AIL.x1, AIL.hinge(AIL.x1))], 1.4, SEAM);
-      const sp = along(0.2);
-      if (sp.length > 1) rivets(g, M(...sp[0]), M(...sp[sp.length - 1]), 0.07 * pt, 0.7, 'rgba(4,5,6,0.4)');
-      for (const f of [0.38, 0.56]) {
-        const r = along(f, WROOT + 0.25, WTIP - 0.6).filter(([x, z]) => z < rearSpar(x) - 0.05);
-        if (r.length > 1) rivets(g, M(...r[0]), M(...r[r.length - 1]), 0.08 * pt, 0.65, 'rgba(4,5,6,0.32)');
-      }
-    }
-    // access panels on top: fuel and hydraulic doors between the spars
-    for (const [x0, x1, f0, f1] of [[WROOT + 0.35, WROOT + 0.9, 0.3, 0.42], [WROOT + 1.3, WROOT + 1.8, 0.45, 0.6], [WROOT + 2.3, WROOT + 2.7, 0.28, 0.38]] as [number, number, number, number][]) {
-      const a = wingAt(x0), b = wingAt(x1);
-      const pts: P2[] = [W(x0, a.le + f0 * (a.te - a.le)), W(x1, b.le + f0 * (b.te - b.le)), W(x1, b.le + f1 * (b.te - b.le)), W(x0, a.le + f1 * (a.te - a.le))];
-      line(gt, pts, 1.0, SEAM, true);
-    }
-    // underneath: more doors (the jet's underside is covered in them)
-    for (let k = 0; k < 6; k++) {
-      const x0 = WROOT + 0.3 + k * 0.6, x1 = x0 + 0.38;
-      if (x1 > WTIP - 0.3) break;
-      const a = wingAt(x0), b = wingAt(x1);
-      const f0 = 0.25 + (k % 2) * 0.2, f1 = f0 + 0.13;
-      line(gb, [Wb(x0, a.le + f0 * (a.te - a.le)), Wb(x1, b.le + f0 * (b.te - b.le)), Wb(x1, b.le + f1 * (b.te - b.le)), Wb(x0, a.le + f1 * (a.te - a.le))], 0.9, SEAM, true);
-    }
-    // walkway on the wing root (a black outline) and NO STEP outboard of it
-    {
-      const r0 = wingAt(WROOT + 0.05), r1 = wingAt(WROOT + 0.75);
-      line(gt, [W(WROOT + 0.05, r0.le + 0.28 * (r0.te - r0.le)), W(WROOT + 0.75, r1.le + 0.28 * (r1.te - r1.le)), W(WROOT + 0.75, r1.le + 0.52 * (r1.te - r1.le)), W(WROOT + 0.05, r0.le + 0.52 * (r0.te - r0.le))], 1.6, 'rgba(10,11,12,0.75)', true);
-      const ns = (x: number, f: number) => {
-        const w = wingAt(x);
-        const [nx, ny] = W(x, w.le + f * (w.te - w.le));
-        gt.save();
-        gt.translate(nx, ny);
-        gt.rotate(sx * -0.06);
-        gt.fillStyle = 'rgba(160,165,168,0.85)';
-        gt.font = `bold ${Math.max(5, 0.07 * pt)}px Arial`;
-        gt.textAlign = 'center';
-        gt.fillText('NO STEP', 0, 0);
-        gt.restore();
-      };
-      ns(WROOT + 1.2, 0.4);
-      ns(WROOT + 2.6, 0.12);
-      ns(WROOT + 2.6, 0.62);
-      ns(WTIP - 1.0, 0.3);
     }
     // a light outlined box along the leading edge on the outer wing (user3)
     {
@@ -1125,47 +1072,45 @@ function livery(team: string, withCamo = true): Livery {
     }
   }
 
-  // --- panel lines: stabilators and fins ---------------------------------------
-  for (const sx of [-1, 1]) {
-    const W = (x: number, z: number) => T(x * sx, z);
-    const Wb = (x: number, z: number) => B(x * sx, z);
-    for (const [g, M] of [[gt, W], [gb, Wb]] as const) {
-      const xs: number[] = [];
-      for (let x = SROOT + 0.1; x <= STIP - 0.1; x += 0.2) xs.push(x);
-      line(g, xs.map((x) => { const s = stabAt(x); return M(x, s.le + 0.09 * (s.te - s.le)); }), 1.0, SEAM_L);
-      line(g, xs.map((x) => { const s = stabAt(x); return M(x, s.le + 0.42 * (s.te - s.le)); }), 1.1, SEAM);
-      const tc = stabAt(STIP - 0.2);
-      line(g, [M(STIP - 0.2, tc.le + 0.02), M(STIP - 0.2, tc.te - 0.02)], 1.0, SEAM_L);
-    }
-  }
-  // fins (their sides take the side canvases): the leading-edge strip, the spars, the
-  // tip cap with its fastener rows, a panel low down
+  // --- vents: black louvres on the turtle deck's sides behind the glass, on the trunk tops, and a round
+  // grille low beside the rear seat (side photo, its camera solved) ---------------------------------
   {
-    const P = (h: number, f: number) => { const s = finAt(h); return S(s.le + f * (s.te - s.le), finY(h)); };
-    const hs: number[] = [];
-    for (let h = 0.06; h <= FIN_H - 0.06; h += 0.2) hs.push(h);
-    line(gs, hs.map((h) => P(h, 0.08)), 1.0, SEAM_L);
-    line(gs, hs.map((h) => P(h, 0.3 - 0.12 * (h / FIN_H))), 1.2, SEAM);
-    // the rear spar: a little ahead of the rudder's hinge at the root, near the trailing edge at the tip
-    const f0 = (RUDDER.hinge(0) - 0.25 - finAt(0).le) / (finAt(0).te - finAt(0).le);
-    line(gs, hs.map((h) => P(h, f0 + (0.8 - f0) * (h / FIN_H))), 1.2, SEAM);
-    const tc = FIN_H - 0.28;
-    line(gs, [P(tc, 0.0), P(tc, 1.0)], 1.2, SEAM);
-    const a = finAt(tc);
-    rivets(gs, S(a.le + 0.05, finY(tc) - 0.04), S(a.te - 0.05, finY(tc) - 0.04), 0.05 * ps, 0.75, 'rgba(4,5,6,0.5)');
-    rivets(gs, P(0.3, 0.3 - 0.012), P(FIN_H - 0.3, 0.18), 0.07 * ps, 0.7, 'rgba(4,5,6,0.42)');
-    line(gs, [P(0.45, 0.12), P(0.45, 0.42), P(0.85, 0.42 - 0.02), P(0.85, 0.12)], 1.0, SEAM_L, true);
+    const louvre = (g: CanvasRenderingContext2D, a: P2, b: P2, n: number) => {
+      fill(g, [a, [b[0], a[1]], b, [a[0], b[1]]], 'rgba(14,15,17,0.95)');
+      for (let k = 1; k < n; k++) {
+        const x = a[0] + ((b[0] - a[0]) * k) / n;
+        line(g, [[x, a[1]], [x, b[1]]], 1.2, 'rgba(84,92,100,0.8)');
+      }
+    };
+    const louvreT = (x0: number, x1: number, z0: number, z1: number, n: number) => {
+      fill(gt, [T(x0, z0), T(x1, z0), T(x1, z1), T(x0, z1)], 'rgba(14,15,17,0.95)');
+      for (let k = 1; k < n; k++) {
+        const z = z0 + ((z1 - z0) * k) / n;
+        line(gt, [T(x0, z), T(x1, z)], 1.2, 'rgba(84,92,100,0.8)');
+      }
+    };
+    louvre(gs, S(-2.2, 1.2), S(-1.96, 1.02), 5);
+    // (one wide louvre across the deck; those on the trunk tops are in the details table)
+    louvreT(-0.25, 0.25, -2.22, -1.98, 7);
+    line(gt, [T(-0.3, -2.26), T(0.3, -2.26), T(0.3, -1.95), T(-0.3, -1.95)], 0.02 * pt, 'rgba(150,158,163,0.8)', true);
+    const [gx, gy] = S(-2.55, 0.86);
+    gs.fillStyle = 'rgba(16,17,19,0.95)';
+    gs.beginPath();
+    gs.arc(gx, gy, 0.085 * ps, 0, Math.PI * 2);
+    gs.fill();
+    // black and yellow dashes along the wingtips' raked edge
+    const [[x1, z1], [x0, z0]] = WING_RAKE;
+    for (const sx of [-1, 1]) {
+      for (let k = 0; k < 8; k++) {
+        const at = (u: number, inset: number): P2 => T(sx * (x1 + (x0 - x1) * u - inset), z1 + (z0 - z1) * u - inset * 0.6);
+        const a = 0.08 + k * 0.105, b = a + 0.105;
+        fill(gt, [at(a, 0), at(b, 0), at(b, 0.07), at(a, 0.07)], k % 2 ? 'rgba(206,176,60,0.95)' : 'rgba(16,17,19,0.95)');
+      }
+    }
   }
 
   // --- the nose, close up: doors, probes' plates, static ports, latches -------------
   {
-    const door = (z0: number, y0: number, z1: number, y1: number) => {
-      rect(gs, S(z0, y0), S(z1, y1), 1.2, SEAM);
-      screws(gs, S(z0 + 0.02, y0 + 0.02), S(z1 - 0.02, y1 - 0.02), 0.06 * ps);
-    };
-    door(RADOME_Z + 0.42, -0.34, windscreen - 0.2, 0.14);
-    door(windscreen + 0.2, -0.33, ARCH_Z - 0.2, 0.02);
-    door(ARCH_Z + 0.1, -0.42, BOW_Z - 0.4, -0.12);
     const plate = (z: number, y: number, r: number, fillCol: string) => {
       gs.fillStyle = fillCol;
       gs.beginPath();
@@ -1179,8 +1124,6 @@ function livery(team: string, withCamo = true): Livery {
     plate(-6.45, -0.12, 0.05, 'rgba(58,62,66,0.5)'); // AoA transmitter plate
     plate(-6.62, 0.14, 0.016, 'rgba(150,155,158,0.8)'); // static ports
     plate(-6.62, 0.07, 0.016, 'rgba(150,155,158,0.8)');
-    // a hatch and drains under the forebody
-    line(gb, [B(-0.22, RADOME_Z + 0.4), B(0.22, RADOME_Z + 0.4), B(0.22, RADOME_Z + 1.1), B(-0.22, RADOME_Z + 1.1)], 1.0, SEAM, true);
     // an antenna window on top of the nose, ahead of the windscreen
     const zc = (RADOME_Z + windscreen) / 2 + 0.06;
     rect(gt, T(-0.19, zc - 0.2), T(0.19, zc + 0.2), 1.1, SEAM);
@@ -1188,8 +1131,7 @@ function livery(team: string, withCamo = true): Livery {
   }
 
   // --- weathering --------------------------------------------------------------------
-  // (on a near-black paint the light patches -- dust, faded paint, dried fluid -- are what
-  // shows, so they are kept faint; the dark grime is stronger)
+  // (dust and faded paint faint, the dark grime a little stronger)
   const grime = (g: CanvasRenderingContext2D, w: number, h: number, amount: number, dir: P2) => {
     for (let i = 0; i < 600 * amount; i++) {
       const x = rnd() * w, y = rnd() * h, r = 8 + rnd() * 70;
@@ -1249,8 +1191,6 @@ function livery(team: string, withCamo = true): Livery {
     grd.addColorStop(0.6, 'rgba(124,121,113,0.56)');
     grd.addColorStop(1, 'rgba(116,104,88,0.62)');
     fill(gb, [B(sx * 0.12, z0), B(sx * 1.12, z0), B(sx * 1.08, z1), B(sx * 0.16, z1)], grd);
-    for (const z of [5.6, 6.9]) line(gb, [B(sx * 0.14, z), B(sx * 1.1, z)], 1.0, SEAM);
-    line(gb, [B(sx * 0.62, z0), B(sx * 0.62, z1)], 0.9, SEAM_L);
     const rs = prng(sx > 0 ? 31 : 37);
     for (let i = 0; i < 18; i++) {
       const x = sx * (0.2 + rs() * 0.85), z = z0 + rs() * (z1 - z0 - 0.4), len = 0.3 + rs() * 0.9;
@@ -1288,11 +1228,10 @@ function livery(team: string, withCamo = true): Livery {
       gt.fillRect(cx - r, cy - r, 2 * r, 2 * r);
     }
   }
-  // gun gas: soot streaked back from the M61's port, which opens on the right trunk's wall
-  // just above the wing's leading-edge root, over the root's top
-  const zGun = junction.z - 0.22;
+  // gun gas: soot streaked back from the M61's port over the right shoulder fairing
+  const zGun = -2.0;
   {
-    const xg = junction.x + 0.1;
+    const xg = 1.74;
     const [x0, y0] = T(xg, zGun), [, y1] = T(xg, zGun + 1.8);
     const grd = gt.createLinearGradient(x0, y0, x0, y1);
     grd.addColorStop(0, 'rgba(18,16,13,0.55)');
@@ -1300,6 +1239,10 @@ function livery(team: string, withCamo = true): Livery {
     gt.fillStyle = grd;
     fill(gt, [T(xg - 0.06, zGun), T(xg + 0.06, zGun), T(xg + 0.2, zGun + 1.8), T(xg - 0.1, zGun + 1.8)], grd);
   }
+
+  paintDetails(L);
+  // dark frames round the yellow light strips
+  for (const [z0, z1, y] of [[-6.05, -5.11, -0.01], [5.26, 6.02, 0.04]]) fill(gs, [S(z0, y - 0.055), S(z1, y - 0.055), S(z1, y + 0.055), S(z0, y + 0.055)], 'rgba(24,34,32,0.92)');
 
   // --- markings on the sides (both canvases) ---------------------------------
   L.copySides();
@@ -1331,43 +1274,37 @@ function livery(team: string, withCamo = true): Livery {
         line(g, [S(b.le, finY(hb1)), S(b.te, finY(hb1))], 0.02 * ps, 'rgba(12,13,15,0.9)');
       }
     }
-    const code = finAt(FIN_H * 0.62);
-    L.sideText(blue ? 'ET' : 'LN', code.le + 0.56 * (code.te - code.le), finY(FIN_H * 0.62), 0.72 * ps, BLACK);
-    // the serial: "AF" over the year beside the last three digits, as one block so it reads
-    // the same way round on both sides
-    const ser = finAt(FIN_H * 0.27);
-    L.sideDraw(ser.le + 0.5 * (ser.te - ser.le), finY(FIN_H * 0.27), (g, x, y) => {
-      g.fillStyle = BLACK;
-      g.textAlign = 'center';
-      g.textBaseline = 'middle';
-      g.font = `bold ${(0.46 * ps).toFixed(1)}px "Arial Narrow", Arial, sans-serif`;
-      g.fillText(blue ? '256' : '315', x + 0.24 * ps, y);
-      g.font = `bold ${(0.15 * ps).toFixed(1)}px "Arial Narrow", Arial, sans-serif`;
-      g.fillText('AF', x - 0.42 * ps, y - 0.1 * ps);
-      g.fillText(blue ? '90' : '91', x - 0.42 * ps, y + 0.09 * ps);
-    });
-    // the unit badge: a small shield outlined in black
-    const ub = finAt(FIN_H * 0.77);
-    L.sideDraw(ub.le + 0.5 * (ub.te - ub.le), finY(FIN_H * 0.77), (g, x, y) => {
-      const r = 0.11 * ps;
-      g.strokeStyle = 'rgba(12,13,15,0.75)';
-      g.lineWidth = Math.max(1, 0.012 * ps);
-      g.beginPath();
-      g.moveTo(x - r * 0.8, y - r);
-      g.lineTo(x + r * 0.8, y - r);
-      g.lineTo(x + r * 0.8, y + r * 0.1);
-      g.quadraticCurveTo(x + r * 0.7, y + r * 0.8, x, y + r * 1.1);
-      g.quadraticCurveTo(x - r * 0.7, y + r * 0.8, x - r * 0.8, y + r * 0.1);
-      g.closePath();
-      g.stroke();
-    });
+    // the wing's code, the squadron and the serial ("AF" over the year beside its last three digits), black
+    // with a white shadow below and behind, the same way round on both sides; the shield above them
+    const word = (t: string, z: number, y: number, cap: number, width: number) =>
+      L.sideDraw(z, y, (g, x, yy) => {
+        g.save();
+        g.translate(x, yy);
+        g.textAlign = 'center';
+        g.textBaseline = 'middle';
+        g.font = `bold ${((cap / 0.72) * ps).toFixed(1)}px "Arial Narrow", Arial, sans-serif`;
+        g.scale((width * ps) / Math.max(1, g.measureText(t).width || 1), 1);
+        const o = cap * 0.075 * ps;
+        g.fillStyle = 'rgba(214,218,218,0.95)';
+        g.fillText(t, o, o);
+        g.fillText(t, o * 0.5, o * 0.5);
+        g.fillStyle = BLACK;
+        g.fillText(t, 0, 0);
+        g.restore();
+      });
+    word(blue ? 'ET' : 'LN', 7.02, 1.74, 0.58, 0.98);
+    word(blue ? '40FTS' : '493FS', 6.7, 1.2, 0.34, 1.42);
+    word('AF', 6.2, 0.885, 0.15, 0.22);
+    word(blue ? '20' : '22', 6.2, 0.665, 0.15, 0.22);
+    word(blue ? '001' : '315', 6.76, 0.765, 0.36, 0.74);
+    L.sideDraw(7.53, 2.48, (g, x, y) => finShield(g, x, y, 0.23 * ps));
   }
   // the coalition insignia, low-visibility: on the intake trunk, and on the left wing
   // on top and the right one underneath (USAF practice)
   const lowVis = (g: CanvasRenderingContext2D, x: number, y: number, r: number) => {
     g.save();
     g.translate(x, y);
-    g.strokeStyle = 'rgba(170,175,178,0.9)';
+    g.strokeStyle = 'rgba(62,70,79,0.9)';
     g.lineWidth = Math.max(1, r * 0.07);
     g.beginPath();
     g.arc(0, 0, r * 0.94, 0, Math.PI * 2);
@@ -1386,15 +1323,15 @@ function livery(team: string, withCamo = true): Livery {
       g.lineTo(-r * 0.64, r * 0.45);
     }
     g.closePath();
-    g.fillStyle = blue ? 'rgba(58,86,140,0.95)' : 'rgba(140,46,40,0.95)';
+    g.fillStyle = blue ? 'rgba(62,70,79,0.9)' : 'rgba(140,46,40,0.95)';
     g.fill();
     g.lineWidth = Math.max(1, r * 0.05);
     g.stroke();
     g.restore();
   };
   {
-    const yi = T_TOP(INTAKE_MOUTH) - 0.27, zi = lip(yi) + 0.95;
-    L.sideDraw(zi, yi, (g, x, y) => lowVis(g, x, y, 0.21 * ps));
+    // (on the conformal tank's nose, under the shoulder fairing)
+    L.sideDraw(-1.7, -0.14, (g, x, y) => lowVis(g, x, y, 0.2 * ps));
     const xw = WROOT + 0.62 * (WTIP - WROOT), w = wingAt(xw);
     lowVis(gt, ...T(-xw, w.le + 0.5 * (w.te - w.le)), 0.42 * pt);
     lowVis(gb, ...B(xw, w.le + 0.5 * (w.te - w.le)), 0.42 * pb);
@@ -1406,9 +1343,9 @@ function livery(team: string, withCamo = true): Livery {
     const ys = T_TOP(INTAKE_MOUTH) - 0.32;
     stencilBlock(g, ...S(lip(ys) + 0.42, ys), 0.22 * ps, 4, 0.02 * ps);
     stencilBlock(g, ...S(lip(0.12) + 0.4, 0.12), 0.2 * ps, 3, 0.02 * ps);
-    stencilBlock(g, ...S(windscreen + 0.55, RAIL(windscreen + 0.55) - 0.14), 0.36 * ps, 3, 0.016 * ps, 'rgba(150,155,158,0.75)');
+    stencilBlock(g, ...S(windscreen + 0.55, RAIL(windscreen + 0.55) - 0.14), 0.36 * ps, 3, 0.016 * ps);
     for (const eye of [EYE_FRONT, EYE_REAR]) {
-      const [x, y] = S(eye.z + 0.25, RAIL(eye.z + 0.25) - 0.13);
+      const dz = eye === EYE_FRONT ? 0.42 : 0.33, [x, y] = S(eye.z + dz, RAIL(eye.z + dz) - 0.13); // (clear of the light emblems)
       const r = 0.06 * ps;
       fill(g, [[x, y - r], [x + r, y + r * 0.75], [x - r, y + r * 0.75]], 'rgba(200,204,206,0.95)');
       fill(g, [[x, y - r * 0.45], [x + r * 0.5, y + r * 0.5], [x - r * 0.5, y + r * 0.5]], 'rgba(150,30,28,0.95)');
@@ -1419,14 +1356,13 @@ function livery(team: string, withCamo = true): Livery {
   // probe stencils, legible only up close (as on the jet)
   L.sideText('PITOT HEAT', -6.86, 0.37, 0.04 * ps, STEN);
   L.sideText('AOA', -6.45, -0.24, 0.04 * ps, STEN);
-  // the AAR receptacle in the left glove, just ahead of the wing root: a white outline
+  // the AAR receptacle in the left glove, just ahead of the wing root: a black outline
   // round its door, a lead-in line and bar forward of it, the boom operator's numbers on
-  // both intake tops, a strip of light bars; two orange squares on the deck inboard of it
-  // (user3)
+  // both intake tops, a strip of light bars
   {
-    const WHITE = 'rgba(226,228,226,0.95)';
-    const zr = junction.z - 0.3, xr = -(T_OUT(zr) - 0.36);
-    const hw = 0.16, hl = 0.21, rc = 0.05;
+    const WHITE = 'rgba(22,24,27,0.95)'; // (black on the light paint, as on the jet)
+    const zr = -0.56, xr = -1.71;
+    const hw = 0.155, hl = 0.33, rc = 0.05;
     const door: P2[] = [];
     const corner = (cx: number, cz: number, a0: number) => {
       for (let k = 0; k <= 4; k++) {
@@ -1439,27 +1375,21 @@ function livery(team: string, withCamo = true): Livery {
     corner(xr + hw - rc, zr + hl - rc, 0);
     corner(xr - hw + rc, zr + hl - rc, Math.PI / 2);
     corner(xr - hw + 0.02 + rc, zr - hl + rc, Math.PI);
-    fill(gt, door, 'rgba(16,17,19,0.9)');
+    fill(gt, door, 'rgba(92,102,111,0.95)');
     line(gt, door, 0.032 * pt, WHITE, true);
-    line(gt, [T(xr + 0.04, zr - hl), T(xr + 0.04, zr - hl - 0.38)], 0.03 * pt, WHITE);
-    line(gt, [T(xr - 0.22, zr - hl - 0.38), T(xr + 0.16, zr - hl - 0.38)], 0.03 * pt, WHITE);
     for (const sx of [-1, 1]) {
-      const zn = zr - 0.95, xn = sx * ((T_IN(zn) + T_OUT(zn)) / 2 + 0.05);
+      const zn = -1.67, xn = sx * ((T_IN(zn) + T_OUT(zn)) / 2 + 0.05);
       gt.save();
       gt.translate(...T(xn, zn));
       gt.rotate((-Math.PI / 2) * sx);
-      gt.fillStyle = 'rgba(214,216,214,0.92)';
+      gt.fillStyle = 'rgba(24,27,31,0.92)';
       gt.font = `bold ${Math.max(5, 0.1 * pt)}px Arial`;
       gt.textAlign = 'center';
       gt.textBaseline = 'middle';
-      gt.fillText(blue ? '90256' : '91315', 0, 0);
+      gt.fillText(blue ? '20001' : '22315', 0, 0);
       gt.restore();
-      for (let k = 0; k < 6; k++) fill(gt, [T(xn - sx * 0.2, zn + 0.3 + k * 0.07), T(xn - sx * 0.27, zn + 0.3 + k * 0.07), T(xn - sx * 0.27, zn + 0.34 + k * 0.07), T(xn - sx * 0.2, zn + 0.34 + k * 0.07)], 'rgba(150,154,156,0.8)');
+      for (let k = 0; k < 6; k++) fill(gt, [T(xn - sx * 0.2, zn + 0.3 + k * 0.07), T(xn - sx * 0.27, zn + 0.3 + k * 0.07), T(xn - sx * 0.27, zn + 0.34 + k * 0.07), T(xn - sx * 0.2, zn + 0.34 + k * 0.07)], STEN);
     }
-    // (the orange squares on the deck left of the spine, a little behind the canopy)
-    const sq = (x: number, z: number, h: number) => fill(gt, [T(x - h, z - h), T(x + h, z - h), T(x + h, z + h), T(x - h, z + h)], 'rgba(226,92,34,0.95)');
-    sq(-0.95, canopyTail + 0.85, 0.07);
-    sq(-1.12, canopyTail + 1.2, 0.11);
   }
   return L;
 }
@@ -1467,7 +1397,7 @@ function livery(team: string, withCamo = true): Livery {
 const liveries = new Map<string, Livery>();
 const plain = new Map<string, Livery>();
 
-/** Markings without the factory two-tone camouflage (under a custom paint job). */
+/** Markings without the factory paint's touched-up panels (under a custom paint job). */
 export function f15PlainLivery(team: string): Livery {
   let L = plain.get(team);
   if (!L) {
@@ -1477,6 +1407,9 @@ export function f15PlainLivery(team: string): Livery {
   return L;
 }
 
+/** the factory grey, and the grey inside the intakes */
+const F15_GREY = '#868b8f';
+
 export function buildF15EX(v: AirframeVisual): void {
   const pm = partMaterials();
   const team = v.ac.team;
@@ -1485,11 +1418,13 @@ export function buildF15EX(v: AirframeVisual): void {
     L = livery(team);
     liveries.set(team, L);
   }
-  // the factory finish: near-black gunship grey, a dark metallic paint (the radome, a
-  // composite shell, is plain satin paint a shade darker: see the skin shader)
+  // the factory finish: one plain grey all over (the player's choice; GUESS: the shade). The real jet's two
+  // blue-greys are a skin of their own in the paint shop, EAGLE CAMO, for this jet only (see WRAPS). Until
+  // 7.15.32 it was the F-15E's near-black gunship grey: solid #434548, satin, in the paint shop brings that
+  // back. The radome is plain satin paint a shade darker.
   const paint = skinMaterial({
-    top: new THREE.Color('#434548'), bottom: new THREE.Color('#434548'), livery: L, roughness: 0.56, metalness: 0.22, paintLift: 2.0,
-    radomeZ: RADOME_Z, radomeTip: -9.86, radomeAxis: [-0.13, 0.075], radomeTint: [0.54, 0.55, 0.57],
+    top: new THREE.Color(F15_GREY), bottom: new THREE.Color(F15_GREY), livery: L, roughness: 0.6, metalness: 0.12,
+    radomeZ: RADOME_Z, radomeTip: -9.86, radomeAxis: [-0.13, 0.075], radomeTint: [0.74, 0.76, 0.78],
     seamRel: 1.1, markPaint: 1,
   });
   v.paintMat = paint;
@@ -1499,7 +1434,7 @@ export function buildF15EX(v: AirframeVisual): void {
   // (dense where the deck spreads across the trunk tops)
   const zs = mergeStations(stations(-9.86, -7.4, 34, 0.55, 0), stations(-7.4, -2.5, 60), stations(-2.6, -1.9, 14), stations(-2.5, AFT_END, 80));
   // (the tip closed: an open 2 cm ring there showed as a hole)
-  const body = loftProfile({ stations: zs, profile: BODY, sub: BODY_SUB, capStart: true, capEnd: true });
+  const body = loftProfile({ stations: zs, profile: BODY, sub: BODY_SUB, capStart: true });
   skin(body);
   v.fuselageSections = sectionsFromProfile(BODY, -9.5, 8.5, 40);
 
@@ -1524,37 +1459,38 @@ export function buildF15EX(v: AirframeVisual): void {
   // conformal fuel tanks on the outside of each trunk (see cftSection)
   const cft = loftProfile({ stations: stations(CFT_TIP, CFT_END, 110, 0.3, 0.2), profile: cftSection, sub: CFT_SUB, full: true, capStart: true, capEnd: true });
   skin(both(cft));
+  // the shoulder fairings above them, running into the wings' leading edges (see gloveSection)
+  skin(both(loftProfile({ stations: stations(GLOVE_Z0, GLOVE_Z1, 56, 0.35, 0), profile: gloveSection, sub: GLOVE_SUB, full: true, capStart: true, capEnd: true })));
 
-  // pods under the intakes (hero detail): a Sniper targeting pod on the left trunk and a navigation pod
-  // on the right, each on a short adapter pylon from the trunk's flat bottom
+  // pods under the intakes (hero detail; see podGeometry): a targeting pod on the left trunk and the tube-shaped one on the
+  // right. Where they hang is read off photos of F-15EXs with the camera solved (Kadena and Tyndall, 2026; they agree
+  // within 5 cm, 10 cm for the one on the ground): the right one's nose 8 cm ahead of the left one's, both 1.2 m down, and
+  // 1.21 m out, the middle of what a nearly head-on photo gives for the two (1.24 and 1.18, within 6 cm)
   {
     const podGlass = new THREE.MeshStandardMaterial({ color: 0x14171b, roughness: 0.12, metalness: 0.65 });
-    for (const [sx, kind, z0, len, r] of [[-1, 'sniper', -1.62, 2.39, 0.15], [1, 'nav', -1.5, 1.99, 0.155]] as const) {
-      const cx = 1.2, top = (z: number) => T_BOT(z);
-      const cy = T_BOT(z0 + 0.6) - 0.17 - r;
-      const p = podGeometry(cx, cy, z0, len, r, kind);
-      // the adapter: a blade with rounded edges, lens-shaped in plan, from inside the trunk to the pod
-      const pz0 = z0 + 0.42, pz1 = z0 + len - 0.55, pm0 = (pz0 + pz1) / 2, ph = (pz1 - pz0) / 2;
-      const yTop = Math.max(top(pz0), top(pz1)) + 0.05, yBot = cy + r - 0.03;
-      const pyl = loftProfile({
-        stations: stations(pz0, pz1, 12),
-        profile: (z) => rrect(cx, (yTop + yBot) / 2, 0.05 * Math.pow(Math.max(0, 1 - Math.pow((z - pm0) / ph, 4)), 0.5) + 0.004, (yTop - yBot) / 2, 0.02, 2),
-        sub: 1,
-        full: true,
-        capStart: true,
-        capEnd: true,
-      });
-      for (const [g, m] of [[join([p.body, pyl]), paint], [p.glass, podGlass]] as const) {
-        const geo = sx < 0 ? mirror(stamp(g)) : stamp(g);
-        v.addMesh(geo, m).userData.detail = true;
+    const podMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.15 });
+    const cx = 1.21, top = Math.max(T_BOT(MOUNT_Z0), T_BOT(MOUNT_Z1));
+    for (const [sx, kind, z0, len, r] of [[-1, 'target', -2.28, 2.39, 0.15], [1, 'tube', -2.36, 1.99, 0.15]] as const) {
+      const cy = T_BOT(-1.72) - 0.3 - r;
+      const p = podGeometry(kind, cx, cy, z0, len, r, top);
+      for (const [g, m] of [[p.body, paint], [p.trim, podMat], [p.glass, podGlass]] as const) {
+        if (!g) continue;
+        const side = sx < 0 ? mirror(g) : g;
+        // (bare paint: the belly's doors and panel lines above them would be printed on them too)
+        const mesh = v.addMesh(m === paint ? stamp(side) : side, m === paint ? barePaint(paint) : m);
+        mesh.userData.detail = true;
+        mesh.name = 'pod';
       }
     }
   }
 
+  const bodySub: number[] = [];
+  for (let i = 0; i < 14; i++) bodySub.push(BODY_SUB[i] ?? 2);
+  const bodyRingSub = [...bodySub, ...[...bodySub].reverse()];
   // tail booms outboard of the nacelles (fins and stabilators hang off them)
   const boom = loftProfile({
     // (see boomSection; denser where the wall fairs out behind the flap, steps in at the stabilator and closes behind the fin)
-    stations: mergeStations(stations(BOOM_Z0, BOOM_Z1, 64, 0.1, 0.2), stations(5.0, 5.45, 5), stations(6.6, 7.1, 6), stations(8.6, 9.1, 10)),
+    stations: mergeStations(stations(BOOM_Z0, BOOM_Z1, 64, 0.1, 0.2), stations(5.0, 5.45, 5), stations(6.4, 7.4, 8), stations(8.3, 9.0, 6)),
     profile: boomSection,
     sub: 3,
     full: true,
@@ -1562,13 +1498,111 @@ export function buildF15EX(v: AirframeVisual): void {
     capEnd: true,
   });
   skin(both(boom));
+  // EPAWSS: the fairing's square end carries two round antennas, one above the other and nearly the same size: the
+  // upper a dark grey dome standing 0.2 m out of a painted collar, the lower shorter and painted (photos of the jets
+  // at Portland and Kadena)
+  {
+    const x = 1.69, z = BOOM_Z1;
+    skin(both(join([
+      lathe([[0.084, z - 0.05], [0.084, z + 0.07], [0.078, z + 0.072]], 22, x, 0.185),
+      lathe([[0.076, z - 0.05], [0.076, z + 0.1], [0.071, z + 0.125], [0.056, z + 0.147], [0.03, z + 0.158], [0.003, z + 0.161]], 20, x, 0.012),
+    ])));
+    const dome = lathe([[0.08, z + 0.06], [0.081, z + 0.13], [0.074, z + 0.165], [0.056, z + 0.192], [0.03, z + 0.206], [0.003, z + 0.21]], 22, x, 0.185);
+    v.addMesh(both(dome), new THREE.MeshStandardMaterial({ color: 0x4a5057, roughness: 0.6, metalness: 0.05 })).userData.detail = true;
+  }
+  // bare metal round the engines: the last 0.65 m of both nacelles and the shelf between them is unpainted, its
+  // front edge cut in small teeth where the paint starts, and the same metal lines the tail booms' inner
+  // slopes beside the nozzles (photos of the jets at Kadena and Portland; their underside is heat-browned).
+  // GUESS: how far forward the sleeve runs (z 6.4), judged off photos that look along it.
+  {
+    const Z0 = 6.4, Z1 = AFT_END - 0.004, N = 420, OFF = 0.004;
+    const loop = (z: number): P2[] => {
+      const pts = ring(mirrorHalf(BODY(z)), bodyRingSub);
+      // (the body's outline at even steps round, 4 mm out)
+      const at = [0];
+      for (let i = 0; i < pts.length; i++) {
+        const a = pts[i], b = pts[(i + 1) % pts.length];
+        at.push(at[i] + Math.hypot(b[0] - a[0], b[1] - a[1]));
+      }
+      const out: P2[] = [];
+      for (let k = 0, i = 0; k < N; k++) {
+        const t = (k / N) * at[pts.length];
+        while (at[i + 1] < t) i++;
+        const a = pts[i], b = pts[(i + 1) % pts.length], l = Math.max(1e-6, at[i + 1] - at[i]), f = (t - at[i]) / l;
+        // (the outline runs counter-clockwise seen from behind: outward is to the right of the way round)
+        out.push([a[0] + (b[0] - a[0]) * f + ((b[1] - a[1]) / l) * OFF, a[1] + (b[1] - a[1]) * f - ((b[0] - a[0]) / l) * OFF]);
+      }
+      return out;
+    };
+    const rows = [Z0, Z0 + 0.05, 6.55, 6.7, 6.79, 6.8, 6.83, 6.84, 6.95, Z1];
+    const pos: number[] = [], col: number[] = [], idx: number[] = [];
+    rows.forEach((z0, q) => {
+      const at = [loop(z0), loop(z0 + 0.016)]; // (the front row zigzags between two stations)
+      for (let k = 0; k < N; k++) {
+        const tooth = q === 0 && k % 2, z = tooth ? z0 + 0.016 : z0;
+        const [x, y] = at[tooth ? 1 : 0][k];
+        pos.push(x, y, z);
+        // pale on top, browned underneath, a darker band at the frame, sootier toward the nozzle
+        const low = sstep(0.1, -0.45, y), band = z0 > 6.795 && z0 < 6.835 ? 0.6 : 1, soot = 1 - 0.22 * sstep(6.84, Z1, z);
+        const c = [0.43 - 0.3 * low, 0.425 - 0.308 * low, 0.42 - 0.314 * low];
+        // (the last quarter metre is a ring of narrow slats: a dark gap every eighth point)
+        const gap = z0 > 6.835 && k % 8 === 0 ? 0.35 : 1;
+        for (const u of c) col.push(u * band * soot * gap);
+      }
+    });
+    for (let q = 0; q < rows.length - 1; q++)
+      for (let k = 0; k < N; k++) {
+        const a = q * N + k, b = q * N + ((k + 1) % N);
+        idx.push(a, b, a + N, b, b + N, a + N);
+      }
+    // (and the body's end behind the black rings: dark, not painted)
+    const last = (rows.length - 1) * N, c0 = pos.length / 3;
+    for (let k = 0; k < N; k++) {
+      pos.push(pos[(last + k) * 3], pos[(last + k) * 3 + 1], AFT_END + 0.003);
+      col.push(0.04, 0.038, 0.036);
+    }
+    // (with a round hole for each engine's pipe, just inside its black ring)
+    const HOLE = 48, rim = Array.from({ length: N }, (_, k) => new THREE.Vector2(pos[(c0 + k) * 3], pos[(c0 + k) * 3 + 1]));
+    const holes = [-1, 1].map((sx) => Array.from({ length: HOLE }, (_, k) => new THREE.Vector2(sx * NOZ.x + Math.cos((-k / HOLE) * Math.PI * 2) * 0.565, NOZ.y + Math.sin((-k / HOLE) * Math.PI * 2) * 0.565)));
+    for (const h of holes)
+      for (const p of h) {
+        pos.push(p.x, p.y, AFT_END + 0.003);
+        col.push(0.04, 0.038, 0.036);
+      }
+    for (const f of THREE.ShapeUtils.triangulateShape(rim, holes)) idx.push(c0 + f[0], c0 + f[1], c0 + f[2]);
+    const bare = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.46, metalness: 0.5 });
+    const mesh = (p: number[], c: number[], ix: number[]) => {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+      g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3));
+      g.setIndex(ix);
+      g.computeVertexNormals();
+      return g;
+    };
+    v.addMesh(mesh(pos, col, idx), bare);
+    // the boom's inner slope: from the top's edge down to the nose, its aft edge slanting forward as it goes down
+    const K = 10, M = 10, pp: number[] = [], pc: number[] = [], pi: number[] = [];
+    for (let j = 0; j <= K; j++)
+      for (let i = 0; i <= M; i++) {
+        const f = i / M, z = 7.12 + (j / K) * (8.0 - 0.3 * f - 7.12);
+        const t: P2 = [BOOM_XT(z), BOOM_T(z)], m: P2 = [BOOM_XM(z), BOOM_YM(z)], n: P2 = [BOOM_XI(z), BOOM_YI(z)];
+        const [a, b, h] = f < 0.5 ? [t, m, f * 2] : [m, n, f * 2 - 1];
+        const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy);
+        pp.push(a[0] + dx * h + (dy / l) * 0.012, a[1] + dy * h - (dx / l) * 0.012, z);
+        const k = (f > 0.72 ? 0.4 : 1) * (f > 0.7 && f < 0.74 ? 0.6 : 1);
+        pc.push(0.44 * k, 0.435 * k, 0.43 * k);
+      }
+    for (let j = 0; j < K; j++)
+      for (let i = 0; i < M; i++) {
+        const a = j * (M + 1) + i;
+        pi.push(a, a + 1, a + M + 1, a + 1, a + M + 2, a + M + 1);
+      }
+    v.addMesh(both(mesh(pp, pc, pi)), bare);
+  }
 
   // dorsal spine / speedbrake: the spine is part of the body; the big speedbrake behind the canopy
   // lies flush on it (a shell 6 mm proud, its edges sunk into the skin so it reads as a panel line,
   // not a raised lid), built on the body's own lofted surface so it follows the spine wherever it goes
-  const bodySub: number[] = [];
-  for (let i = 0; i < 14; i++) bodySub.push(BODY_SUB[i] ?? 2);
-  const bodyRingSub = [...bodySub, ...[...bodySub].reverse()];
   /** the body's top surface height at x (as lofted) at station z */
   const skinTop = (z: number, x: number): number => {
     const pts = ring(mirrorHalf(BODY(z)), bodyRingSub);
@@ -1591,7 +1625,7 @@ export function buildF15EX(v: AirframeVisual): void {
   };
   // (its front edge clear of the glass's tail, and sinking into the skin over 12 cm, not 4: a crisp
   // edge right behind the glass read as a step across the spine)
-  const SB_Z0 = -0.3, SB_Z1 = 1.0, SB_W = 0.49;
+  const SB_Z0 = -0.45, SB_Z1 = 2.45, SB_W = 0.49; // (2.8 m2; the jet's is 31.5 sq ft, 2.9 m2, its aft edge at z 2.48 on the photo)
   const sbXs = [0, 0.08, 0.16, 0.24, 0.31, 0.37, 0.42, 0.455, 0.475];
   const sbProfile = (z: number): P2[] => {
     // (the ends sink into the skin like the sides)
@@ -1602,17 +1636,70 @@ export function buildF15EX(v: AirframeVisual): void {
     const over = sbXs.map((x) => [x, skinTop(z, x) + lift(x)] as P2).reverse();
     return [...under, [w, skinTop(z, w) - 0.006], ...over];
   };
-  const sbGeo = stamp(loftProfile({ stations: stations(SB_Z0, SB_Z1, 30), profile: sbProfile, sub: 1, capStart: true, capEnd: true }));
+  const sbGeo = stamp(loftProfile({ stations: stations(SB_Z0, SB_Z1, 44), profile: sbProfile, sub: 1, capStart: true, capEnd: true }));
   const sb = v.addSurface(sbGeo, paint, new THREE.Vector3(0, skinTop(SB_Z0, 0) + 0.004, SB_Z0), new THREE.Vector3(1, 0, 0), 'rudder', 0, 0);
   v.surfaces.splice(v.surfaces.indexOf(sb), 1);
   v.speedbrake = { pivot: sb.pivot, axis: new THREE.Vector3(-1, 0, 0), maxDeg: 45 };
+  // under it, seen only with the brake open: the shallow white well it lies in, with the dark slot the jack
+  // comes out of, the jack itself (barrel and bright rod), and the dark ribs on the brake's underside
+  {
+    const sheet = (w: number, z0: number, z1: number, up: number, nz: number) => {
+      const pos: number[] = [], idx: number[] = [], N = 14;
+      for (let j = 0; j <= nz; j++)
+        for (let i = 0; i <= N; i++) {
+          const z = z0 + ((z1 - z0) * j) / nz, x = -w + (2 * w * i) / N;
+          pos.push(x, skinTop(z, Math.abs(x)) + up, z);
+        }
+      for (let j = 0; j < nz; j++)
+        for (let i = 0; i < N; i++) {
+          const a = j * (N + 1) + i, b = a + N + 1;
+          idx.push(a, b, a + 1, a + 1, b, b + 1);
+        }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      g.setIndex(idx);
+      g.computeVertexNormals();
+      return g;
+    };
+    const JACK = { z: 1.31, at: 0.95 }; // (the 3D model's jack: foot and eye)
+    const wellMesh = v.addMesh(sheet(SB_W - 0.025, SB_Z0 + 0.05, SB_Z1 - 0.04, 0.003, 30), new THREE.MeshStandardMaterial({ color: 0xc6c8c5, roughness: 0.7, metalness: 0.05 }));
+    const slot = v.addMesh(sheet(0.1, JACK.z - 0.42, JACK.z + 0.12, 0.007, 8), pm.darkMetal);
+    const jackPaint = new THREE.MeshStandardMaterial({ color: 0xd5d7d4, roughness: 0.5, metalness: 0.2 });
+    const barrel = v.addMesh(unitRod(0.042, 14), jackPaint);
+    const rod = v.addMesh(unitRod(0.024, 12), new THREE.MeshStandardMaterial({ color: 0xe9edf0, roughness: 0.12, metalness: 1 }));
+    for (const m of [wellMesh, slot, barrel, rod]) m.visible = false;
+    const piv = sb.pivot.position;
+    v.speedbrake.show = [wellMesh, slot];
+    v.speedbrake.strut = {
+      base: new THREE.Vector3(0, skinTop(JACK.z, 0) - 0.12, JACK.z),
+      at: new THREE.Vector3(0, skinTop(JACK.at, 0) - 0.03 - piv.y, JACK.at - piv.z),
+      barrel,
+      rod,
+      len: 0.78,
+    };
+    // (hung just under the plate, so shut they lie inside the skin)
+    const ribs: THREE.BufferGeometry[] = [];
+    for (let k = 0; k < 8; k++) {
+      const z = SB_Z0 + 0.3 + k * 0.33;
+      for (const sx of [-1, 1]) {
+        const y0 = skinTop(z, 0.02) - 0.028, y1 = skinTop(z, 0.4) - 0.028;
+        ribs.push(strip(new THREE.BoxGeometry(Math.hypot(0.38, y1 - y0), 0.026, 0.022).rotateZ(Math.atan2(y1 - y0, 0.38)).scale(sx, 1, 1).translate(sx * 0.21, (y0 + y1) / 2, z)));
+      }
+    }
+    for (const x of [-0.2, 0.2]) for (let k = 0; k < 8; k++) {
+      const z = SB_Z0 + 0.16 + k * 0.33;
+      ribs.push(strip(new THREE.BoxGeometry(0.022, 0.026, 0.34).translate(x, skinTop(z, 0.2) - 0.028, z)));
+    }
+    const rg = join(ribs);
+    rg.translate(-piv.x, -piv.y, -piv.z);
+    const rm = v.addMesh(rg, new THREE.MeshStandardMaterial({ color: 0x8d9296, roughness: 0.6, metalness: 0.2, side: THREE.DoubleSide }), sb.pivot);
+    rm.userData.detail = true;
+  }
 
   // --- canopy, seats, pilots -------------------------------------------------------
   v.cockpitEye.copy(EYE_FRONT);
   // (the frames in the dark frame grey, as on the jet: in the photos they read darker than the paint)
-  // (the sill rails thin away over the glass's long tail)
-  // (and the very tip of the glass fades out where it tucks into the turtle deck)
-  buildCanopy(v, CANOPY, ARCH_Z, [BOW_Z], pm.frame, 0.3, [-1.62, -1.45]);
+  buildCanopy(v, CANOPY, ARCH_Z, [BOW_Z], pm.frame);
   // the windscreen's thick rear frame and the thin bow between the cockpits, as bands hugging the
   // glass (the canopy builder's round tubes alone read as wire hoops beside the photos' frames)
   const glassSec = (z: number) => {
@@ -1660,7 +1747,7 @@ export function buildF15EX(v: AirframeVisual): void {
   // the cockpits seen through the glass: a dark lining just inside the body's well under the canopy
   // (the well's walls otherwise take the fuselage's side paint and read light grey)
   {
-    const zs = stations(-5.9, -2.3, 30);
+    const zs = stations(-5.9, -2.62, 30);
     const rings: P2[][] = [];
     for (const z of zs) {
       const p = BODY(z);
@@ -1669,11 +1756,11 @@ export function buildF15EX(v: AirframeVisual): void {
       for (let k = 0; k < 8; k++) half.push(crSeg(p[11], p[12], p[13], p[14], k / 8, [0, 0]));
       for (let k = 0; k < 8; k++) half.push(crSeg(p[12], p[13], p[14], mir, k / 8, [0, 0]));
       half.push([0, p[14][1]]);
-      // 8 mm in from the skin, along the inward normal
+      // 2 cm in from the skin, along the inward normal
       const ins = half.map((pt, k) => {
         const a = half[Math.max(0, k - 1)], b = half[Math.min(half.length - 1, k + 1)];
         const tx = b[0] - a[0], ty = b[1] - a[1], l = Math.hypot(tx, ty) || 1;
-        return [pt[0] + (ty / l) * 0.008, pt[1] - (tx / l) * 0.008] as P2;
+        return [pt[0] + (ty / l) * 0.02, pt[1] - (tx / l) * 0.02] as P2;
       });
       rings.push([...ins, ...ins.slice(0, -1).reverse().map(([x, y]) => [-x, y] as P2)]);
     }
@@ -1785,7 +1872,7 @@ export function buildF15EX(v: AirframeVisual): void {
   const stab = wing({ sections: STAB, chordPts: 26, spanSub: 7, tip: 'round', thickPos: 0.42 });
   for (const side of [1, -1] as const) {
     const g = stamp(side > 0 ? stab.clone() : mirror(stab));
-    v.addSurface(g, paint, new THREE.Vector3(1.8 * side, -0.02, STAB_PIVOT_Z), new THREE.Vector3(1, 0, 0), 'stab', side, 22);
+    v.addSurface(g, paint, new THREE.Vector3(1.8 * side, STAB_Y, STAB_PIVOT_Z), new THREE.Vector3(1, 0, 0), 'stab', side, 22);
   }
 
   // fins with rudders. The root thickens into the boom (the fins' thick root fairings, 0.4 m up where
@@ -1794,19 +1881,22 @@ export function buildF15EX(v: AirframeVisual): void {
     const [a, b] = FIN, u = (h - a.x) / (b.x - a.x);
     return { x: h, le: a.le + (b.le - a.le) * u, te: a.te + (b.te - a.te) * u, t };
   };
-  const finSecs = [finAt(-0.1, 0.08), finAt(0.4, 0.074), finAt(1.0, 0.05), FIN[1]];
+  const finSecs = [finAt(-0.1, 0.098), finAt(0.4, 0.098), finAt(1.0, 0.098), FIN[1]];
   const tipH = FIN[1].x, tipLE = FIN[1].le, tipTE = FIN[1].te;
   for (const side of [1, -1] as const) {
     const m = finMatrix(FIN_ROOT.x * side, FIN_ROOT.y, FIN_ROOT.cant, side);
+    m.premultiply(new THREE.Matrix4().makeTranslation(-FIN_ROOT.x * side, 0, -FIN_ROOT.toeZ));
+    m.premultiply(new THREE.Matrix4().makeRotationY((-side * FIN_ROOT.toe * Math.PI) / 180));
+    m.premultiply(new THREE.Matrix4().makeTranslation(FIN_ROOT.x * side, 0, FIN_ROOT.toeZ));
     const f = finPanels(finSecs, RUDDER, m, { chordPts: 28, sink: 0.2 });
     skin(f.fixed);
     v.addSurface(stamp(f.rudder.geo), paint, f.rudder.hinge, f.rudder.axis, 'rudder', side, 25);
     // tip fairings (F-15EX): a long antenna pod along the tip, its round nose well ahead of the
     // leading edge and its end just past the trailing edge, with two aft-facing antenna stubs under
     // it on the trailing edge. The left pod is the longer, fatter one (as on the F-15E).
-    const top = new THREE.Vector3(tipH, 0, 0).applyMatrix4(m);
+    const top = new THREE.Vector3(tipH, 0, (tipLE + tipTE) / 2).applyMatrix4(m);
     const R = side < 0 ? 0.072 : 0.064;
-    const zN = tipLE - (side < 0 ? 0.42 : 0.34), zA = tipTE + 0.05;
+    const zN = tipLE - (side < 0 ? 0.64 : 0.6), zA = tipTE + 0.05;
     const py = top.y + 0.03;
     const pod = lathe(
       [
@@ -1840,55 +1930,85 @@ export function buildF15EX(v: AirframeVisual): void {
   }
 
   // --- engines -----------------------------------------------------------------------
-  // Two F110-GE-129 nozzles between the booms, 0.75 m ahead of the boom tails and the stabilators'
-  // roots: the stabilators reach a good metre past the exits. (nozzles.ts: the F110's black band,
-  // flat grey flaps with stepped tips and pale seal tiles, as on the photos)
+  // Two F110-GE-129 nozzles between the booms, a metre ahead of the boom tails and the stabilators' roots: the
+  // stabilators reach a good metre past the exits. (nozzles.ts: built and moved like the animated 3D model's.)
+  // The pipe runs 1.3 m on into the body, to the flame holder. The petals take two seconds end to end, as there.
   for (const sx of [-1, 1]) {
-    const nz = nozzleF15EX({ cx: NOZ.x * sx, cy: NOZ.y, z0: NOZ.z0, z1: NOZ.z1, r0: NOZ.r0, r1: NOZ.r1, floor: AFT_END });
+    const nz = nozzleF15EX({ cx: NOZ.x * sx, cy: NOZ.y, z0: NOZ.z0, z1: NOZ.z1, r0: NOZ.r0, r1: NOZ.r1, floor: NOZ.floor });
     const nzOut = v.addMesh(nz.outer, nz.mat);
     const nzIn = v.addMesh(nz.inner, pm.nozzleIn);
     nzIn.userData.detail = true;
     v.morphNozzle(nzOut, nzIn);
-    v.nozzles.push({ pos: new THREE.Vector3(NOZ.x * sx, NOZ.y, NOZ.z1 - 0.1), radius: 0.44, depth: NOZ.z1 - 0.1 - AFT_END, area: nz.area });
+    v.nozzles.push({ pos: new THREE.Vector3(NOZ.x * sx, NOZ.y, NOZ.z1 - 0.1), radius: 0.4, depth: NOZ.z1 - 0.1 - NOZ.floor, area: nz.area, swing: 0.5 });
   }
   v.buildFlames(6.2);
 
-  // the keel between the nozzles (the rear-view photos): a slim, painted web running on from the aft
-  // body between the engines, its top line falling away aft, rounded off just short of the exits, with
-  // the arresting hook stowed under it, its shank along the keel and its point just behind
-  const KEEL_Z0 = 7.15, KEEL_Z1 = 7.98;
-  const keel = loftProfile({
-    stations: stations(KEEL_Z0, KEEL_Z1, 18, 0, 0.35),
-    profile: (z) => {
-      const u = (z - KEEL_Z0) / (KEEL_Z1 - KEEL_Z0);
-      // (the last few centimetres round the end off instead of a flat cut)
-      const end = Math.sqrt(Math.max(0.0004, 1 - Math.pow(Math.max(0, (u - 0.8) / 0.2), 2)));
-      const top = 0.31 - 0.16 * u * u, bot = -0.43 + 0.08 * u;
-      const hh = ((top - bot) / 2) * (0.35 + 0.65 * end), cy = bot + (top - bot) / 2 + ((top - bot) / 2 - hh) * 0.6;
-      const hw = (0.1 - 0.02 * u) * end;
-      return rrect2(0, cy, Math.max(0.004, hw), Math.max(0.004, hh), Math.min(hw * 0.9, 0.06), Math.min(hw * 0.9, 0.05), 3);
-    },
+  // Between the nozzles there is next to nothing (photos of the jet from behind, and the 3D model): the painted body
+  // stops level with the black rings, closed by a slim dark plate, and only the arresting hook runs on behind
+  // it -- a thin shank on the jet's middle and a small bright hook point, stowed clear of both nozzles.
+  const web = loftProfile({
+    stations: [AFT_END - 0.06, AFT_END + 0.08, AFT_END + 0.13],
+    profile: (z) => rrect2(0, -0.085, z > AFT_END + 0.1 ? 0.035 : 0.062, z > AFT_END + 0.1 ? 0.15 : 0.185, 0.02, 0.02, 2),
     sub: 1,
     full: true,
     capStart: true,
     capEnd: true,
   });
-  skin(keel);
-  const HOOK = { y: -0.39, z0: 7.5, z1: 8.12 };
-  const hook = lathe([[0.004, HOOK.z0 - 0.02], [0.034, HOOK.z0], [0.036, HOOK.z0 + 0.1], [0.034, HOOK.z1 - 0.08], [0.028, HOOK.z1 - 0.02], [0.004, HOOK.z1]], 10, 0, HOOK.y);
-  const hookPoint = new THREE.BoxGeometry(0.1, 0.07, 0.11);
-  hookPoint.translate(0, HOOK.y - 0.02, HOOK.z1 - 0.03);
-  const hookMesh = v.addMesh(join([hook, hookPoint]), pm.darkMetal);
-  hookMesh.userData.detail = true;
+  v.addMesh(web, pm.darkMetal).userData.detail = true;
+  // The hook: a long shank on a hinge up between the engines, its point just behind the closing plate. H drops
+  // it: 57 deg down, the point coming to the height of the wheels. Its hinge, length and angle are the 3D model's;
+  // stowed, only the last half metre shows, where it always did.
+  {
+    const HOOK = new THREE.Vector3(0, -0.368, 5.255), TIP = new THREE.Vector3(0, -0.1, 7.62);
+    const pivot = new THREE.Group();
+    pivot.position.copy(HOOK);
+    v.body.add(pivot);
+    const len = HOOK.distanceTo(TIP);
+    // drawn along +z from the hinge, then laid on the stowed line
+    const lie = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), TIP.clone().sub(HOOK).normalize());
+    const tubeZ = (r0: number, r1: number, z0: number, z1: number) => strip(new THREE.CylinderGeometry(r1, r0, z1 - z0, 14).rotateX(Math.PI / 2).translate(0, 0, (z0 + z1) / 2));
+    const put = (g: THREE.BufferGeometry, m: THREE.Material) => {
+      const mesh = v.addMesh(g.applyQuaternion(lie), m, pivot);
+      mesh.userData.detail = true;
+      return mesh;
+    };
+    put(join([tubeZ(0.05, 0.045, 0, 0.9), tubeZ(0.052, 0.052, 0.86, 0.94), tubeZ(0.036, 0.034, 0.9, len - 0.1)]), new THREE.MeshStandardMaterial({ color: 0xb4b6b4, roughness: 0.45, metalness: 0.45 }));
+    // black bands toward the point
+    put(join([1.55, 1.7, 1.85, 2.0].map((z) => tubeZ(0.038, 0.038, z, z + 0.07))), pm.rubber);
+    // the point: a curved shoe turned down to take the wire
+    const shoe = new THREE.Shape();
+    shoe.moveTo(-0.16, 0.035);
+    shoe.lineTo(0.02, 0.05);
+    shoe.quadraticCurveTo(0.09, 0.02, 0.085, -0.08);
+    shoe.lineTo(0.045, -0.085);
+    shoe.quadraticCurveTo(0.035, -0.02, -0.02, -0.03);
+    shoe.lineTo(-0.16, -0.035);
+    shoe.closePath();
+    const sg = new THREE.ExtrudeGeometry(shoe, { depth: 0.07, bevelEnabled: true, bevelSize: 0.008, bevelThickness: 0.008, bevelSegments: 2 });
+    put(strip(sg.translate(0, 0, -0.035).rotateY(-Math.PI / 2).translate(0, 0, len)), new THREE.MeshStandardMaterial({ color: 0xa9aaa6, roughness: 0.4, metalness: 0.6 }));
+    // the bay it swings out of, and the bay's small door hanging at its front edge: seen only with the hook out
+    const bz0 = 5.2, bz1 = 5.75, bw = 0.085;
+    const under = (z: number) => BODY(z)[0][1] - 0.006;
+    const bay = new THREE.BufferGeometry();
+    bay.setAttribute('position', new THREE.Float32BufferAttribute([-bw, under(bz0), bz0, bw, under(bz0), bz0, bw, under(bz1), bz1, -bw, under(bz1), bz1], 3));
+    bay.setIndex([0, 1, 2, 0, 2, 3]);
+    bay.computeVertexNormals();
+    const bayMesh = v.addMesh(bay, new THREE.MeshStandardMaterial({ color: 0x15171a, roughness: 0.9, metalness: 0.1, side: THREE.DoubleSide }));
+    const hatch = v.addMesh(strip(new THREE.BoxGeometry(bw * 2, 0.42, 0.014).translate(0, -0.21, 0).rotateX(0.23).translate(0, under(bz0), bz0)), pm.darkMetal);
+    bayMesh.visible = hatch.visible = false;
+    v.movers.push({ pivot, axis: new THREE.Vector3(1, 0, 0), maxDeg: 57.5, drive: 'hook', secs: 1.2, k: 0, show: [bayMesh, hatch], tip: TIP });
+  }
 
   // --- gun, probes, antennas, lights ----------------------------------------------------
-  // M61 port on the right wing root: the muzzle opens in the front of a blister on the trunk's wall just above
-  // the leading edge's root, the blister running back into the wing's upper surface
-  const GUN = { x: 1.81, y: 0.31, z: -0.84 };
-  const gunFair = lathe([[0.06, GUN.z], [0.071, GUN.z + 0.035], [0.078, GUN.z + 0.11], [0.073, GUN.z + 0.28], [0.052, GUN.z + 0.45], [0.024, GUN.z + 0.6], [0.004, GUN.z + 0.68]], 16, GUN.x, GUN.y);
+  // M61 port in the nose of the right shoulder fairing: the muzzle opens at z -2.05, behind a bare-metal
+  // blast trough that starts as a point 0.45 m ahead of it (side photo, its camera solved)
+  const GUN = { x: 1.715, y: 0.475, z: -2.08 };
+  const gunFair = lathe([[0.075, GUN.z], [0.082, GUN.z + 0.035], [0.084, GUN.z + 0.14], [0.07, GUN.z + 0.4], [0.04, GUN.z + 0.7], [0.004, GUN.z + 0.95]], 18, GUN.x, GUN.y);
   skin(gunFair);
-  const muzzle = new THREE.Mesh(new THREE.CircleGeometry(0.06, 16), pm.darkMetal);
-  muzzle.position.set(GUN.x, GUN.y, GUN.z + 0.03);
+  const trough = lathe([[0.004, GUN.z - 0.46], [0.03, GUN.z - 0.4], [0.05, GUN.z - 0.28], [0.064, GUN.z - 0.12], [0.068, GUN.z - 0.01]], 18, GUN.x - 0.035, GUN.y - 0.03);
+  v.addMesh(trough, new THREE.MeshStandardMaterial({ color: 0xb9bab6, roughness: 0.5, metalness: 0.35 })).userData.detail = true;
+  const muzzle = new THREE.Mesh(new THREE.CircleGeometry(0.074, 18), pm.darkMetal);
+  muzzle.position.set(GUN.x, GUN.y, GUN.z + 0.004);
   muzzle.rotation.y = Math.PI;
   v.body.add(muzzle);
   // probes on the forebody sides, off the photos: low down an L-shaped pitot-static boom (a short stem
@@ -1906,18 +2026,58 @@ export function buildF15EX(v: AirframeVisual): void {
   }
   const probes = join(probeSet);
   v.addMesh(probes, pm.antenna);
+  // the missile warning system's sensors, new on the F-15EX (The Aviationist, October 2026): two wedge fairings
+  // beside the rear cockpit under the canopy's sill, one on each tail fairing, one on top between the engines
+  // behind the speedbrake and one underneath. The wedges are where the side photo has them.
+  // GUESS: the size of the small ones, and where exactly the one underneath sits.
+  {
+    const WZ0 = -4.08, WZ1 = -3.32;
+    const wedge = loftProfile({
+      stations: stations(WZ0, WZ1, 18, 0.2, 0.3),
+      profile: (z) => {
+        const u = (z - WZ0) / (WZ1 - WZ0), k = Math.min(1, u / 0.75), e = Math.sqrt(Math.max(0.01, 1 - Math.pow(Math.max(0, (u - 0.86) / 0.14), 2)));
+        const y = 0.82 + 0.07 * u, x = skinSide(z, y);
+        return rrect(x - 0.02, y, 0.005 + 0.1 * k * e, 0.012 + 0.075 * k * e, 0.005 + 0.035 * k * e, 3);
+      },
+      sub: 1, full: true, capStart: true, capEnd: true,
+    });
+    skin(both(wedge));
+    const win = new THREE.SphereGeometry(1, 16, 10);
+    const eyes: THREE.BufferGeometry[] = [], domes: THREE.BufferGeometry[] = [];
+    const ball = (x: number, y: number, z: number, rx: number, ry: number, rz: number) => {
+      const g = win.clone();
+      g.scale(rx, ry, rz);
+      g.translate(x, y, z);
+      return g;
+    };
+    const wy = 0.82 + 0.07 * 0.72, wz = WZ0 + (WZ1 - WZ0) * 0.72;
+    for (const sx of [-1, 1]) {
+      eyes.push(ball(sx * (skinSide(wz, wy) + 0.072), wy, wz, 0.014, 0.045, 0.06));
+      domes.push(ball(sx * BOOM_XO(8.6), 0.1, 8.6, 0.045, 0.06, 0.12));
+      eyes.push(ball(sx * (BOOM_XO(8.6) + 0.036), 0.1, 8.6, 0.015, 0.03, 0.04));
+    }
+    const yt = skinTop(2.95, 0), yu = BODY(2.6)[0][1];
+    domes.push(ball(0, yt, 2.95, 0.07, 0.07, 0.15), ball(0, yu, 2.6, 0.07, 0.07, 0.15));
+    eyes.push(ball(0, yt + 0.058, 2.95, 0.035, 0.018, 0.045), ball(0, yu - 0.058, 2.6, 0.035, 0.018, 0.045));
+    skin(join(domes));
+    v.addMesh(join(eyes), pm.antenna).userData.detail = true;
+  }
   // blade antennas (painted like the jet), standing on the body's top and belly centre lines
   const topY = (z: number) => { const p = BODY(z); return p[p.length - 1][1]; };
   const belly = (z: number) => BODY(z)[0][1];
   const ant = join([
-    blade(new THREE.Vector3(0, topY(1.3) - 0.01, 1.3), 0.22, 0.32),
-    blade(new THREE.Vector3(0, topY(3.6) - 0.01, 3.6), 0.16, 0.26),
+    // (one tall blade behind the canopy, and two under the nose: the side photo)
     blade(new THREE.Vector3(0, belly(1.8) + 0.01, 1.8), 0.22, 0.3, new THREE.Vector3(0, -1, 0)),
-    blade(new THREE.Vector3(0, belly(-3.2) + 0.01, -3.2), 0.16, 0.24, new THREE.Vector3(0, -1, 0)),
+    blade(new THREE.Vector3(0, belly(-5.7) + 0.01, -5.8), 0.28, 0.2, new THREE.Vector3(0, -1, 0)),
+    blade(new THREE.Vector3(0, belly(-6.75) + 0.01, -6.88), 0.28, 0.2, new THREE.Vector3(0, -1, 0)),
   ]);
   skin(ant);
-  // formation ("slime") lights: 0.6 m strips on the forebody's sides under the front cockpit,
-  // halfway down the side (lit in user2), and on the conformal tanks' outer sides
+  v.addMesh(blade(new THREE.Vector3(0, topY(-1.2) - 0.02, -1.36), 0.36, 0.24), new THREE.MeshStandardMaterial({ color: 0xc9ccca, roughness: 0.55, metalness: 0.02 }));
+  buildDetails(v, {
+    skin, skinTop, belly, eyes: [EYE_FRONT, EYE_REAR], canopyW: CANOPY_W, rail: RAIL, boomBottom: BOOM_B, tankX: CFT_X, finX: FIN_ROOT.x,
+  });
+  // formation ("slime") lights: 0.9 m strips on the forebody's sides under the front cockpit and 0.7 m ones
+  // on the tail booms' sides under the fins, pale yellow (side photo, its camera solved)
   const sideX = (z: number, y: number) => {
     const p = BODY(z);
     for (let i = 0; i < p.length - 1; i++) {
@@ -1926,27 +2086,23 @@ export function buildF15EX(v: AirframeVisual): void {
     }
     return p[Math.floor(p.length / 2)][0];
   };
-  const fz = CANOPY[0].z + 1.0, fy = 0.1;
-  const fx = Math.max(sideX(fz - 0.3, fy), sideX(fz, fy), sideX(fz + 0.3, fy));
-  // (on the tank's widest line, read off the tank itself, clear of it over the strip's length)
-  const cp = cft.attributes.position;
-  const cz = 2.2;
-  let cx = 0, cy = 0;
-  for (let i = 0; i < cp.count; i++) {
-    if (Math.abs(cp.getZ(i) - cz) > 0.34) continue;
-    if (cp.getX(i) > cx) {
-      cx = cp.getX(i);
-      cy = cp.getY(i);
-    }
-  }
+  const fz = -5.58, fy = 0.004;
+  const fx = Math.max(sideX(fz - 0.43, fy), sideX(fz, fy), sideX(fz + 0.43, fy));
+  // (the boom strips in their three lengths, each lying on the wall as lofted)
+  const bp = boom.attributes.position;
+  const boomSide = (z: number) => {
+    let x = 0;
+    for (let i = 0; i < bp.count; i++) if (Math.abs(bp.getZ(i) - z) < 0.2) x = Math.max(x, bp.getX(i));
+    return x;
+  };
+  const boomStrips = [5.4, 5.64, 5.88].flatMap((z) => [-1, 1].map((s) => formationStrip(new THREE.Vector3(s * boomSide(z), 0.04, z), new THREE.Vector3(s, 0, 0), new THREE.Vector3(0, 0, 1), 0.22, 0.08)));
   const fl = join([
-    formationStrip(new THREE.Vector3(fx, fy, fz), new THREE.Vector3(1, 0.02, 0), new THREE.Vector3(0, 0, 1), 0.6, 0.07),
-    formationStrip(new THREE.Vector3(-fx, fy, fz), new THREE.Vector3(-1, 0.02, 0), new THREE.Vector3(0, 0, 1), 0.6, 0.07),
-    formationStrip(new THREE.Vector3(cx, cy, cz), new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 0, 1), 0.6, 0.07),
-    formationStrip(new THREE.Vector3(-cx, cy, cz), new THREE.Vector3(-1, 0, 0), new THREE.Vector3(0, 0, 1), 0.6, 0.07),
+    formationStrip(new THREE.Vector3(fx, fy, fz), new THREE.Vector3(1, 0.02, 0), new THREE.Vector3(0, 0, 1), 0.88, 0.07),
+    formationStrip(new THREE.Vector3(-fx, fy, fz), new THREE.Vector3(-1, 0.02, 0), new THREE.Vector3(0, 0, 1), 0.88, 0.07),
+    ...boomStrips,
   ]);
-  // (lit, as in user2: the electroluminescent strips glow lime green; hidden with the other detail far off)
-  const flMat = new THREE.MeshBasicMaterial({ color: 0x8cd431, transparent: true, opacity: 0.85 });
+  // (hidden with the other detail far off)
+  const flMat = new THREE.MeshBasicMaterial({ color: 0xc9bd62, transparent: true, opacity: 0.85 });
   v.addMesh(fl, flMat, v.body, false).userData.detail = true;
   // (the wingtip position lights are the tip lenses, added with the wing); the strobes, small
   // (the light's mesh is scaled down after it is added)
@@ -1958,20 +2114,22 @@ export function buildF15EX(v: AirframeVisual): void {
   navLight(new THREE.Vector3(0, belly(1.0) - 0.04, 1.0), 'strobe', 0.6);
 
   // --- landing gear ----------------------------------------------------------------------
-  const noseTop = new THREE.Vector3(0, -0.56, -3.92);
-  // the gear doors are white inside; the nose gear's doors carry the jet's last four digits in black
+  // Where it stands: on a side photo of an F-15EX taxiing (Guam, 2025; nose to tail 19.43 m) the wheels are 6.5 m and
+  // 11.95 m behind the nose's tip, and the 3D model agrees within 2 cm. The legs hang straight down.
+  const noseTop = new THREE.Vector3(0, -0.5, -3.43);
+  // the gear doors are white inside; the nose gear's door carries the jet's last four digits in black
   // (the ground photos)
   const c = document.createElement('canvas');
-  c.width = 512;
-  c.height = 160;
+  c.width = 180;
+  c.height = 400;
   const g = c.getContext('2d')!;
   g.fillStyle = '#e4e5e2';
   g.fillRect(0, 0, c.width, c.height);
   g.fillStyle = '#17181b';
-  g.font = 'bold 96px "Arial Narrow", Arial, sans-serif';
+  g.font = 'bold 78px "Arial Narrow", Arial, sans-serif';
   g.textAlign = 'center';
   g.textBaseline = 'middle';
-  g.fillText(team === 'blue' ? '0256' : '1315', c.width / 2, c.height / 2 + 6);
+  g.fillText(team === 'blue' ? '0001' : '2315', c.width / 2, c.height * 0.4);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 4;
@@ -1979,13 +2137,35 @@ export function buildF15EX(v: AirframeVisual): void {
   // the real tyres: 22 x 7.75 on the nose, 36 x 11 on the mains; the nose leg's wide panel with the
   // landing and taxi lights one above the other, its wheel on a half fork; heavy painted main legs
   buildGearSet(v, {
-    nose: { top: noseTop, axle: new THREE.Vector3(0, -2.05 + 0.28, -4.25), r: 0.28, w: 0.2, twin: false, retract: 'forward', panel: { w: 0.38, h: 0.7 }, fork: 'half' },
-    mains: { top: new THREE.Vector3(1.3, -0.78, 0.8), axle: new THREE.Vector3(1.42, -2.05 + 0.457, 1.2), r: 0.457, w: 0.28, retract: 'forward', outboard: 0.03, heavy: true },
-    doorColor: '#41464b',
+    nose: { top: noseTop, axle: new THREE.Vector3(0, -2.05 + 0.28, -3.35), r: 0.28, w: 0.2, twin: false, retract: 'forward', doors: false, panel: { w: 0.38, h: 0.7 }, fork: 'half' },
+    mains: { top: new THREE.Vector3(1.2, -0.72, 2.08), axle: new THREE.Vector3(1.42, -2.05 + 0.457, 2.1), r: 0.457, w: 0.28, retract: 'forward', outboard: 0.03, heavy: true, twist: 90, inboard: 24, doors: false },
+    lead: true,
+    doorColor: '#7e8b96',
     strutColor: '#a4a9ad',
-    inner: { noseDoor: new THREE.MeshStandardMaterial({ map: tex, roughness: 0.62, metalness: 0.05 }), mainDoor: white, legDoor: white },
   });
+  // Its doors. The big ones ahead of each leg open for the wheel to pass and shut again behind it, so a jet on the
+  // ground or on approach shows only two kinds: the one behind the nose leg, leaning back, and the one hanging
+  // inboard of each main leg, ribbed white toward the wheel, its lower edge cut to a point (photos at Guam and
+  // Portland; hinges and angles off the 3D model).
+  {
+    const doorMat = new THREE.MeshStandardMaterial({ color: '#7e8b96', roughness: 0.6, metalness: 0.2 });
+    const digits = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.62, metalness: 0.05 });
+    const ribMat = new THREE.MeshStandardMaterial({ color: 0xb9bcba, roughness: 0.6, metalness: 0.1 });
+    const at = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+    const rect = (l: number, h: number): P2[] => [[-l / 2, 0], [-l / 2, h], [l / 2, h], [l / 2, 0]];
+    // nose: the leg's door (GUESS: that this is the one carrying the number), and the bay's
+    gearDoor(v, { hinge: at(0, -0.57, -3.22), along: 'x', outline: rect(0.36, 0.8), tip: -17, shut: 106, motion: 'leg', mat: doorMat, inner: { mat: digits, facing: -1 }, well: [0, -0.602, -3.62, 0.3, 0.75] });
+    gearDoor(v, { hinge: at(-0.2, -0.56, -4.8), along: 'z', outline: rect(1.6, 0.4), shut: 84, motion: 'cycle', mat: doorMat, inner: { mat: white, facing: 1 }, well: [0, -0.602, -4.8, 0.3, 1.55] });
+    for (const sx of [-1, 1]) {
+      // main: the leg's own door, the outer bay door and the inner one (the bay's front edge, z 0.225, lies behind
+      // the pods' tails; the 0.91 m wheel folds in between the two bay doors with 4 cm or more to spare all round)
+      gearDoor(v, { hinge: at(sx * 0.79, -0.845, 2.1), along: 'z', outline: [[-0.47, 0], [-0.45, 0.5], [-0.1, 0.74], [0.16, 0.74], [0.47, 0.56], [0.47, 0]], shut: 88 * sx, motion: 'last', mat: doorMat, inner: { mat: white, facing: sx }, ribs: ribMat, well: [sx * 1.1, -0.862, 2.1, 0.54, 0.9] });
+      gearDoor(v, { hinge: at(sx * 1.42, -0.825, 0.915), along: 'z', outline: rect(1.38, 0.46), tip: 30 * sx, shut: -118 * sx, motion: 'cycle', mat: doorMat, inner: { mat: white, facing: -sx }, well: [sx * 1, -0.862, 0.915, 0.8, 1.33] });
+      gearDoor(v, { hinge: at(sx * 0.36, -0.76, 0.915), along: 'z', outline: rect(1.38, 0.44), tip: 12 * sx, shut: 78 * sx, motion: 'cycle', mat: doorMat, inner: { mat: white, facing: sx } });
+    }
+  }
 
   // nothing but the duct between an intake's mouth and its fan
   clearDucts(v.body, ductParts);
+  tiltIntakes(v, ductParts);
 }
