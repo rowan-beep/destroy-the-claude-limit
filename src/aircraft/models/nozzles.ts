@@ -544,17 +544,18 @@ function eagleShape(s: NozzleSpec, open: number): { outer: THREE.BufferGeometry;
 
   // the ring: ribs (drawn in the shader) and a plain, paler lip, rolling in to the petals' hinges
   const band = new Shell(s.cx, s.cy, N * 8);
-  for (const [z, r, c] of [[0.05, 0.562, 0.02], [0.074, 0.568, 0.02], [0.077, 0.574, 0.045], [0.11, 0.572, 0.045], [0.15, 0.569, 0.045], [0.153, 0.573, 0.17], [0.168, 0.572, 0.2], [0.186, 0.569, 0.17], [0.19, 0.566, 0.05], [0.188, 0.553, 0.015], [0.15, 0.545, 0.01]])
-    for (let k = 0; k < N * 8; k++) band.at((k / (N * 8)) * TAU, r, s.z0 + z, [c, c * 0.92, c * 0.78], k / 8, z);
+  for (const [z, r, c] of [[0.05, 0.562, 0.02], [0.074, 0.568, 0.02], [0.077, 0.574, 0.105], [0.11, 0.572, 0.12], [0.15, 0.569, 0.105], [0.153, 0.573, 0.26], [0.168, 0.572, 0.3], [0.186, 0.569, 0.26], [0.19, 0.566, 0.05], [0.188, 0.553, 0.015], [0.15, 0.545, 0.01]])
+    for (let k = 0; k < N * 8; k++) band.at((k / (N * 8)) * TAU, r, s.z0 + z, z > 0.075 && z < 0.151 && c > 0.1 ? [c, c * 0.82, c * 0.54] : [c, c * 0.95, c * 0.84], k / 8, z);
   out.push(band.geometry());
 
   // the petals
   const C = Math.cos(EX_SWING * open), S = Math.sin(EX_SWING * open), r0 = EX_PETAL[0][1];
   const across = [0, 0.1, 0.2, 0.32, 0.46, 0.6, 0.74, 0.86, 0.965, 1];
-  const metal: RGB = [0.205, 0.183, 0.17];
+  const metal: RGB = [0.25, 0.24, 0.222];
+  const ts0 = (q: number) => across.map((f) => lerp(-EX_LEFT[q], EX_RIGHT[q], f));
   for (let i = 0; i < N; i++) {
     const tone = 0.92 + 0.16 * hash(i + 31);
-    const ts = EX_PETAL.map((_, q) => across.map((f) => lerp(-EX_LEFT[q], EX_RIGHT[q], f)));
+    const ts = EX_PETAL.map((_, q) => ts0(q));
     const grid = EX_PETAL.map(([d, r], q) =>
       ts[q].map((t) => {
         // curved across like the ring at the root, tighter toward the tip; the right edge rides up on the next petal
@@ -583,6 +584,22 @@ function eagleShape(s: NozzleSpec, open: number): { outer: THREE.BufferGeometry;
       ),
     );
   }
+
+  // the seals behind them: one dark skin that lies 2 mm under the petals' backs and swings with them, tucked into the
+  // ring at its front. Seen past the cut corners and in the joints; the lit tiles must not show there
+  const under = EX_PETAL.map(([d, r], q) => {
+    const R = lerp(0.56, 0.4, clamp01(d / 0.6));
+    const back = ts0(q).map((t) => Math.hypot(r0 + (r - (R - Math.sqrt(R * R - t * t)) + t * 0.05 - r0) * C + d * S - 0.005, t));
+    return { d, r: Math.min(...back) - 0.002, z: EX_HINGE + d * C - (r - r0) * S };
+  });
+  const seal = (d: number) => {
+    const q = Math.max(1, under.findIndex((u) => u.d >= d)), a = under[q - 1], b = under[q], f = (d - a.d) / (b.d - a.d);
+    return { r: lerp(a.r, b.r, f), z: lerp(a.z, b.z, f) };
+  };
+  const SEAL_END = 0.742, skinUnder = new Shell(s.cx, s.cy, N * 8);
+  for (const u of [{ r: under[0].r, z: 0.14 }, ...under.filter((u) => u.d < SEAL_END), seal(SEAL_END)])
+    for (let k = 0; k < N * 8; k++) skinUnder.at((k / (N * 8)) * TAU, u.r, s.z0 + u.z, grey(0.022), 0, 0);
+  out.push(skinUnder.geometry());
 
   // the tiles and their carriers: i even, plain, in line with the petals; odd, stained, between them
   const rT = lerp(0.308, 0.503, open), zT = lerp(0.27, 0.295, open);
@@ -617,14 +634,12 @@ function eagleShape(s: NozzleSpec, open: number): { outer: THREE.BufferGeometry;
         (q) => mul([0.045, 0.04, 0.034], (plain ? 1.1 : 0.8) * (0.4 + 0.2 * q)),
       ),
     );
-    // the backs of the seals, seen past the petals' cut corners: a dark plate and six ribs across it
+    // the seals' six ribs, seen past the petals' cut corners: they ride on the dark skin under the petals
     if (plain) continue;
     const back = (r: number, z: number, w: number) => [-1, -0.5, 0, 0.5, 1].map((f) => at(i, f * w, arc(f * w, r), z));
-    const zB = zT + L - 0.2;
-    out.push(slab([back(rT + 0.008, zB, 0.066), back(rT + 0.008, zB + 0.198, 0.066)], inward(i), 0.003, () => grey(0.022), () => [0, 0]));
     for (let n = 0; n < 6; n++) {
-      const z = zB + 0.03 + n * 0.028;
-      out.push(slab([back(rT + 0.015, z, 0.062), back(rT + 0.013, z + 0.014, 0.062)], inward(i), 0.006, (_q, _j, face) => (face === 'top' ? [0.15, 0.145, 0.14] : grey(0.04)), () => [0, 0]));
+      const a = seal(0.568 + n * 0.028), b = seal(0.582 + n * 0.028);
+      out.push(slab([back(a.r + 0.005, a.z, 0.062), back(b.r + 0.004, b.z, 0.062)], inward(i), 0.006, (_q, _j, face) => (face === 'top' ? [0.15, 0.145, 0.14] : grey(0.04)), () => [0, 0]));
     }
   }
 
