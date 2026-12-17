@@ -877,8 +877,6 @@ const RUDDER = { h0: 0.3, h1: 1.76, hinge: (h: number) => 7.37 + (h - 0.3) * 0.2
 // (the axis, the 1.14 m ring and the exit at z 7.96 are off the close scan of the player's 3D model; its photos agree)
 const NOZ = { x: 0.72, y: -0.01, z0: 6.98, z1: 7.96, r0: 0.583, r1: 0.48, floor: 5.68 };
 const AFT_END = 7.05; // (the BODY's last key)
-/** as far from an engine's axis the body's end still is that engine's round cowl (m); beyond it the shelf and the booms start */
-const PLATE_R = 0.7;
 // Tail booms outboard of the engines (right side): they start inside the body at the trunk's end (z 2.4), their
 // top runs back level with the wing's root and falls gently to 0.25 m up beside the fin; the outer wall stands
 // at the flap's root end (x 2.05) and comes in behind it to 1.78 at the stabilator's root. Behind the fin the
@@ -1512,11 +1510,12 @@ export function buildF15EX(v: AirframeVisual): void {
     const dome = lathe([[0.08, z + 0.06], [0.081, z + 0.13], [0.074, z + 0.165], [0.056, z + 0.192], [0.03, z + 0.206], [0.003, z + 0.21]], 22, x, 0.185);
     v.addMesh(both(dome), new THREE.MeshStandardMaterial({ color: 0x4a5057, roughness: 0.6, metalness: 0.05 })).userData.detail = true;
   }
-  // round each engine, just ahead of the nozzle's ribbed ring, one row of slim metal plates with dark gaps between them, 48 to
-  // the full turn (the player's choice: like the 3D model, with the paint running right up to them. Photos of the jets at Kadena and
-  // Portland show a longer unpainted sleeve with a toothed front edge there)
+  // bare metal round the engines: the last 0.65 m of both nacelles and the shelf between them is unpainted, its
+  // front edge cut in small teeth where the paint starts, and the same metal lines the tail booms' inner
+  // slopes beside the nozzles (photos of the jets at Kadena and Portland; their underside is heat-browned).
+  // GUESS: how far forward the sleeve runs (z 6.4), judged off photos that look along it.
   {
-    const Z0 = 6.948, Z1 = AFT_END - 0.004, N = 960, OFF = 0.004;
+    const Z0 = 6.4, Z1 = AFT_END - 0.004, N = 420, OFF = 0.004;
     const loop = (z: number): P2[] => {
       const pts = ring(mirrorHalf(BODY(z)), bodyRingSub);
       // (the body's outline at even steps round, 4 mm out)
@@ -1535,38 +1534,31 @@ export function buildF15EX(v: AirframeVisual): void {
       }
       return out;
     };
-    // (the last row rolls in over the body's end and meets the nozzle's ribbed ring)
-    const END = Z1 + 0.018, R_END = 0.577, rows = [Z0, Z0 + 0.006, Z0 + 0.01, Z1 - 0.012, Z1, Z1 + 0.008, END];
+    const rows = [Z0, Z0 + 0.05, 6.55, 6.7, 6.79, 6.8, 6.83, 6.84, 6.95, Z1];
     const pos: number[] = [], col: number[] = [], idx: number[] = [];
-    // which plate a point is on, and how far it is from the gap beside it (m); none on the shelf between the engines
-    const plate = ([x, y]: P2) => {
-      const dx = Math.abs(x) - NOZ.x, dy = y - NOZ.y, t = (Math.atan2(dy, dx) / (Math.PI * 2)) * 48, n = Math.floor(t), r = Math.hypot(dx, dy);
-      return { on: r < PLATE_R, n, edge: (Math.min(t - n, n + 1 - t) / 48) * Math.PI * 2 * r };
-    };
-    rows.forEach((z, q) =>
-      loop(Math.min(z, Z1)).forEach((p) => {
-        const cx = NOZ.x * Math.sign(p[0] || 1), in1 = z > Z1 ? (z === END ? 1 : 0.35) : 0, k1 = 1 + (R_END / Math.hypot(p[0] - cx, p[1] - NOZ.y) - 1) * in1;
-        pos.push(cx + (p[0] - cx) * k1, NOZ.y + (p[1] - NOZ.y) * k1, z);
-        const { n, edge } = plate(p), tone = 0.9 + 0.2 * Math.abs(Math.sin(n * 12.9898 + (p[0] < 0 ? 7 : 0)) * 43758.5453 % 1);
-        // a pale greenish grey, dark in the gaps and along the front edge
-        const k = (q === 0 || edge < 0.004 ? 0.14 : 1) * (z === END ? 0.55 : 1) * tone * (1 - 0.35 * sstep(0.1, -0.5, p[1]));
-        col.push(0.235 * k, 0.24 * k, 0.215 * k);
-      }),
-    );
-    const on = loop(Z1).map((p) => plate(p).on);
+    rows.forEach((z0, q) => {
+      const at = [loop(z0), loop(z0 + 0.016)]; // (the front row zigzags between two stations)
+      for (let k = 0; k < N; k++) {
+        const tooth = q === 0 && k % 2, z = tooth ? z0 + 0.016 : z0;
+        const [x, y] = at[tooth ? 1 : 0][k];
+        pos.push(x, y, z);
+        // pale on top, browned underneath, a darker band at the frame, sootier toward the nozzle
+        const low = sstep(0.1, -0.45, y), band = z0 > 6.795 && z0 < 6.835 ? 0.6 : 1, soot = 1 - 0.22 * sstep(6.84, Z1, z);
+        const c = [0.43 - 0.3 * low, 0.425 - 0.308 * low, 0.42 - 0.314 * low];
+        // (the last quarter metre is a ring of narrow slats: a dark gap every eighth point)
+        const gap = z0 > 6.835 && k % 8 === 0 ? 0.35 : 1;
+        for (const u of c) col.push(u * band * soot * gap);
+      }
+    });
     for (let q = 0; q < rows.length - 1; q++)
       for (let k = 0; k < N; k++) {
-        const b1 = (k + 1) % N;
-        if (!on[k] || !on[b1]) continue;
-        const a = q * N + k, b = q * N + b1;
+        const a = q * N + k, b = q * N + ((k + 1) % N);
         idx.push(a, b, a + N, b, b + N, a + N);
       }
     // (and the body's end behind the black rings: dark, not painted)
-    const last = rows.indexOf(Z1) * N, inner = (rows.length - 1) * N, c0 = pos.length / 3;
+    const last = (rows.length - 1) * N, c0 = pos.length / 3;
     for (let k = 0; k < N; k++) {
-      // (under the plates it ends at their inner edge, so it doesn't cut through them)
-      const j = (on[k] ? inner : last) + k;
-      pos.push(pos[j * 3], pos[j * 3 + 1], AFT_END + 0.003);
+      pos.push(pos[(last + k) * 3], pos[(last + k) * 3 + 1], AFT_END + 0.003);
       col.push(0.04, 0.038, 0.036);
     }
     // (with a round hole for each engine's pipe, just inside its black ring)
@@ -1598,14 +1590,14 @@ export function buildF15EX(v: AirframeVisual): void {
         const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy);
         pp.push(a[0] + dx * h + (dy / l) * 0.012, a[1] + dy * h - (dx / l) * 0.012, z);
         const k = (f > 0.72 ? 0.4 : 1) * (f > 0.7 && f < 0.74 ? 0.6 : 1);
-        pc.push(0.29 * k, 0.3 * k, 0.31 * k);
+        pc.push(0.44 * k, 0.435 * k, 0.43 * k);
       }
     for (let j = 0; j < K; j++)
       for (let i = 0; i < M; i++) {
         const a = j * (M + 1) + i;
         pi.push(a, a + 1, a + M + 1, a + 1, a + M + 2, a + M + 1);
       }
-    v.addMesh(both(mesh(pp, pc, pi)), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.15 }));
+    v.addMesh(both(mesh(pp, pc, pi)), bare);
   }
 
   // dorsal spine / speedbrake: the spine is part of the body; the big speedbrake behind the canopy

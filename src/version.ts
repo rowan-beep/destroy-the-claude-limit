@@ -41,19 +41,6 @@ const note = (h: string, ...d: string[]): Note => ({ h, d });
 
 export const RELEASES: Release[] = [
   {
-    version: '7.22.0',
-    date: '2026-12-17',
-    air: {
-      title: 'Jet shadows and F-15EX nozzles',
-      notes: [
-        added('Jet shadows', 'Jets throw the shadow of their whole body: on the runway, and from their fins and wings onto themselves.'),
-        fixed('Shadows on the wings', 'Missiles, tanks and pylons no longer throw dark bands on top of the wing they hang under.'),
-        fixed('F-15EX: afterburner glow', 'The afterburner glow no longer shows through the gaps between the nozzle petals: a dark skin now sits under them and swings with them.'),
-        improved('F-15EX: engine nozzles', 'Ahead of each nozzle is now a row of slim grey-green plates, like the 3D model, instead of a bare toothed sleeve; the ribbed ring is bronze and the petals a lighter grey metal. The bare metal on the tail booms is darker and duller.'),
-      ],
-    },
-  },
-  {
     version: '7.21.1',
     date: '2026-12-16',
     air: {

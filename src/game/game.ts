@@ -9,7 +9,6 @@ import { BombComputer } from '../weapons/bombing';
 import { predictBomb } from '../weapons/bomb';
 import * as THREE from 'three';
 import { GameRenderer, CameraLook } from '../render/renderer';
-import { sunShadowBias } from '../render/shadowSide';
 import { World, WORLD_QUALITY } from '../world/world';
 import { Sim } from './sim';
 import { TeamPicture } from './teamPicture';
@@ -242,7 +241,6 @@ export class Game implements ModeHost {
     if (this.world.ready) {
       const w = this.world;
       this.renderer.shadowLight = w.env.sun;
-      w.env.sun.shadow.bias = sunShadowBias(this.renderer.renderer.capabilities.reversedDepthBuffer);
       w.setQuality(WORLD_QUALITY[g.quality]);
       w.clouds.setDensity(CLOUD_DENSITY[g.cloudQuality]);
       w.clouds.shadowStrength = g.cloudShadows ? 1 : 0;
