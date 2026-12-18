@@ -4,6 +4,19 @@ Every update gets a version number and notes here. The game shows the same
 notes under **NOTES** in each menu: the air combat menu lists the air combat
 updates and the space menu the space updates.
 
+## v7.22.0 (2026-12-17)
+
+### Air Combat: Jet shadows and F-15EX nozzles
+
+- **New: Jet shadows**
+  - Jets throw the shadow of their whole body: on the runway, and from their fins and wings onto themselves.
+- **Fixed: Shadows on the wings**
+  - Missiles, tanks and pylons no longer throw dark bands on top of the wing they hang under.
+- **Fixed: F-15EX: afterburner glow**
+  - The afterburner glow no longer shows through the gaps between the nozzle petals: a dark skin now sits under them and swings with them.
+- **Improved: F-15EX: engine nozzles**
+  - Ahead of each nozzle is now a row of slim grey-green plates, like the 3D model, instead of a bare toothed sleeve; the ribbed ring is bronze and the petals a lighter grey metal. The bare metal on the tail booms is darker and duller.
+
 ## v7.21.1 (2026-12-16)
 
 ### Air Combat: F-15EX wings

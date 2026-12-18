@@ -3,6 +3,7 @@
 
 import * as THREE from 'three';
 import './curvature';
+import { castShadowOnly } from './shadowSide';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { Pass, FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
@@ -167,6 +168,7 @@ function createWebGL(): THREE.WebGLRenderer {
     try {
       const r = new THREE.WebGLRenderer(t);
       REVERSED_Z = r.capabilities.reversedDepthBuffer;
+      castShadowOnly(r);
       return r;
     } catch (e) {
       last = e;

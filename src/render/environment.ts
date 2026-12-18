@@ -3,6 +3,7 @@
 
 import * as THREE from 'three';
 import { SHADOW_ONLY } from './layers';
+import { sunShadowBias } from './shadowSide';
 import { updateAirLight } from './airLight';
 import { clamp01, lerp, smoothstep } from '../core/math';
 import { FOG_SUN, FOG_SUN_COLOR } from './fog';
@@ -229,7 +230,8 @@ export class Environment {
     sc.bottom = -70;
     sc.near = 1;
     sc.far = 3000;
-    this.sun.shadow.bias = -0.0004;
+    // (its sign is set again for the reversed depth buffer once the renderer is known: Game.applySettings)
+    this.sun.shadow.bias = sunShadowBias(false);
     this.sun.shadow.normalBias = 0.05;
     scene.add(this.sun);
     scene.add(this.sun.target);
