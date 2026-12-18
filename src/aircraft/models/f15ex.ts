@@ -14,7 +14,7 @@ import {
 } from './kit';
 import { intake, partMaterials, blade, probe, formationStrip } from './parts';
 import { nozzleF15EX } from './nozzles';
-import { paintDetails, buildDetails, finShield } from './f15exDetails';
+import { paintDetails, buildDetails } from './f15exDetails';
 import { gearDoor, unitRod } from './gear';
 import { buildCanopy, buildGearSet, wingPanels, finPanels, sectionsFromProfile } from './common';
 
@@ -1257,7 +1257,7 @@ function livery(team: string, withCamo = true): Livery {
   }
   const blue = team === 'blue';
   // fin: the tip band (ET: white with maroon diamonds; LN: red), tail code, serial,
-  // a small unit badge above the code
+  // the insignia above the code
   {
     const hb0 = FIN_H - 0.5, hb1 = FIN_H - 0.3;
     const a = finAt(hb0), b = finAt(hb1);
@@ -1277,7 +1277,7 @@ function livery(team: string, withCamo = true): Livery {
       }
     }
     // the wing's code, the squadron and the serial ("AF" over the year beside its last three digits), black
-    // with a white shadow below and behind, the same way round on both sides; the shield above them
+    // with a white shadow below and behind, the same way round on both sides
     const word = (t: string, z: number, y: number, cap: number, width: number) =>
       L.sideDraw(z, y, (g, x, yy) => {
         g.save();
@@ -1299,7 +1299,6 @@ function livery(team: string, withCamo = true): Livery {
     word('AF', 6.2, 0.885, 0.15, 0.22);
     word(blue ? '20' : '22', 6.2, 0.665, 0.15, 0.22);
     word(blue ? '001' : '315', 6.76, 0.765, 0.36, 0.74);
-    L.sideDraw(7.53, 2.48, (g, x, y) => finShield(g, x, y, 0.23 * ps));
   }
   // the coalition insignia, low-visibility: on the intake trunk, and on the left wing
   // on top and the right one underneath (USAF practice)
@@ -1334,6 +1333,8 @@ function livery(team: string, withCamo = true): Livery {
   {
     // (on the conformal tank's nose, under the shoulder fairing)
     L.sideDraw(-1.7, -0.14, (g, x, y) => lowVis(g, x, y, 0.2 * ps));
+    // on the fin, above the tail code (the player asked for it in place of the unit's shield)
+    L.sideDraw(7.53, 2.48, (g, x, y) => lowVis(g, x, y, 0.23 * ps));
     const xw = WROOT + 0.62 * (WTIP - WROOT), w = wingAt(xw);
     lowVis(gt, ...T(-xw, w.le + 0.5 * (w.te - w.le)), 0.42 * pt);
     lowVis(gb, ...B(xw, w.le + 0.5 * (w.te - w.le)), 0.42 * pb);

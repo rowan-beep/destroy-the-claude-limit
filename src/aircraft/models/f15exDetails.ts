@@ -551,54 +551,6 @@ export function paintDetails(L: Livery): void {
   }
 }
 
-/** The fin's shield, our own drawing: gold wings and a star on blue over a white scroll. */
-export function finShield(g: CanvasRenderingContext2D, x: number, y: number, r: number): void {
-  g.save();
-  g.translate(x, y);
-  const shield = (k: number) => {
-    g.beginPath();
-    g.moveTo(-0.8 * k * r, -0.9 * k * r);
-    g.lineTo(0.8 * k * r, -0.9 * k * r);
-    g.quadraticCurveTo(0.95 * k * r, 0.35 * k * r, 0, 0.95 * k * r);
-    g.quadraticCurveTo(-0.95 * k * r, 0.35 * k * r, -0.8 * k * r, -0.9 * k * r);
-    g.fill();
-  };
-  g.fillStyle = '#c7a43c';
-  shield(0.92);
-  g.fillStyle = '#23367a';
-  shield(0.84);
-  g.fillStyle = '#d8b545';
-  for (const sx of [-1, 1]) {
-    for (let k = 0; k < 4; k++) {
-      g.beginPath();
-      g.moveTo(sx * r * 0.08, r * 0.2);
-      g.quadraticCurveTo(sx * r * (0.35 + k * 0.08), r * (0.15 - k * 0.1), sx * r * (0.5 - k * 0.06), -r * (0.2 + k * 0.16));
-      g.quadraticCurveTo(sx * r * 0.12, -r * 0.25, sx * r * 0.08, r * 0.2);
-      g.fill();
-    }
-  }
-  g.fillStyle = '#e6e7e4';
-  g.beginPath();
-  g.arc(0, r * 0.26, r * 0.17, 0, Math.PI * 2);
-  g.fill();
-  g.fillStyle = '#8f2a2c';
-  g.beginPath();
-  g.arc(0, r * 0.26, r * 0.08, 0, Math.PI * 2);
-  g.fill();
-  g.strokeStyle = '#d9dad6';
-  g.lineWidth = r * 0.24;
-  g.beginPath();
-  g.arc(0, -r * 0.35, r * 1.2, Math.PI * 0.2, Math.PI * 0.8);
-  g.stroke();
-  g.strokeStyle = '#5a606a';
-  g.lineWidth = r * 0.06;
-  g.setLineDash([r * 0.08, r * 0.05]);
-  g.beginPath();
-  g.arc(0, -r * 0.35, r * 1.2, Math.PI * 0.23, Math.PI * 0.77);
-  g.stroke();
-  g.restore();
-}
-
 export interface DetailPlace {
   /** the painted skin, and the body's lofted surface */
   skin: (g: THREE.BufferGeometry) => void;

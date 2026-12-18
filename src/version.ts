@@ -41,6 +41,16 @@ const note = (h: string, ...d: string[]): Note => ({ h, d });
 
 export const RELEASES: Release[] = [
   {
+    version: '7.22.1',
+    date: '2026-12-18',
+    air: {
+      title: 'F-15EX fin logo',
+      notes: [
+        improved('F-15EX: star logo on the fins', 'The blue and gold shield above the tail code is gone from both fins. In its place is the same low-visibility star-in-a-ring the jet wears on its sides and wings, in the team\'s colour.'),
+      ],
+    },
+  },
+  {
     version: '7.22.0',
     date: '2026-12-17',
     air: {

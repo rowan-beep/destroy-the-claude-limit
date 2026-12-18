@@ -4,6 +4,13 @@ Every update gets a version number and notes here. The game shows the same
 notes under **NOTES** in each menu: the air combat menu lists the air combat
 updates and the space menu the space updates.
 
+## v7.22.1 (2026-12-18)
+
+### Air Combat: F-15EX fin logo
+
+- **Improved: F-15EX: star logo on the fins**
+  - The blue and gold shield above the tail code is gone from both fins. In its place is the same low-visibility star-in-a-ring the jet wears on its sides and wings, in the team's colour.
+
 ## v7.22.0 (2026-12-17)
 
 ### Air Combat: Jet shadows and F-15EX nozzles
