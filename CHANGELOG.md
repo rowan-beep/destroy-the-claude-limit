@@ -4,6 +4,13 @@ Every update gets a version number and notes here. The game shows the same
 notes under **NOTES** in each menu: the air combat menu lists the air combat
 updates and the space menu the space updates.
 
+## v7.22.2 (2026-12-19)
+
+### Air Combat: F-15EX canopy gap
+
+- **Fixed: F-15EX: gap under the canopy**
+  - Behind the rear seat the body no longer sags below the canopy's rail, so you can no longer see in under it: the wall follows the rail to the end of the glass.
+
 ## v7.22.1 (2026-12-18)
 
 ### Air Combat: F-15EX fin logo

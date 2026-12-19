@@ -41,6 +41,16 @@ const note = (h: string, ...d: string[]): Note => ({ h, d });
 
 export const RELEASES: Release[] = [
   {
+    version: '7.22.2',
+    date: '2026-12-19',
+    air: {
+      title: 'F-15EX canopy gap',
+      notes: [
+        fixed('F-15EX: gap under the canopy', 'Behind the rear seat the body no longer sags below the canopy\'s rail, so you can no longer see in under it: the wall follows the rail to the end of the glass.'),
+      ],
+    },
+  },
+  {
     version: '7.22.1',
     date: '2026-12-18',
     air: {

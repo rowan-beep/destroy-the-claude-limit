@@ -574,3 +574,40 @@ test('F-15EX: the lit inside of a nozzle does not show between its petals, open,
     assert.equal(leaks, 0, `open ${open}: the glow shows in ${leaks} of ${rays} looks`);
   }
 });
+
+test('F-15EX: the body meets the canopy rail all the way back, no gap under it', async () => {
+  const visual = await import('../../src/aircraft/models/visual');
+  const common = await import('../../src/aircraft/models/common');
+  const { sectionAt } = await import('../../src/aircraft/models/builder');
+  const { buildF15EX } = await import('../../src/aircraft/models/f15ex');
+  const { SPECS } = await import('../../src/aircraft/specs');
+  const v = new visual.AirframeVisual({ type: 'F15EX', spec: SPECS.F15EX, callsign: 'T', stations: [], team: 'blue' } as never);
+  common.takeMainWing();
+  buildF15EX(v);
+  common.takeMainWing();
+  v.root.updateMatrixWorld(true);
+  const skin: THREE.Object3D[] = [];
+  v.body.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (m.isMesh && m.material === v.paintMat) skin.push(m);
+  });
+  const side = THREE.DoubleSide;
+  (v.paintMat as THREE.Material).side = side;
+  const ray = new THREE.Raycaster();
+  const gaps: string[] = [];
+  let seen = 0;
+  for (let z = -6.3; z <= -2.36; z += 0.02) {
+    const s = sectionAt(v.canopySections!, z);
+    // the skin's height right under the rail (buildCanopy: 2.8 cm thick, 1.5 cm above the glass's edge)
+    const x = s.w * 0.99, y = (s.y ?? 0) + 0.015;
+    for (const sx of [-1, 1]) {
+      ray.set(v.body.localToWorld(new THREE.Vector3(sx * (x + 0.005), 3, z)), new THREE.Vector3(0, -1, 0).transformDirection(v.body.matrixWorld));
+      const hit = ray.intersectObjects(skin, false)[0];
+      seen++;
+      const top = hit ? v.body.worldToLocal(hit.point.clone()).y : -9;
+      if (top < y - 0.026) gaps.push(`${z.toFixed(2)}:${(y - 0.026 - top).toFixed(3)}`);
+    }
+  }
+  assert.ok(seen > 300);
+  assert.deepEqual(gaps, [], 'the rail stands clear of the body');
+});
