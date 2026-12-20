@@ -22,8 +22,7 @@ export const FOG_RAYLEIGH_SCALE_HEIGHT = 8000;
 /**
  * Which way is up for the haze: xyz = up, w = the camera's height above the
  * ground. The default (w below -1e8) is the theaters' world: +Y up, the
- * camera's y its height. Scenes on another body (Mars, round its floating
- * origin) set their own and put the default back after drawing.
+ * camera's y its height.
  */
 export const FOG_FRAME = new Float32Array([0, 1, 0, -1e9]);
 /** inverse scale heights of the aerosol and the clear-air haze (1/m) */

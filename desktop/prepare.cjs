@@ -6,8 +6,8 @@ const src = path.join(root, 'dist-single', 'index.html');
 if (!fs.existsSync(src)) throw new Error('run "npm run build:single" first');
 fs.mkdirSync(path.join(__dirname, 'app'), { recursive: true });
 fs.copyFileSync(src, path.join(__dirname, 'app', 'index.html'));
-// the pictures the page loads beside itself (loading-screen shots, high-resolution maps)
-for (const dir of ['cinematics', 'hires']) {
+// the pictures the page loads beside itself (loading-screen shots)
+for (const dir of ['cinematics']) {
   const from = path.join(root, 'public', dir);
   if (fs.existsSync(from)) fs.cpSync(from, path.join(__dirname, 'app', dir), { recursive: true });
 }

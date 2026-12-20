@@ -58,7 +58,6 @@ export interface SimpleView {
   /** the big button, or none (the tiles go straight away) */
   go?: { label: string; sub: string; click: () => void };
   links: [string, () => void][];
-  onProgram: (p: Program) => void;
   /** back to the full menu */
   onFull: () => void;
 }
@@ -128,11 +127,10 @@ export function renderSimple(host: HTMLElement, v: SimpleView): void {
     }, true);
   }
   const top = el('div', 'sm-top', host);
-  // (each program's logo is styled by its own menu's brand box)
-  const brand = el('div', v.program !== 'air' ? 'sx2-brand' : '', top);
-  programLogo(brand, v.program, v.subtitle, (p) => v.onProgram(p));
+  const brand = el('div', '', top);
+  programLogo(brand, v.subtitle);
   const tr = el('div', 'sm-top-r', top);
-  // (the scene behind on its own: the hangar, or the launch site round the rocket)
+  // (the scene behind on its own: the hangar)
   const hide = el('button', 'sm-full', tr, 'HIDE MENU') as HTMLButtonElement;
   hide.type = 'button';
   hide.title = 'Just the view: drag to look around, scroll to zoom';

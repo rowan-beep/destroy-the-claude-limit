@@ -2,7 +2,7 @@
 // on which copy is current without ever losing one.
 //
 // Everything the game keeps in localStorage under "triad." / "triad-" is the save
-// (settings, ranked, logbook, campaign, paint, ocean and space progress...), apart
+// (settings, ranked, logbook, campaign, paint...; the old ocean and space programs' entries are left alone), apart
 // from caches, what only matters to one device (which release notes it has shown,
 // the page it was last on) and this module's own bookkeeping. No network here:
 // cloud.ts does that.

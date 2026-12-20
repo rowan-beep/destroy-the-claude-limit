@@ -1,19 +1,14 @@
 # TRIAD
 
-**A combat flight simulator, a space program and a deep-sea survey, in one browser game.**
+**A combat flight simulator, in one browser game.**
 
 TRIAD is written in TypeScript on Three.js and runs entirely in the browser: no plugins,
-no downloads, no game assets beyond what the code builds. Every aircraft, rocket, rover,
-submarine, island and sound is generated procedurally at start-up.
+no downloads, no game assets beyond what the code builds. Every aircraft, island and sound
+is generated procedurally at start-up.
 
-It has two programs, chosen on the launcher screen:
+Fly real jets over several theaters: dogfights, campaigns, ranked 5v5, airstrikes, spy flights, carrier ops, aerial refuelling, airshows and online battles.
 
-| Program | What you do |
-|---|---|
-| **AIR COMBAT** | Fly 13 real jets over four theaters: dogfights, campaigns, ranked 5v5, airstrikes, spy flights, carrier ops, aerial refuelling, airshows and online battles. |
-| **SPACE EXPLORATION** | Fly the Saturn V to the Moon, Starship to Mars, Falcon 9, Falcon Heavy and SLS missions, drive Perseverance and Curiosity, and tour the whole Solar System at real scale. |
-
-Current version: **7.22.2**. Full history in [CHANGELOG.md](CHANGELOG.md).
+Current version: **7.23.0**. Full history in [CHANGELOG.md](CHANGELOG.md).
 
 ---
 
@@ -38,11 +33,10 @@ Current version: **7.22.2**. Full history in [CHANGELOG.md](CHANGELOG.md).
    - [Sound](#sound)
    - [Controls](#controls)
    - [Graphics settings](#graphics-settings)
-4. [Space exploration](#space-exploration)
-5. [Multiplayer](#multiplayer)
-6. [Building and development](#building-and-development)
-7. [Project layout](#project-layout)
-8. [Release notes](#release-notes)
+4. [Multiplayer](#multiplayer)
+5. [Building and development](#building-and-development)
+6. [Project layout](#project-layout)
+7. [Release notes](#release-notes)
 
 ---
 
@@ -87,23 +81,19 @@ slider, fire, lock, weapon and countermeasure buttons, and drag-to-look.
 
 ## The launcher
 
-The game opens on the **TRIAD** launcher: three full-height cards, one per program,
-each with its own backdrop. Pick with the mouse, the arrow keys or **1 / 2 / 3**, and
-**Enter** to start. The last program you played is pre-selected.
+The game opens on the **TRIAD** launcher: a full-screen card with a backdrop. Click it or
+press **Enter** to start.
 
-Picking a program starts its loading screen: in-engine cinematic photographs of that
-program, a new one every 4 seconds with a slow push-in and a cross-fade, a fact along
-the bottom and a loading bar. It always takes 8 seconds from the pick to the menu. On a
-slow machine the menu comes up on time and the rest (jet portraits, the theater) keeps
-loading behind it.
+Starting shows the loading screen: in-engine cinematic photographs, a new one every
+4 seconds with a slow push-in and a cross-fade, a fact along the bottom and a loading bar.
+It takes 4 seconds from the click to the menu. On a slow machine the menu comes up on
+time and the rest (jet portraits, the theater) keeps loading behind it.
 
-A pulsing red **NEW** badge appears on a program's card while that program has
-release notes you have not opened yet. Each program keeps its own notes: the air
-combat menu lists only air updates and the space menu only space updates. Opening
-the notes clears the badge.
+A pulsing red **NEW** badge appears on the card while there are release notes you have
+not opened yet. Opening the notes clears the badge.
 
-The air and space menus come in two styles, switchable in settings: **CURRENT**
-(the full menu with the 3D hangar) and **SIMPLE** (a compact list).
+The menu comes in two styles, switchable in settings: **CURRENT** (the full menu with
+the 3D hangar) and **SIMPLE** (a compact list).
 
 ---
 
@@ -479,52 +469,6 @@ The game picks a starting preset for your device on first run.
 
 ---
 
-## Space exploration
-
-A separate program, loaded only when you first pick it.
-
-### Missions
-
-| Mission | What you fly |
-|---|---|
-| **Orbital Flight** | The Saturn V from the pad to Earth orbit; then the trip to the Moon, the lunar module landing, a moonwalk to plant the flag, and the return. Start on the pad, in Earth orbit or in lunar orbit. |
-| **Starship to Mars** | Starship from its launch tower at the starship base, the long cruise, entry and landing on Mars. |
-| **Europa Clipper** | Falcon Heavy: twin side-booster landings, then the long way round, past Mars and Earth, into orbit round Jupiter. |
-| **Crew Dragon to the ISS** | Falcon 9: a drone-ship landing for the first stage, then chase down the space station and dock. |
-| **SLS · Artemis II** | The Space Launch System: four astronauts round the far side of the Moon and home. |
-| **Solar System Explorer** | Fly to any planet or major moon at real scale, on the real orbits from real ephemerides. |
-| **Seven Minutes of Terror** | Mars 2020: entry, parachute and the sky crane, then drive Perseverance from its landing site. |
-| **Jezero Sample Hunt** | Perseverance in Jezero Crater: core rocks, zap them with SuperCam's laser and fly the Ingenuity helicopter. |
-| **Gale Crater** | Curiosity: drill the old lake bed and climb toward Mount Sharp. |
-
-### The vehicles
-
-- **Saturn V**: S-IC, S-II and S-IVB stages with the instrument unit, staging,
-  interstage separation and the launch escape tower, on Pad 1 with its mobile launcher.
-- **Starship**: the full stack on its launch tower with the tank farm and lightning
-  masts, hot staging, and the belly-flop and flip on landing.
-- **Falcon 9** and **Falcon Heavy**: Merlin 1D engines, boostback and landing burns,
-  grid fins and legs.
-- **SLS Block 1**: four RS-25 engines, two five-segment solid boosters and the interim
-  cryogenic upper stage with Orion.
-
-Each vehicle flies real stage masses, thrusts and specific impulses; an autopilot flies
-the ascent while you watch or take over.
-
-### Space features
-
-- **Universe**: Earth, the Moon, every planet and the major moons on their real orbits,
-  with procedural surfaces, atmospheres and rings, and city lights on Earth's night side.
-- **Mars**: real topography from the Mars orbiter laser altimeter, wind-blown dust haze,
-  dust devils and aerial perspective.
-- **Rovers**: detailed Perseverance and Curiosity models with a working robotic arm and
-  drill, the Ingenuity helicopter, and the sky-crane landing.
-- **Time warp**: a smooth slider on every mission, with warp animations.
-- **Spacesuits** for the moonwalk, chosen on the launch pad page.
-- **Destinations** jump straight to Earth orbit, the Moon or Mars.
-
----
-
 ## Multiplayer
 
 > Since 7.12.0 multiplayer is only offered inside the claude.ai artifact (its own live
@@ -598,7 +542,7 @@ menu rail, or at the top of the simple menu), backed by a Supabase project:
   the game never needs to send mail. The email is only the account's name. There is no
   password reset by email; a signed-in player can change their password.
 - **Nothing is lost.** The first time a player signs in, everything the game has saved
-  in that browser (settings, ranked, logbook, campaign, paint and space
+  in that browser (settings, ranked, logbook, campaign and paint
   progress) is copied to the account, and the browser copy stays as it is. After that
   changes are saved every 20 s and when the game is closed or hidden, and another
   device that signs in gets them. If a device and the account have both moved on, the
@@ -707,18 +651,13 @@ src/
   ui/              HUD, launcher, menus and hangar, map, debrief, settings, touch controls,
                    replay and spectator controls, airshow album, weather widget
   audio/           synthesised sound engine, DSP, menu music
-  space/           the space program: universe, Saturn V, launch vehicles and missions,
-                   Mars and Starship, rovers, the Solar System explorer, time warp
 tests/             unit tests (air, cloud saves)
 scripts/           test runner, changelog generator
 server/            multiplayer server, Dockerfile, admin page
 desktop/           Electron wrapper for the Windows app
 tools/cinematics/  in-engine shot scripts and renderer
-public/            static assets served as-is (cinematic stills, hi-res images)
+public/            static assets served as-is (cinematic stills)
 ```
-
-The space program is split into its own lazily loaded chunk, so air players never
-download its code.
 
 ---
 
@@ -731,9 +670,9 @@ only numbers measured from it.
 
 ## Release notes
 
-Release notes live in `src/version.ts`, newest first, with separate notes for each
-program (`air`, `space`). Each note is a short headline with detail points,
-tagged NEW, IMPROVED or FIXED. The game shows them in each program's **NOTES** panel,
+Release notes live in `src/version.ts`, newest first, with notes for the game
+(`air`). Each note is a short headline with detail points,
+tagged NEW, IMPROVED or FIXED. The game shows them in the **NOTES** panel,
 opens them by itself the first time there is something new, and badges the launcher card
 until they are read. `npm run changelog` writes the same notes to
 [CHANGELOG.md](CHANGELOG.md).

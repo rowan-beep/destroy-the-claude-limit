@@ -1,7 +1,7 @@
-// The loading screen's pictures: twenty cinematic shots of each program, taken in
+// The loading screen's pictures: cinematic shots of the game, taken in
 // the game itself at 2560 × 1440 and kept as separate files next to the page
 // (cinematics/<program>/NN.webp), so the page itself stays small and each one is
-// only downloaded when it is about to be shown. The first of each is the picker's.
+// only downloaded when it is about to be shown. The first is the picker's.
 
 import type { Program } from '../menu/program';
 
@@ -30,28 +30,6 @@ export const SHOTS: Record<Program, Shot[]> = {
     { file: '16.webp', caption: "AIRSHOW · THE CROWD LINE" },
     { file: '18.webp', caption: "GRIPEN E · NORTHERN FJORD" },
     { file: '19.webp', caption: "SUPER HORNET · ON THE CATAPULT AT SUNSET" },
-  ],
-  space: [
-    { file: '01.webp', caption: "SATURN V · PAD 39A AT SUNSET" },
-    { file: '02.webp', caption: "SATURN V · LIFTOFF" },
-    { file: '03.webp', caption: "SATURN V · CLIMBING OUT OF THE AIR" },
-    { file: '04.webp', caption: "APOLLO · PARKING ORBIT, 185 KM" },
-    { file: '05.webp', caption: "APOLLO · LUNAR ORBIT" },
-    { file: '06.webp', caption: "FALCON 9 · CREW DRAGON LIFTOFF" },
-    { file: '07.webp', caption: "CREW DRAGON · CLOSING ON THE ISS" },
-    { file: '08.webp', caption: "THE ISS · CREW DRAGON DOCKED" },
-    { file: '09.webp', caption: "FALCON HEAVY · 27 ENGINES" },
-    { file: '10.webp', caption: "FALCON HEAVY · TWIN BOOSTERS COMING HOME" },
-    { file: '11.webp', caption: "SLS · ARTEMIS II LIFTOFF" },
-    { file: '12.webp', caption: "SLS · BOOSTERS AWAY" },
-    { file: '13.webp', caption: "STARSHIP · ON THE TOWER" },
-    { file: '14.webp', caption: "STARSHIP · 33 RAPTORS" },
-    { file: '15.webp', caption: "MARS 2020 · ENTRY" },
-    { file: '16.webp', caption: "MARS 2020 · THE SKY CRANE" },
-    { file: '17.webp', caption: "PERSEVERANCE · JEZERO CRATER" },
-    { file: '18.webp', caption: "CURIOSITY · BELOW MOUNT SHARP" },
-    { file: '19.webp', caption: "SATURN · THE RINGS" },
-    { file: '20.webp', caption: "JUPITER · THE GIANT" },
   ],
 };
 

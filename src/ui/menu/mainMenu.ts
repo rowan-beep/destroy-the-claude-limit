@@ -21,7 +21,7 @@ import type { StoreType } from '../../aircraft/specs';
 import { LIBRARY } from '../../aircraft/library';
 import { loadLogbook } from '../../game/logbook';
 import { loadNetPrefs, multiplayerOn } from '../../net/servers';
-import { programLogo, Program } from './program';
+import { programLogo } from './program';
 import { menuMusic } from '../../audio/menuMusic';
 import type { TimeOfDay } from '../../render/environment';
 import { menuStyle, setMenuStyle, renderSimple, picture } from './simpleMenu';
@@ -74,8 +74,6 @@ export interface MainMenuCallbacks {
   onLibrary: () => void;
   /** the airshow's photo album */
   onAlbum?: () => void;
-  /** switch to the other program (space exploration) */
-  onProgram?: (p: Program) => void;
   /** studio portrait of a jet (image URL, '' if unavailable) */
   thumbnail?: (t: AircraftType) => string;
 }
@@ -116,7 +114,7 @@ export class MainMenu {
 
     // --- navigation rail -------------------------------------------------------------------------------------------
     const rail = el('nav', 'mm-rail mm-block', this.root);
-    programLogo(rail, 'air', 'AIR COMBAT SIMULATOR', (p) => cb.onProgram?.(p));
+    programLogo(rail, 'AIR COMBAT SIMULATOR');
     const nav = el('div', 'mm-nav', rail);
     const sec = (id: Section, n: string, label: string, sub: string) => {
       const b = el('button', 'mm-nav-item', nav);
@@ -287,7 +285,6 @@ export class MainMenu {
         ['SETTINGS', () => this.cb.onSettings()],
         ['CONTROLS', () => this.cb.onControls()],
       ],
-      onProgram: (p) => this.cb.onProgram?.(p),
       onFull: () => this.setStyle('current'),
     });
   }

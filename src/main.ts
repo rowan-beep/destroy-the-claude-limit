@@ -18,10 +18,7 @@ import { PerfWatch } from './ui/perfWarning';
 import { Hangar } from './ui/menu/hangar';
 import { AirshowAlbum } from './ui/airshowAlbum';
 import { loadSpotterLog } from './game/spotterBook';
-import { SpaceMenu } from './ui/menu/spaceMenu';
 import { menuMusic } from './audio/menuMusic';
-import type { SpaceProgram } from './space/spaceProgram';
-import { loadProgram, saveProgram, Program } from './ui/menu/program';
 import { LoadingScreen, PauseMenu, ResultsScreen, ControlsModal, BriefingModal } from './ui/menu/screens';
 import { SettingsModal } from './ui/menu/settingsModal';
 import { LogbookModal } from './ui/menu/logbookScreen';
@@ -44,7 +41,6 @@ import { switchMap } from './world/maps';
 import { loadPaint } from './aircraft/models/paint';
 import { Launcher } from './ui/launcher/launcher';
 import { takeIntroSkip, markPicked } from './ui/launcher/introSkip';
-import { hiresImage } from './render/hires';
 import type { MapId } from './world/islands';
 import { startCloud } from './net/cloud';
 import { initAccount } from './ui/menu/accountModal';
@@ -75,7 +71,7 @@ async function boot(): Promise<void> {
   }
   // the TRIAD intro: pick a program, then its cinematic loading screen (a reload
   // the game made by itself, for an update or a server's theater, skips it)
-  const launcher = takeIntroSkip() ? null : new Launcher(loadProgram());
+  const launcher = takeIntroSkip() ? null : new Launcher('air');
   const loading = new LoadingScreen(document.body);
   loading.set(0.02, 'STARTING');
   if (launcher) loading.show(false);
@@ -174,78 +170,9 @@ async function boot(): Promise<void> {
     },
     thumbnail: (t) => hangar.thumbnail(t),
   });
-  // --- the two programs: TRIAD air combat and SPACE EXPLORATION ------------------
-  // each keeps its own data; switching only swaps the menu and its 3D showcase
-  let program: Program = loadProgram();
-  // the space program's code is loaded the first time it is needed
-  let spaceProg: SpaceProgram | null = null;
-  let spaceLoading: Promise<SpaceProgram> | null = null;
-  const loadSpace = (): Promise<SpaceProgram> =>
-    (spaceLoading ??= import('./space/spaceProgram').then((m) => {
-      spaceProg = new m.SpaceProgram({
-        renderer: () => game.renderer.renderer,
-        draw: (sc, cam, exposure = 1) => {
-          const r = game.renderer.renderer;
-          const e = r.toneMappingExposure;
-          r.toneMappingExposure = e * exposure;
-          game.renderer.renderScene(sc, cam, THREE.ACESFilmicToneMapping);
-          r.toneMappingExposure = e;
-        },
-        onExit: () => showMenus(game.state === 'menu'),
-      });
-      showMenus(game.state === 'menu');
-      return spaceProg;
-    }));
-  const spaceActive = () => !!spaceProg?.active;
-  const setProgram = (p: Program) => {
-    program = p;
-    saveProgram(p);
-    audio.init();
-    audio.click();
-    showMenus(game.state === 'menu');
-    if (p === 'air') hangar.setJet(menu.cfg.aircraft, menu.cfg.loadoutId);
-  };
   Object.assign(window, { __music: menuMusic });
-  const showMenus = (v: boolean) => {
-    const space = program === 'space';
-    if (spaceActive()) v = false;
-    menu.show(v && !space);
-    spaceMenu.show(v && space);
-    if (spaceProg) {
-      if (spaceProg.builtSite || (v && space)) spaceProg.factory().active = v && space;
-    } else if (v && space) void loadSpace();
-  };
-  const spaceMenu = new SpaceMenu(document.body, {
-    onProgram: (p) => setProgram(p),
-    onSettings: () => {
-      audio.init();
-      settingsModal.show(true);
-    },
-    onControls: () => controls.showSpace(),
-    onLaunch: (mode) => startSpace((sp) => sp.flight.start(mode)),
-    onMars: () => startSpace((sp) => sp.mars.start()),
-    onRover: (id) =>
-      startSpace((sp) => {
-        const def = sp.roverMissions.find((m) => m.id === id);
-        if (def) sp.rover.start(def);
-      }),
-    onLaunchMission: (id) => startSpace((sp) => sp.launch.start(id)),
-    onExplore: () => startSpace((sp) => sp.explorer.start()),
-  });
-  /** start something in the space program (loading its code first, the first time) */
-  function startSpace(go: (sp: SpaceProgram) => void): void {
-    audio.init();
-    audio.click();
-    void loadSpace().then((sp) => {
-      go(sp);
-      showMenus(false);
-      const site = sp.builtSite;
-      if (site) site.active = false;
-    });
-  }
 
   menu = new MainMenu(document.body, cfg, {
-    onProgram: (p) => setProgram(p),
     onFly: (c) => void fly(c),
     onSettings: () => {
       audio.init();
@@ -370,7 +297,7 @@ async function boot(): Promise<void> {
   game.onResults = (r) => results.show(r);
 
   game.onStateChange = (s) => {
-    showMenus(s === 'menu');
+    menu.show(s === 'menu');
     briefing.show(s === 'briefing' ? game.briefing : null);
     // (the airshow has its own screen: no flight HUD)
     hud.setVisible((s === 'playing' || s === 'settling' || s === 'paused' || s === 'results' || s === 'map' || s === 'briefing') && !(game.config.mode === 'spotter' && game.mode));
@@ -391,12 +318,7 @@ async function boot(): Promise<void> {
     if (game.state === 'loading') return;
     const step = Math.min(dt, 0.1);
     const sz = game.renderer.size;
-    if (spaceProg?.frame(step, sz.w, sz.h)) return;
-    if (program === 'space') {
-      // (until its code has loaded, the space program's backdrop waits)
-      if (spaceProg) spaceProg.factory().render(step, sz.w, sz.h);
-      else void loadSpace();
-    } else hangar.render(step, sz.w, sz.h);
+    hangar.render(step, sz.w, sz.h);
   };
   game.onAfterFrame = (dt) => {
     perfWatch.update(dt, game.state === 'playing', game.fps);
@@ -420,19 +342,18 @@ async function boot(): Promise<void> {
   });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden && game.state === 'playing') game.setState('paused');
-    // (the space program's sounds too: a rocket no longer drones on in a tab put away)
     audio.setHidden(document.hidden);
   });
 
   /** a pause for the loading screen's bar and pictures between two heavy steps */
   const breathe = () => new Promise<void>((r) => requestAnimationFrame(() => setTimeout(r, 0)));
   /**
-   * Load a program behind the loading screen. `late` turns true at the screen's deadline: work that can
+   * Load the game behind the loading screen. `late` turns true at the screen's deadline: work that can
    * wait (jet portraits, the theater) stops there and is done later, when it is first needed.
    */
-  async function preload(p: Program, progress: (f: number, label: string) => void, late: () => boolean, deadline: Promise<void>): Promise<void> {
+  async function preload(progress: (f: number, label: string) => void, late: () => boolean, deadline: Promise<void>): Promise<void> {
     const sz = game.renderer.size;
-    if (p === 'air') {
+    {
       progress(0.02, 'OPENING THE HANGAR');
       hangar.setJet(menu.cfg.aircraft, menu.cfg.loadoutId);
       await breathe();
@@ -461,35 +382,15 @@ async function boot(): Promise<void> {
         await breathe();
       }
       progress(1, 'READY');
-    } else {
-      progress(0.03, 'LOADING THE SPACE PROGRAM');
-      const sp = await loadSpace();
-      progress(0.3, 'BUILDING THE LAUNCH SITE');
-      await breathe();
-      const site = sp.factory();
-      progress(0.5, 'LIGHTING THE PAD');
-      await breathe();
-      site.render(0, sz.w, sz.h);
-      await breathe();
-      // the big Earth and Mars maps the flights use, fetched now
-      progress(0.65, 'LOADING THE PLANETS');
-      const maps: [string, number][] = [['earth_8k.jpg', 8192], ['earth_clouds_4k.jpg', 4096], ['earth_night_4k.jpg', 4096], ['mars_8k.jpg', 8192]];
-      let n = 0;
-      await Promise.all(maps.map(([f, w]) => hiresImage(f, w).then(() => progress(0.65 + (0.33 * ++n) / maps.length, 'LOADING THE PLANETS'))));
-      progress(1, 'READY');
     }
   }
 
   if (launcher) {
-    const p = await launcher.chosen;
-    if (p !== program) {
-      program = p;
-      saveProgram(p);
-    }
+    await launcher.chosen;
     // load the chosen program behind the loading screen, so its menu comes up ready; the screen
     // lasts 8 s at most, so a slow machine brings the menu up then and goes on loading behind it
     // (every program's menu copes with its own parts still on their way)
-    const work = preload(p, (f, l) => launcher.setProgress(f, l), () => launcher.late, launcher.deadline).catch((e) => console.warn('preload', e));
+    const work = preload((f, l) => launcher.setProgress(f, l), () => launcher.late, launcher.deadline).catch((e) => console.warn('preload', e));
     await Promise.race([work, launcher.deadline]);
     launcher.markDone();
   } else markPicked();
@@ -498,12 +399,9 @@ async function boot(): Promise<void> {
   loading.show(false);
   game.setState('menu');
   game.startLoop();
-  // fetch the space program's code in the background once the jets are up, so
-  // switching to it later is instant (it is not built until it is opened)
-  setTimeout(() => void import('./space/spaceProgram').catch(() => undefined), 15000);
   // new versions install themselves: straight away in the menu, or once you are back from a flight
   watchForUpdates(
-    () => game.state === 'menu' && !customize.open && !library.open && !spaceActive(),
+    () => game.state === 'menu' && !customize.open && !library.open,
     () => {
       if (game.state !== 'menu') game.message('A NEW VERSION IS READY: IT INSTALLS WHEN YOU RETURN TO THE MENU', 'info', 10);
     },

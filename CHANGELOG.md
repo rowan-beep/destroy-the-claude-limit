@@ -1,8 +1,14 @@
 # Changelog
 
 Every update gets a version number and notes here. The game shows the same
-notes under **NOTES** in each menu: the air combat menu lists the air combat
-updates and the space menu the space updates.
+notes under **NOTES** in the menu.
+
+## v7.23.0 (2026-12-20)
+
+### Air Combat: Space Exploration removed
+
+- **Space Exploration is gone**
+  - TRIAD is now air combat only. The whole Space Exploration program has been removed: the Saturn V, Starship, Falcon, SLS, the rovers on Mars and the Solar System explorer, with their menus, pictures and planet maps. The program switch at the top of the menu and the second card on the launcher are gone too, so the game opens straight on AIR COMBAT, and the game is about 30 MB smaller to download.
 
 ## v7.22.2 (2026-12-19)
 
@@ -556,8 +562,6 @@ updates and the space menu the space updates.
 - **Improved: Faster loading**
   - The loading screen after picking AIR COMBAT takes 4 seconds instead of 8, and the theater is now built while it plays, so LAUNCH starts the first flight sooner.
   - The sky's reflections and the terrain lighting are no longer rebuilt when nothing about them changed.
-- **Improved: Two programs**
-  - TRIAD is now AIR COMBAT and SPACE. The Ocean exploration program has been removed. The jets' Open Ocean map, carriers and water stay.
 
 ## v7.12.3 (2026-10-13)
 
@@ -983,29 +987,12 @@ updates and the space menu the space updates.
 - **Fixed: The simple menu's tiles**
   - The AIRSHOW tile's description was cut off at every window size, and at 1024 and 820 pixels wide most tile titles were too (FLIGHT SCHOOL, FREE FLIGHT, WAVE COMBAT, AIRSHOW, CAMPAIGN). Tiles now take two lines and the titles scale to the tile.
 
-### Space Exploration: Quiet when paused, tidier menus
-
-- **Fixed: The Saturn V goes quiet when paused**
-  - The engines' roar kept playing behind the PAUSED card. It now stops while the flight is frozen and comes back with RESUME.
-- **Fixed: No sound from a tab you have left**
-  - Switching to another browser tab left the rocket and the other mission sounds playing in the background. The sound now stops while the tab is hidden and comes back when you return.
-- **Fixed: Menus fit narrower windows**
-  - In the simple menu the tile titles (APOLLO · THE MOON, STARSHIP TO MARS, CREW DRAGON · ISS, PERSEVERANCE) and their descriptions were cut off on narrower windows, from 1280 pixels wide down to a phone: tiles now take two lines and the titles scale to the tile.
-  - The main menu's top bar ran off the right edge at 1024 wide (its mission counters now give way below 1100), and on a phone the footer's SIMPLE MENU button ran off the screen (the footer now wraps).
-
 ## v6.3.1 (2026-10-08)
 
 ### Air Combat: Sharp picture all the time
 
 - **Fixed: No more automatic resolution drops**
   - The AUTO RESOLUTION option is gone: it lowered the picture to as little as 60 % of its resolution whenever the frame rate dipped, which made everything look blurry. The game now always draws at the resolution and scale you set in Settings → Graphics.
-
-### Space Exploration: Sound and a sharp picture
-
-- **Fixed: Sounds that were silent**
-  - After the first screen, the game's sound was held at zero everywhere outside a jet flight, so the rover arm's motors, the drill, the time-warp sounds and the clicks in the space menus and missions were not heard. They are now.
-- **Fixed: No more automatic resolution drops**
-  - The automatic resolution option is gone: it lowered the picture to as little as 60 % of its resolution whenever the frame rate dipped, which made launches, Mars and the rover look blurry. The picture now stays at the resolution and scale you set.
 
 ## v5.8.0 (2026-10-08)
 
@@ -1023,25 +1010,6 @@ updates and the space menu the space updates.
 - **Improved: The hangar panel fits a laptop screen**
   - The performance bars sit two to a row. On shorter windows the loadout list is tighter (only the chosen loadout spells out its stores; the others show them on hover) and the weapon and sensor facts are left to the FULL DOSSIER, so nothing is cut off, down to 1280 × 720.
 
-### Space Exploration: No more stars through the Earth, a rover camera that stays put
-
-- **Fixed: No more stars showing through the Earth**
-  - From orbit, and most of all in the map view, the stars showed through the Earth's night side as a speckle of coloured dots. The sky is now drawn behind everything solid.
-- **Fixed: Clean rocket plumes**
-  - The edges of the exhaust plumes could break up into dotted coloured lines. The same fault is fixed on the edges of the Mars dust devils and the glowing wake behind the capsule on the way down to Mars.
-- **Improved: The rover camera stays where you put it**
-  - Drag the view round and it keeps that angle, turning with the rover as it drives. It used to swing back behind the rover 2.5 s after you let go.
-  - During a job (drilling, flying Ingenuity) the job's camera now waits for its next shot instead of snapping straight back.
-- **New: Always know where the next target is**
-  - The next target is marked on screen all the time: a pulsing diamond on it when it is in view, or an arrow at the edge of the screen pointing the way, with its name and distance.
-- **New: A space CONTROLS page**
-  - CONTROLS on the space menu now lists the keys of each mission (the Saturn V, walking on the Moon, the launches, Starship to Mars, the rovers and the Solar System Explorer) instead of the jet's.
-- **Fixed: No flight HUD over the space menu**
-  - Closing the settings put the jet's HUD over the space menu. It no longer appears there.
-- **Improved: Missions and destinations easier to read**
-  - The MISSIONS column is wider and every name fits on one line (EUROPA CLIPPER and CREW DRAGON TO THE ISS, with the rocket in the line below).
-  - DESTINATIONS says what it is: shortcuts that start you where each trip begins. A new card, EVERY OTHER WORLD, opens the Solar System Explorer.
-
 ## v5.7.1 (2026-10-08)
 
 ### Air Combat: See the hangar from the SIMPLE menu
@@ -1049,13 +1017,6 @@ updates and the space menu the space updates.
 - **Improved: The SIMPLE menu shows the hangar**
   - The tiles are now a smaller strip along the bottom, so your jet and the hangar round it fill the screen behind them.
   - Drag anywhere on the hangar to look around and scroll to zoom, the same as in the full menu.
-  - HIDE MENU (top right) hides the menu for just the view. SHOW MENU or Esc brings it back.
-
-### Space Exploration: See the launch site from the SIMPLE menu
-
-- **Improved: The SIMPLE menu shows the launch site**
-  - The mission tiles are now a smaller strip along the bottom, so the rocket on the pad and the site round it fill the screen behind them.
-  - Drag anywhere on the view to look around and scroll to zoom, the same as in the full menu.
   - HIDE MENU (top right) hides the menu for just the view. SHOW MENU or Esc brings it back.
 
 ## v5.7.0 (2026-10-08)
@@ -1069,12 +1030,6 @@ updates and the space menu the space updates.
   - Press R to pick a setting and [ or ] to change it, instead of a pair of keys for each one. R only offers what the shooting mode leaves to you: shutter, exposure compensation and ISO in S, aperture, exposure compensation and ISO in A, shutter, aperture and ISO in M, exposure compensation and ISO in the others.
   - Or click a setting on the readout at the bottom left to pick it, and scroll over it to change it. The one you are changing is outlined.
   - Nothing was taken away: every setting is still in the camera menu (C), and the old keys still work.
-
-### Space Exploration: A SIMPLE menu
-
-- **New: A SIMPLE menu**
-  - SIMPLE MENU (at the bottom of the menu) swaps the full menu for a simple one: every mission as a big picture tile, from the Saturn V and Apollo to Starship, Crew Dragon, Artemis II, Falcon Heavy, the Mars landing, both rovers and the Solar System. Click one and you're off.
-  - FULL MENU brings the full one back. The game remembers which you like.
 
 ## v5.6.1 (2026-10-08)
 
@@ -1106,13 +1061,6 @@ updates and the space menu the space updates.
   - Anti-aliasing, the depth of field and the final colour pass are cheaper: the last steps run as one, bloom works at a quarter of the screen and sun rays at half.
   - At 4K and above, anti-aliasing is held at 4x and ultra shadows at 4096, where more costs a lot and shows little.
 
-### Space Exploration: A faster renderer
-
-- **Improved: A faster renderer**
-  - Depth is now stored in a way the graphics card can test before shading, so it skips surfaces hidden behind others again, still with no flickering at long range.
-  - The final colour pass runs as one step and bloom works at a quarter of the screen.
-  - At 4K and above, anti-aliasing is held at 4x and ultra shadows at 4096.
-
 ## v5.5.0 (2026-10-08)
 
 ### Air Combat: Airshow: the photo album, the hangar roll-out and a real crowd
@@ -1141,26 +1089,6 @@ updates and the space menu the space updates.
 - **Fixed: Looking around turns the way you look**
   - AIRSHOW: A and the left arrow now look left, D and the right arrow look right, and dragging turns the view the way you drag. All of it was reversed.
   - Looking round your jet in the chase view (holding the right mouse button), when spectating and in replays: drag right to look right, drag up to look up. Both were reversed there too; the cockpit and the mouse-aim view already worked this way.
-
-### Space Exploration: Camera controls the right way round
-
-- **Fixed: The launch site view turns the way you drag**
-  - Dragging up now looks up and dragging right looks right on the launch site; both were reversed. The views in flight, on Mars, on the rover and in the solar system already turn the way you drag.
-
-## v5.4.2 (2026-10-08)
-
-### Space Exploration: The rover arm drills the rock
-
-- **Fixed: The drill lands on the rock, not in the air**
-  - The arm used to swing to the same pose wherever the rock was, with the drill pointing forward into thin air. Now every joint is worked out for the exact spot on the rock, and the bit comes straight down onto its surface.
-- **New: A final approach**
-  - Press DRILL A CORE at a target and the rover turns on the spot and drives up to the rock (sped up), stopping square on to it with the rock in the arm's reach. If the rock is behind it, it backs up and turns round.
-- **Improved: The whole job, step by step**
-  - The arm unstows joint by joint and swings the turret out over the rock. The drill comes down until its stabilizer prongs rest on the rock, and the bit hammers 6 cm in while the arm holds still, throwing up cuttings that pile round the hole. Then it draws back out, leaving a hole in the rock (2.7 cm across; 1.6 cm for Curiosity).
-  - Perseverance hands the bit to the carousel at the front of the rover, which turns and takes the sample tube inside. Curiosity's drill grinds the rock to powder instead: CHIMRA on its turret shakes the powder through its sieves into the laboratories inside.
-  - Close-up camera shots follow each step, with the sound of the arm's motors and the drill's hammer.
-- **Improved: The rock to drill stands out**
-  - The outcrop picked at each drill target now stands up out of the ground instead of lying almost flush with it.
 
 ## v5.4.1 (2026-10-08)
 
@@ -1201,95 +1129,12 @@ updates and the space menu the space updates.
   - Near Mach 1, low in damp air, a jet now wears a real vapour cone: a bell-shaped shroud of cloud from about the canopy back past the wings, sharp at the front and ragged at the back.
   - In a hard pull, sheets of vapour now form over the wings and stream back off them. Both used to be a few round puffs.
 
-## v5.3.2 (2026-10-07)
-
-### Space Exploration: Real time warp, a map for the rockets
-
-- **Fixed: 1,000,000× now means 1,000,000×**
-  - On a slow frame the clock used to fall behind the warp you set; now it keeps up.
-  - In the parking orbit the orbit is worked out exactly, in one go, so even a million times faster costs no more than real time.
-  - A speed you set by hand still stops in time for the next burn or the station: Crew Dragon at 1,000,000× used to fly straight past its own burns.
-- **Fixed: The slider stays where you put it**
-  - Let go of the slider and it no longer jumps back to 10×. The thumb stays where you set it, and the fill shows the speed actually running.
-  - When something holds the clock back, it says what: A BURN: 50× AT MOST, IN THE AIR: 10× AT MOST, AT THE STATION: 20× AT MOST, SLOWING FOR THE NEXT EVENT.
-- **New: A map for the rocket launches**
-  - Press M (or MAP) in Artemis II, Crew Dragon and Europa Clipper for the globe from far out, with the track you've flown and the orbit ahead: green round a stable orbit, orange into the air, blue on an escape.
-  - Artemis II shows the Moon and its path; Crew Dragon shows the station and its orbit. Drag to turn the globe and roll the wheel to zoom.
-  - On Europa Clipper's cruise the map shows the inner solar system from far out.
-- **Improved: Calmer warp effects**
-  - The streaks of light across the screen are gone: they were too distracting. The glowing blue edges and the rings stay.
-
 ## v5.3.1 (2026-10-07)
 
 ### Air Combat: Su-57 intakes
 
 - **Fixed: The Su-57's intakes**
   - The intake mouths looked like thin-walled boxes. They now have thick, rounded lips and rounded corners, a gentler rake, and dark ducts inside, the way the real intakes look.
-
-### Space Exploration: Looking around in space
-
-- **Fixed: Dragging to look around**
-  - In the Saturn V, Starship to Mars and the rocket launches, dragging left and right turned the view the opposite way to dragging up and down, so it felt like sliding a picture about. Now both work the same way: drag right to look right, drag down to look down.
-  - A flick keeps the view turning for a moment after you let go, slowing to a stop. Grab again to stop it.
-
-## v5.3.0 (2026-10-07)
-
-### Space Exploration: Time warp, solid rocks and a big round of fixes
-
-- **Improved: Time warp is one smooth slider**
-  - Every space mission has it: the Saturn V, Starship to Mars, the three rocket launches, the rovers and the Solar System Explorer.
-  - Drag it, click anywhere along it, or roll the mouse wheel over it, to any speed in between. It clicks softly into the round numbers on the way.
-  - The slider always shows the warp actually running. With fast forward on it glides by itself, lit amber and marked AUTO. When a burn or the air holds the clock back, a small marker stays where you set it.
-  - , and . step to the next mark. Where the number keys picked a speed before, they still do.
-- **Improved: Faster warp in the Saturn V**
-  - The slider goes from 1× to 10,000×. Up to 500× runs whatever you are doing; faster than that runs on a coast, while burns and the air hold the clock to 500×.
-- **Improved: The Solar System Explorer's clock**
-  - Its slider reads in time per second, from real time to a year a second, with a pause button beside it (SPACE or 1).
-- **New: Time warp you can feel**
-  - Light streams outward from the edges of the screen, faster and longer the harder you warp. The edges glow and pulse, and the middle stays clear for the spacecraft.
-  - Going into warp, a shockwave ring bursts out; dropping out of it, the ring collapses back with a flash of light. Each power of ten on the way up gives a smaller ring and a glassy tick.
-  - A whoosh going in and coming out. On the slider, a chrono dial spins faster as time speeds up, the numbers roll, and light streams along the bar.
-  - If your system asks for reduced motion, only the soft glow shows.
-- **New: Every rock is solid under the rover**
-  - Each rock round the rover has its own footprint and height. A wheel that rolls onto one climbs up over it and down the other side, and the rocker-bogie suspension tips to take it.
-  - The rover slows while a wheel is climbing. Boulders taller than about 42 cm, more than the wheels can climb, stop it: back up or turn.
-  - The rocks are fixed to the ground now: drive away and come back and the same rocks are in the same places. Before, the whole rock field was laid out afresh every 120 m or so of driving.
-  - The start, the landing spot and the targets are kept clear.
-- **Fixed: Rover jobs left the clock at 1×**
-  - Drilling, firing the laser and flying Ingenuity still run in real time, but the warp you set now comes back when the job is done.
-- **Fixed: STOP TO WORK did nothing**
-  - Arriving at a target while still rolling, the button now reads STOP · DRILL A CORE (or whatever the job is): it brakes and starts the job.
-- **Fixed: More rover fixes**
-  - At the tilt limit the rover now stops instead of driving on; turning on the spot gets it out.
-  - It no longer drives through the rock the scientists picked at a target: it stops beside it.
-  - The laser log gives the real distance to the rock, not always 7 m.
-  - When the rover won't go on (a rock ahead, too steep, the tilt limit) a warning says so in the middle of the screen.
-  - The mouse wheel over the panels no longer zooms the camera.
-- **Improved: Rover map and controls**
-  - The map draws the tracks you've driven and a dotted line to the next target, and its shading is only worked out again when you've moved.
-  - The wheel tracks are written into place as the rover goes, instead of rebuilt every frame.
-  - The job button sits above the controls, so the bottom bar no longer wraps.
-- **Fixed: Europa Clipper's cruise**
-  - After the escape burn, WARP TO THE CRUISE now carries Clipper all the way out to where the cruise round the Sun begins. It used to stop short and leave you waiting.
-  - WARP TO THE NEXT EVENT used to stop an hour short of each flyby and then do nothing, leaving you at 1×: it now runs right up to each one.
-- **Fixed: Parachutes on the way home**
-  - Orion and Crew Dragon put out their drogues first, then the mains lower down: Orion's drogues at 7.6 km and three mains at 2.9 km, Dragon's drogues at 5.5 km and four mains at 1.8 km.
-- **Fixed: Crew Dragon counted twice**
-  - The ISS mission now adds one to your missions, not two.
-- **Fixed: Saturn V display**
-  - On the way to the Moon, the orbit panel shows the closest pass the trip will really make.
-  - Once you've landed it shows dashes instead of orbit numbers.
-  - The engine restart row is named for the stage you're on, and the angle of attack only shows in the air.
-- **Fixed: Moonwalk**
-  - A jump or E pressed just before your boots touch down still happens when they land.
-- **Fixed: Controls**
-  - Keys held down as one mission ended no longer carry into the next.
-  - While paused, only Escape and the help do anything.
-  - In the rocket launches Escape closes the help first.
-- **Fixed: Menus and screens**
-  - The Destinations cards now have a FLY button that takes you there.
-  - The flight display and the menus fit short and narrow screens better.
-  - In the Solar System Explorer, planet names no longer show under the buttons and the info card.
 
 ## v5.2.0 (2026-10-07)
 
@@ -1311,32 +1156,6 @@ updates and the space menu the space updates.
 - **New: The KC-46A**
   - The Boeing 767-based tanker at full size: 48 m long and 48 m across the wings, with its two big engines, the boom with its V-shaped control vanes and telescoping nozzle, the centreline hose and basket, the wing pods, and beacons that blink.
   - It fills your internal tanks first, then any drop tanks, and tells you how much it passed when you're topped off.
-
-### Space Exploration: Crew Dragon to the ISS and home
-
-- **New: Falcon 9 · Crew Dragon to the ISS**
-  - A new mission: Falcon 9 lifts Crew Dragon and four astronauts off Pad 3, heading northeast up the coast into the station's 51.6 degree orbit.
-  - Nine Merlins and 7.6 MN at liftoff. At main engine cutoff the second stage lights its Merlin Vacuum and Dragon is let go at about 200 km.
-- **New: The first stage lands on a drone ship**
-  - The first stage flips round, relights three engines for the entry burn, steers with its grid fins and lands on its legs on the drone ship A Shortfall of Gravitas, out in the Atlantic.
-  - The camera follows it all the way down to the deck, where it stands with the SpaceX landing circle under it.
-- **New: Chasing down the station**
-  - Dragon opens its nosecone, coasts for most of an orbit, then fires its Dracos to climb from 200 to 420 km and arrives a few kilometres from the station.
-  - The final approach is automatic, as on the real Dragon: holds at 400 m, 220 m and 20 m, then it closes at 10 cm a second, with little puffs from the Draco thrusters.
-  - Soft capture, then hard capture at Harmony's forward port. The HUD shows the distance to the station and the closing rate all the way in.
-- **New: Undock and come home**
-  - Once you're docked, UNDOCK AND COME HOME: the hooks open, springs push Dragon off, and the Dracos back it out to 250 m.
-  - The deorbit burn drops the low point of the orbit into the atmosphere and the trunk is let go. Dragon falls heat shield first, through entry at 7.9 km/s.
-  - Two drogues steady it, then four orange-and-white main parachutes open, and Dragon splashes down in the Atlantic off Florida.
-- **New: The International Space Station**
-  - Built to its real layout: Harmony with the forward docking port, Destiny, Unity, Columbus, Kibo with its exposed platform and logistics module, Tranquility, the Cupola, BEAM, Leonardo and Quest.
-  - The Russian segment: Zarya, Zvezda, Nauka, Poisk and Rassvet, with a Soyuz and a Progress docked.
-  - The 109 m truss carries its eight solar array wings, 35 m long (most with the newer roll-out arrays on them), which turn on their rotary joints to face the Sun. Also on the truss: the big white radiators, the arrays' own radiators and Canadarm2.
-- **New: Crew Dragon and Falcon 9**
-  - Dragon with its heat shield, SuperDraco pods, windows and the nosecone that swings open over the docking adapter, on its trunk with the solar cells and fins.
-  - Falcon 9 with its grid fins and landing legs, the black interstage and the second stage.
-- **Fixed: Landed boosters stay put**
-  - Falcon Heavy's side boosters no longer drift off their landing zones after touching down.
 
 ## v5.0.0 (2026-10-07)
 
@@ -1367,86 +1186,10 @@ updates and the space menu the space updates.
 - **New: Real landing-gear struts**
   - They squash on touchdown and rebound, the nose dips when you brake and lifts a little under power, and the jet leans out of a fast turn on the ground.
   - It jolts over runway joints and bumps on rough ground, and the wheels stay on the runway as the struts move.
-- **Improved: Faster to load**
-  - The first download of the game is about 2.2 MB instead of 3.2 MB: the space program now downloads only when you open it.
 - **Improved: New release notes**
   - Only air combat updates are listed here now.
   - Each change has a headline tagged NEW, IMPROVED or FIXED, with the details under it.
   - The newest update is open, and older ones fold to one line each: click one to open it.
-- **Improved: If the game can't start**
-  - If the browser won't give the game WebGL, it now says so, shows the reason the browser gave, and suggests fixes (restart the browser, update the graphics driver, turn on hardware acceleration) with a TRY AGAIN button.
-- **Fixed: Garbled symbols**
-  - Garbled symbols in the shared version are fixed.
-
-### Space Exploration: Starbase, rovers and the solar system
-
-- **New: Falcon Heavy launches Europa Clipper**
-  - Two new rockets fly two real missions, from a new Pad 3 down the coast.
-  - Falcon Heavy launches NASA's Europa Clipper on its real route: 27 Merlin engines and 22.8 MN at liftoff.
-  - The two side boosters flip round, fly back and land on Landing Zones 1 and 2 within seconds of each other while the camera follows them in, then the second stage leaves Earth.
-  - The cruise runs on the real dates: past Mars on 1 March 2025, past Earth on 3 December 2026, into orbit round Jupiter on 11 April 2030, then a pass 25 km over Europa's ice.
-  - Each planet fills the view as Clipper flies by.
-- **New: SLS flies Artemis II**
-  - NASA's Space Launch System: two solid boosters and four RS-25s, 39.1 MN at liftoff.
-  - In orbit the autopilot works out a free return round the Moon. The ICPS burns until it runs dry and Orion's own engine finishes the injection, the way the real mission is flown.
-  - Course corrections on the way out and on the way home, with the far side of the Moon thousands of kilometres below.
-  - Entry at 11 km/s, three orange-and-white main parachutes and splashdown off the Cape about eight days after launch.
-  - Working out a trajectory no longer freezes the game: it computes in the background while the clock holds.
-- **New: Rovers on Mars: Perseverance and Curiosity**
-  - Among the most detailed objects in the game: Perseverance is about 80,000 triangles, Curiosity about 66,000.
-  - Rocker-bogie suspension that follows every rock, six wheels with 48 grousers, the mast with its cameras, the robotic arm and its turret, and the nuclear power source.
-  - Ingenuity the helicopter comes too.
-  - They drive at their real top speed, 4.2 cm/s, with time warp to cover the ground.
-- **New: Three rover missions**
-  - SEVEN MINUTES OF TERROR: Mars 2020's landing at Jezero, from entry through the parachute, heat shield and powered descent to the sky crane lowering the rover on its bridles. Then you drive it away.
-  - JEZERO SAMPLE HUNT: core rocks, zap them with the laser and fly Ingenuity from its airfield.
-  - GALE CRATER: Curiosity drills the old lake bed and heads for Mount Sharp.
-- **New: The whole solar system**
-  - Every planet and the major moons on their real orbits, with NASA's maps of Jupiter, Saturn, the Galilean moons, Titan, Pluto and more.
-  - Saturn's and Uranus's rings, with their real gaps.
-  - The sky in every space view is the real one: 40,000 stars from NASA's Tycho star map at their real positions, brightness and colours, and the Milky Way.
-- **New: Solar System Explorer**
-  - A new SOLAR SYSTEM EXPLORER on the space menu: fly round the whole solar system as it is today, on the real orbits.
-  - Pick the Sun, any planet or Pluto from the bar at the top (each planet's moons join the bar when you visit it), and the camera flies there and frames it on its sunlit side.
-  - Drag to look round, scroll to zoom from close over the surface out to 60 AU, and speed time up from a pause to a year a second to watch the moons and planets go round.
-  - A card shows each world's size, year, day, gravity and distance from the Sun, with a few facts.
-- **Improved: The real Earth from space**
-  - NASA's Blue Marble, with the real cloud cover and the Black Marble city lights on the night side.
-- **Improved: Mars looks far better**
-  - From orbit, the planet uses an 8192 by 4096 Viking mosaic, eight times sharper, with real crater fields down to a few kilometres.
-  - On the ground, Jezero has its crater rim on the horizon and the river delta to the west, and at Gale, Mount Sharp rises 5 km above the crater floor.
-  - The rocks are weathered stone broken along fracture faces, with grain, layering and dust on their tops.
-  - The air is clearer, so the crater rims and the mountain stand out.
-- **New: Wind on Mars**
-  - Layers of dust drift over the ground, streaked and billowing, thickest down low and thinning with height, and they race past as the ship comes down.
-  - Dust devils wander across the plains, and close to the ground fine grit blows past in the gusts.
-  - The distance fades into the dusty air, and how dusty it is changes from landing to landing.
-- **Improved: Real hills on Mars**
-  - Rolling hills up to about 800 m high, ridges, flat-topped mesas, knobs and craters.
-  - The ground now reaches past the horizon, so the jagged edge on the skyline is gone, and fine detail fades out with distance instead of shimmering.
-  - Dark sand and bright dust stand out more, so the far landscape no longer looks like flat tan.
-- **Improved: The autopilot picks the landing site**
-  - It picks the lowest, smoothest ground along the ship's track, where the air is thickest to brake in. The log names the site and the region.
-  - The landing guidance looks ahead at the terrain, so the ship no longer gets caught out by a rise under it.
-- **New: Starship's own pad: Pad 2**
-  - A full Starbase-sized launch complex beside the Saturn V pad, built at real scale.
-  - A 146 m launch-and-catch tower with its chopsticks and the arm that swings clear at liftoff.
-  - The orbital launch mount on a raised pad, with a steel-lined flame trench cut through the pad, a curved flame deflector and water deluge pipes.
-  - A tank farm with 14 tall tanks and 18 horizontal ones, subcoolers and pipe racks running to the mount and up the tower.
-  - Deluge water tanks and a pump house, lightning masts, 16 floodlight masts, a launch-control bunker, workshops, a 660 m by 355 m concrete apron stained with soot, and the Mega Bay across the road.
-- **Improved: Enormous liftoffs**
-  - A jet of fire blasts out of the mouth of the flame trench, a towering cloud of smoke and steam boils up round the mount and rolls out toward the sea, and a ring of dust races out across the apron.
-  - The cloud glows orange from the engines while they're close.
-- **Fixed: The trip to Mars**
-  - The map's labels no longer stay on screen after you close the map.
-  - The solar system map now labels the Sun, Earth, Mars, Starship and where Mars will be when you arrive.
-  - The camera looks back at Earth as you leave it, and the vacuum engines' plumes in space are faint, as they really are.
-- **Improved: Faster to load**
-  - The space program now downloads only when you open it. It's fetched in the background a few seconds after the game starts.
-- **New: Release notes in the space menu**
-  - Press NOTES at the bottom of the menu to see what's new. They open by themselves when there's an update you haven't seen.
-  - Only space updates are listed here.
-  - Each change has a headline tagged NEW, IMPROVED or FIXED, with the details under it. The newest update is open, and older ones fold to one line each: click one to open it.
 - **Improved: If the game can't start**
   - If the browser won't give the game WebGL, it now says so, shows the reason the browser gave, and suggests fixes (restart the browser, update the graphics driver, turn on hardware acceleration) with a TRY AGAIN button.
 - **Fixed: Garbled symbols**
@@ -1460,76 +1203,12 @@ updates and the space menu the space updates.
   - Fixed a crash when starting the campaign on the Open Ocean map with a campaign mission saved from another theater.
   - Modes that need land (campaign, daily, recon, strike and the tutorial) now fall back to free flight on the ocean.
 
-### Space Exploration: The real Mars
-
-- **Improved: Mars from the real maps**
-  - The planet's colours now come from the Viking orbiters' global colour mosaic (NASA/JPL/USGS), so every dark region, bright dust plain, canyon, volcano and polar cap is where it really is, in its real colours, warmed to the butterscotch of true colour.
-- **Fixed: Mars no longer looks like flat beige paint**
-  - The dusty-haze effect was measuring the view angle in Mars's rotating frame instead of the world's, so it treated the whole planet as if it were seen edge-on and hid 70% of it behind haze.
-  - Now the haze only thickens at the edge of the disc, as it should.
-- **Improved: More detail from orbit**
-  - From orbit, Mars has detail below the map's resolution: mottling of dark sand and bright dust, plus small hills and crater walls shaded by the Sun, fading in as you get closer.
-  - The stars and the Sun now sit behind the planet instead of showing through it, and the Sun is no longer drawn on top of the planet.
-- **Improved: Smooth ground, hills, dunes and craters**
-  - On the ground, the terrain is smooth instead of stair-stepped: the height map is now interpolated with smooth curves, and the planet's height texture is filtered.
-  - The landscape has rolling hills, flat-topped rises, dune fields with long crests, and craters at four sizes from 10 m to 2.6 km.
-  - Dark sand gathers in low ground and bright dust lies on the rises, and the old stripy colour pattern on the ground is gone.
-- **Improved: Better landing dust**
-  - The landing dust is a fine dust storm instead of big round blobs, and the ignition flash no longer whites out the screen.
-
-## v4.56.0 (2026-10-06)
-
-### Space Exploration: Red planet, for real
-
-- **Improved: Mars looks like the rovers' photographs**
-  - The ground is fine reddish-brown dust and sand drifted into low ripples, strewn with pebbles and cobbles of dark basalt, rusty fragments and the odd pale stone, many half sunk in the drift.
-  - The detail holds up from right next to the ship out to the horizon without visibly repeating.
-  - Steep slopes show darker exposed rock, and boulders of several shapes sit half-buried round the landing site.
-- **Improved: New lighting on Mars**
-  - The sky is captured as light: the steel reflects the real butterscotch sky, and every shadow is filled with the warm light of the dusty air and the sunlit ground.
-  - The sky is butterscotch at the horizon, a deeper brownish tan overhead, with a bluish glow round the Sun that spreads into the famous blue sunset when the Sun goes down.
-  - The distant haze is the colour of the sky, and night is truly dark.
-- **Improved: Richer colour from orbit**
-  - From orbit, Mars is the rich butterscotch of the orbital photographs instead of a washed-out cream, and the glowing rim of the atmosphere only shows past the edge of the planet.
-- **Improved: A dramatic entry**
-  - On entry a sheath of glowing plasma hugs the belly, flickering, with a long pink-orange wake streaming behind the ship and embers torn off the flaps; the camera shakes with the heating.
-  - In the belly-flop the flaps visibly work to steer the fall.
-- **Improved: A dramatic landing burn**
-  - The landing burn opens with an ignition flash, and the camera swings low and wide for the landing.
-  - The Raptors light the ground and the dust orange from below as they blast out a ring of dust that races outward and billows up, flinging grit and pebbles across the ground.
-  - On touchdown the legs take the weight and spring back, the nozzles glow hot and slowly cool, the dust drifts and settles, and the camera circles the ship.
-
 ## v4.55.0 (2026-10-06)
 
 ### Air Combat: F-16 intake
 
 - **Improved: F-16 intake**
   - The F-16's intake is less of a smile now: the lower lip is flatter across the middle and the corners don't ride up as high, closer to the real jet.
-
-### Space Exploration: Starship to Mars
-
-- **New: Starship to Mars**
-  - Open MISSIONS in the space program (or click STARSHIP on the LAUNCH PAD page) and fly the whole trip, from the pad to the ground on Mars.
-  - The window is the real one from today: leave Earth in early November 2026 and arrive in September 2027.
-- **New: Super Heavy and Starship**
-  - Super Heavy and Starship are built to the next-generation figures: a 72.3 m booster with 33 Raptor 3s, 3,650 t of propellant and 8,240 tf of thrust, three grid fins, four chines and the hot-staging ring built into its top; and a 52.1 m ship with 1,550 t of propellant, three sea-level and three vacuum Raptors, black hexagonal heat-shield tiles over the stainless steel on its windward side, two forward and two aft flaps, the raceway and six landing legs.
-- **New: The flight**
-  - 33 engines light at liftoff, the stack throttles back through max-Q, then hot-stages: the ship lights its engines while still on the booster, and Super Heavy flips for its boostback burn.
-  - The ship flies on to a 200 km orbit, where tankers refuel it over three weeks.
-  - When the window opens, the trans-Mars injection burn sends it on a seven-month coast, with course corrections along the way.
-- **New: Mars**
-  - The planet is built from its real geography: Olympus Mons and the Tharsis volcanoes, the Valles Marineris canyons, the Hellas and Argyre basins, the northern lowlands, the polar caps and thousands of craters, with its dark and bright regions.
-  - The thin air glows butterscotch by day with a blue halo round the Sun.
-  - Starship enters belly first at over 5 km/s in a glow of plasma, banks to bleed off speed, falls belly-down with its flaps, then flips upright and fires its engines to land on its legs.
-  - Engine blast kicks up dust off the boulder-strewn ground.
-- **New: Autopilot, warp and map**
-  - The autopilot can fly every step for you: press SPACE for the next step (launch, refuel, the injection burn), and the fast-forward button warps through the quiet parts and drops back to real time for every event.
-  - Turn the autopilot off (T) to steer and throttle the landing yourself.
-  - The map (M) shows your orbit, and in deep space the Sun, the orbits of Earth and Mars, and your path to Mars.
-- **Improved: Exact time warp**
-  - Time warp now runs at exactly the speed you pick.
-  - Choose 500x and you get 500x: it no longer drops back on its own.
-  - The Starship mission has speeds from 1x to 1,000,000x.
 
 ## v4.54.2 (2026-10-06)
 
@@ -1707,33 +1386,6 @@ updates and the space menu the space updates.
   - Press [F] to skip it.
   - It never plays online or while a missile is chasing you, and you can turn it off under KILL CAMERA in the settings.
 
-## v4.51.0 (2026-10-05)
-
-### Space Exploration: Moonwalk
-
-- **New: Walk on the Moon**
-  - A few seconds after touchdown the astronaut climbs down the ladder, and from then on you're in control.
-  - Move with W A S D, hold SHIFT to lope in the bouncing Apollo stride, and press SPACE to jump: in one-sixth gravity you crouch, spring and hang in the air for a long, slow arc before landing in a puff of dust.
-- **New: Bootprints and moon dust**
-  - Every step leaves a ridged bootprint in the regolith, and every footfall kicks up grains of dust that fly in clean arcs and drop straight back down, because there's no air to hold them.
-- **New: Plant the flag**
-  - Walk somewhere you like and press E.
-  - The astronaut lifts the pole, drives it into the ground twice, unfurls the flag along its top bar, steps back and salutes.
-- **New: Mission complete**
-  - To finish, walk back to the ladder and press E.
-  - The astronaut climbs aboard, and the mission ends with a MISSION COMPLETE card showing your time outside, distance walked, jumps and highest jump.
-- **New: Three spacesuits**
-  - The Apollo A7L, the white moonwalking suit with its gold sun visor, life-support backpack, chest control box and red and blue hose connectors.
-  - The Axiom AxEMU, black with orange and blue bands, under a clear bubble helmet with its light bar.
-  - The orange ACES pressure suit, with its white harness straps, white helmet with dark visor and black boots.
-  - Every suit has woven, creased fabric, and dust gathers from the knees down.
-- **New: Pick your suit**
-  - Pick your suit under SPACESUIT on the Launch Pad page, or press V during the moonwalk to change suits on the spot.
-- **Improved: Light bounced off the ground**
-  - The shadowed side of the astronaut and the lander is now lit softly by sunlight bouncing back off the bright ground, as in the Apollo photos.
-- **Improved: A camera that clears the ridges**
-  - The moonwalk camera rises over crater rims and ridges by itself, so the ground never hides the astronaut.
-
 ## v4.50.0 (2026-10-05)
 
 ### Air Combat: Menu music fix
@@ -1741,53 +1393,6 @@ updates and the space menu the space updates.
 - **Fixed: Menu music**
   - Fixed the menu music being silent.
   - It now plays through the game's own sound system.
-
-### Space Exploration: To the Moon
-
-- **New: The Moon**
-  - The Moon is here, at full size and at its real distance, circling Earth and turning to keep one face toward us.
-  - Its gravity pulls on everything nearby, and from orbit you see dark maria, pale highlands, craters on craters and the bright rays of young ones, with faint blue earthshine on the night side.
-- **New: Fly to the Moon**
-  - Fly to the Moon and land on it.
-  - In Earth orbit, press GO TO THE MOON and the autopilot flies the whole trip.
-  - It waits for the right moment, then fires the S-IVB to push you out of Earth orbit.
-  - Small correction burns trim the aim, three days of coasting follow, and a braking burn behind the Moon captures you into a 110 km lunar orbit.
-  - Then press LAND ON THE MOON.
-  - It's a one-way trip: the lander stays.
-- **New: Transposition and docking**
-  - The adapter's four panels swing open and tumble away, the command module backs off, turns round, comes back nose first and docks with the lunar module, then pulls it free of the S-IVB.
-- **New: The lunar module**
-  - The gold- and black-foil descent stage, the faceted crew cabin with its triangular windows, the docking tunnel, thruster quads, antennas, and four legs with footpads, contact probes and a ladder.
-  - Its legs swing out before it goes down.
-- **New: The landing**
-  - The lander undocks, and the command module stays up in orbit.
-  - The computer picks a spot on the near side with the Sun low behind you.
-  - It lowers the orbit to 15 km, then flies the powered descent: braking along the path, pitching up through the high gate with the ground ahead, then a slow, almost vertical descent with the throttle easing back, dust blasting out across the ground, contact light, engine stop.
-- **New: First steps**
-  - After touchdown the camera swings round to the sunlit side, an astronaut steps off the ladder, bounds out and plants the flag, and Earth hangs in the black sky.
-- **Improved: The lunar surface up close**
-  - The lunar surface up close looks like the Apollo photos: warm grey regolith full of small pits and grain, craters of every size, thousands of rocks and pebbles, and hard black shadows under a low Sun.
-- **New: New start: LUNAR ORBIT**
-  - LUNAR ORBIT, with the command module docked to the lunar module 110 km above the Moon, ready to land.
-  - The pause and end screens let you jump between all three starts.
-- **Improved: Pick your time warp**
-  - Pick your time warp: 1×, 2×, 10×, 100× or 500×, or AUTO, which races through long coasts (up to 10,000×) and slows down by itself for every burn, the docking and the landing.
-- **Improved: New engine fire**
-  - New engine fire on every engine.
-  - Each plume now has a white-hot core and an outer flame, with turbulence streaming down it.
-  - The F-1s get shock diamonds in thick air and the dark curtain of their turbine exhaust near the nozzles, and their flames balloon as the air thins.
-  - The J-2s burn a pale blue.
-  - The service module's and lunar module's engines burn with a faint, translucent glow.
-  - There's a hot glow at every nozzle cluster.
-- **Fixed: Rainbow bands on Earth**
-  - Fixed the rainbow-coloured bands across Earth near the line between day and night: the atmosphere now fades smoothly into Earth's shadow.
-- **Fixed: Menu music**
-  - Fixed the menu music being silent.
-  - It now plays through the game's own sound system.
-  - It also keeps playing, looping seamlessly, while you fly the Saturn V.
-- **Improved: Instruments round the Moon**
-  - The ORBIT, FALLING and SAFE lamps, the orbit panel, the attitude ball and the map all work round the Moon too.
-  - On the way out, the map shows your predicted path to the Moon and the Moon's own orbit.
 
 ## v4.49.0 (2026-10-05)
 
@@ -1801,199 +1406,6 @@ updates and the space menu the space updates.
 - **Music on or off**
   - Turn it on or off with MUSIC ON/OFF at the bottom of the menu.
   - Your choice is remembered.
-
-### Space Exploration: Menu music
-
-- **New: Menu music**
-  - "High Up" now plays in the main menu.
-  - It's only in the menu: it fades out smoothly when a mission or flight starts and fades back in when you return.
-- **Improved: A seamless loop**
-  - It loops seamlessly: the end of the track crossfades into the start, so there's never a gap or a jump.
-- **Music on or off**
-  - Turn it on or off with the MUSIC button in the top bar (its little bars bounce while it plays).
-  - Your choice is remembered.
-
-## v4.48.0 (2026-10-05)
-
-### Space Exploration: Easy rocket controls
-
-- **Improved: Much simpler Saturn V controls**
-  - Flying the Saturn V is much simpler now.
-  - The wall of switches is gone.
-  - In its place, one line tells you what's happening and what to do next, with a few big buttons for the things you can do right now.
-- **New: One-button launch**
-  - On the pad there's just LAUNCH (SPACE).
-  - The autopilot counts down, lifts off, drops each stage as it burns out and flies you all the way to orbit.
-  - All you do is watch.
-- **New: Three goals in orbit**
-  - Once you're in orbit you get three goals, and the autopilot flies whichever you pick.
-  - GO HOME turns the rocket round, fires the braking burn, separates the capsule, and lets the heat shield and parachutes bring you down to a splashdown.
-  - GO HIGHER climbs to a bigger orbit in two burns, a step at a time from 400 km up to geostationary height.
-  - LEAVE EARTH burns outward until you break free of Earth's pull.
-  - Each button says beforehand whether you have the fuel: GO HIGHER only offers a climb you can come back from, and LEAVE EARTH tells you how far you'd get if you can't break free.
-- **New: FAST FORWARD (F)**
-  - It speeds through the waiting and slows down by itself for every burn, staging and re-entry, so nothing gets skipped.
-  - On the way home the capsule now speeds down under its parachutes too.
-- **New: Take over any time**
-  - STOP AUTOPILOT or a touch of W A S D hands you the controls at any time.
-  - During the climb an ABORT button appears in case you need to save the crew.
-- **New: PRO mode**
-  - Want every switch of the real rocket?
-  - Press PRO (P) for the full panel with staging, engine restarts, attitude modes and time warp.
-  - Press EASY to go back.
-  - Your choice is remembered.
-- **Fixed: Fixes**
-  - The countdown no longer logs "Ignition sequence start" twice, and the rocket holds its attitude steadily at high time warp.
-
-## v4.47.0 (2026-10-04)
-
-### Space Exploration: Fly the Saturn V
-
-- **New: The Saturn V flies**
-  - Press LAUNCH on the Launch Pad page (or FLY on the Orbital Flight mission) and choose where to start: on Pad 1 with the count holding at T-20 seconds, or already in a 185 km parking orbit with the S-IVB and the Apollo spacecraft.
-- **New: Liftoff**
-  - From the pad, press SPACE to resume the count.
-  - The five F-1s light in sequence at T-8.9 s, the hold-down arms let go at zero, the swing arms pull back, and the rocket climbs out of a cloud of steam and smoke lit orange by the fire, and the roar changes as the air thins.
-- **New: Real stages**
-  - The S-IC burns out and drops away, the S-II's interstage and the escape tower are jettisoned, the S-II's centre engine shuts down early to stop pogo, and the S-IVB burns to orbit.
-  - Each spent stage tumbles away on its own path and falls back into the atmosphere.
-  - Auto-staging (T) drops stages as they burn out, or you can turn it off and stage yourself with SPACE.
-- **New: Full-scale physics**
-  - The physics run at full scale: a real-size Earth spinning under you, gravity that weakens with height, a standard atmosphere, F-1 thrust that grows as the air thins, propellant burned engine by engine, drag, and aerodynamic loads.
-  - The rocket steers by gimballing its engines, so it turns slowly and heavily.
-  - Turn too hard through max Q and the aero load breaks it apart.
-- **New: Autopilot and attitude hold**
-  - The Instrument Unit can fly the ascent for you (G): straight up off the pad, a pitch-over, a gravity turn, then a closed-loop climb into a 185 km parking orbit, with S-IVB cutoff when the orbit is reached.
-  - Take over at any time with W/S to pitch, A/D to yaw and Q/E to roll, or hand the attitude to the stability system: hold, prograde, retrograde, normal, anti-normal, radial out or radial in (keys 1 to 8, 0 for free).
-- **New: Engine restarts and coming home**
-  - The S-IVB can restart its J-2 twice in orbit (Z), with ullage motors settling the propellant first.
-  - X cuts the engines.
-  - Burn retrograde to bring your periapsis down into the atmosphere, then separate the command module (J twice) for the ride home.
-- **New: A spaceflight UI**
-  - A new flight UI built for spaceflight.
-  - A mission clock and a status badge sit at the top with three lamps: ORBIT when the orbit clears the atmosphere, FALLING when you're coming down, and SAFE when you're on an escape path, free of Earth's pull.
-  - The vehicle panel shows what's left of the stack, each engine's state, propellant, mass, thrust-to-weight, Δv and burn time.
-  - The orbit panel draws your orbit and lists apoapsis, periapsis, time to each, inclination, period and eccentricity, and what you're flying over.
-  - The attitude ball in the middle shows prograde, retrograde, normal and radial markers, with altitude, vertical speed, g, orbital and surface speed, and Mach on either side.
-  - Below that are dynamic pressure and aero load bars, and there's a flight log of every event.
-- **New: Map view**
-  - Map view (M) pulls back to show the whole Earth and your predicted path.
-  - The line is green for a stable orbit, amber when it dips into the air, orange-red inside the atmosphere and blue on an escape path, with apoapsis and periapsis markers, an IMPACT marker where a falling path meets the ground, and a dashed line where the orbit passes behind the planet.
-- **New: Earth and sky**
-  - The Earth is drawn at full size with continents, deserts, forests, ice caps, oceans that catch the sunlight and city lights on the night side, under a drifting cloud deck.
-  - A real scattering atmosphere paints the blue limb, the sky as you climb, and sunrise along the terminator.
-  - In orbit the stars and the Milky Way come out, and they shine brightest when you pass into Earth's shadow.
-- **New: Three cameras**
-  - Three cameras (C): a chase camera you can drag around and zoom (it closes in as stages fall away), a long-lens tracking camera on the causeway, and an onboard camera looking down past the stages at the plume and the Earth.
-  - The F-1 plume is long and narrow at sea level and balloons into a huge glowing cloud as the air thins.
-  - The J-2s burn an almost invisible pale blue.
-- **New: Time warp**
-  - Time warp up to 10,000× (comma and period) while coasting.
-  - Under power or in the atmosphere it's limited to 4×.
-- **New: Abort, re-entry and splashdown**
-  - Abort (B twice) fires the launch escape tower on the pad or during ascent, pitches the command module out over the sea and jettisons the tower.
-  - Coming home, the command module glows with re-entry plasma, the drogues open, then the three striped main chutes, and it splashes down.
-  - Each flight ends with a card showing your max altitude, speed, g, max Q and time in space.
-  - Launches, missions and days in space count toward your commander record.
-- **Pause and controls**
-  - Press ESC to pause, restart, or switch to the other starting point, and H for the full controls list.
-
-## v4.46.0 (2026-10-04)
-
-### Space Exploration: The Saturn V
-
-- **New: The Saturn V on the pad**
-  - It's built at full scale, 110.6 m from the F-1 engines to the tip of the escape tower, stage by stage: the S-IC first stage with its five F-1s, four fins and engine fairings; the S-II on its interstage with the ullage motors; the S-IVB above its conical adapter; the Instrument Unit ring; then the Apollo spacecraft with the lunar module adapter, the service module with its thruster quads, the command module under its boost cover, and the orange launch escape tower.
-- **New: Apollo paint**
-  - It wears the Apollo paint scheme: white with the black-and-white roll pattern on the first stage, intertank, interstages and third stage, "USA" down the first stage, "UNITED STATES" and the flag, ribbed skirts and intertanks, and a little weathering.
-- **Improved: The pad is ready**
-  - Four hold-down arms carry the rocket on the launch mount, the tower is now the red-orange of the real umbilical towers with a hammerhead crane on top, every swing arm reaches across to the rocket's skin, and the crew access arm ends in the white room at the command module hatch.
-  - Two searchlights light the vehicle, and liquid oxygen vapour drifts off its vents.
-- **New: Saturn V figures**
-  - The Launch Pad page shows the Saturn V's figures: height, diameter, liftoff mass and thrust, payload to low orbit and to the Moon, and a card for each stage (engines, propellants, thrust, length, fuelled mass and burn time) plus the Instrument Unit's guidance computer.
-
-## v4.45.1 (2026-10-04)
-
-### Space Exploration: Inverted vertical look in the space menu
-
-- **Improved: Inverted vertical look**
-  - Dragging up and down to look around is now inverted.
-  - Left and right work the same as before.
-
-## v4.45.0 (2026-10-04)
-
-### Space Exploration: A living launch site and a real shoreline
-
-- **Improved: Real cars and traffic**
-  - Every car around the launch site is rebuilt with a real shape: sedans, hatchbacks, SUVs, pickups and vans with curved bodies, glass, glossy clear-coated paint, wheels with silver hubs, and head and tail lights.
-  - They park in painted bays in a car park and along the road, and traffic now drives up and down the coast road with its headlights on.
-- **Improved: Rebuilt cranes**
-  - The crawler crane is rebuilt: tracks with shoe plates, a machinery house with louvres, an operator's cab with windows, a stacked counterweight and an A-frame gantry.
-  - Its lattice boom now tapers at both ends and is braced on all four sides, with pendant lines and hoist ropes down to a hook block.
-  - The small crane is now a real truck crane, with a telescopic boom, ten wheels and outriggers.
-- **Improved: Detailed buildings**
-  - The site buildings have rows of windows (a few still lit), parapets, rooftop air handlers with fans, vent stacks, roll-up bay doors, entrance canopies with lamps, and outside stairs.
-- **New: Lots more round the pad**
-  - Lots of new things around the pad: fuel tankers at the tank farm, box trucks, a shuttle bus, three tracking dishes and a radome, stacks of shipping containers, and concrete barriers.
-  - There's also a gatehouse with a boom barrier on a new access road, street lights, two mobile lighting towers on the pad, a windsock, a half-buried concrete blockhouse, a pipe rack from the tank farm to the pad, and sand fences along the dunes.
-- **Improved: The beach meets the sea**
-  - The beach meets the sea properly now.
-  - The water is glass-clear over the sand at the edge, turquoise in the shallows and deep blue-green further out.
-  - Lines of breakers roll in with lacy foam behind each crest, a sheet of water washes up the sand and slides back, and the sand is dark and glossy where the waves have been.
-
-## v4.44.0 (2026-10-04)
-
-### Space Exploration: A sunrise launch site and a new space menu
-
-- **New: A mission-control menu**
-  - Space Exploration has a brand-new menu built like mission control.
-  - A glass top bar holds the program switch, three tabs with a sliding highlight, a live UTC clock and your commander badge.
-  - Panels slide in one after another when the menu opens, the big title types itself out letter by letter, the launch button sits in a slowly turning ring with status lights beside it, and switching tabs replays the animations.
-  - The menu is lighter too, so the view behind it shows through.
-- **Improved: Sunrise over the sea**
-  - The launch site is rebuilt from the ground up as a sunrise over the sea.
-  - The sun sits right on the horizon behind the pad, gold at its heart, with rays fanning up through a deck of broken cloud.
-  - The clouds glow at their edges near the sun and turn rose and lilac further round.
-  - The sky fades from orange at the horizon to blue overhead.
-- **Improved: A new sea**
-  - Waves drift in several directions at once, the sun throws a glittering path across the water toward you, and surf rolls in and breaks on the beach.
-  - The water is clear and sandy in the shallows and deep blue-green further out.
-- **Improved: Land to the horizon**
-  - The land now runs all the way to the horizon instead of stopping after half a mile.
-  - Past the beach and dunes come scrub flats dotted with thousands of bushes and grass clumps, then hills and far mountains inland.
-  - A long, hazy shore closes the far side of the bay, with an island off to the right and ships out on the water.
-  - Distant land fades into golden haze toward the sun and lilac haze away from it.
-- **Improved: The pad**
-  - A raised concrete hardstand with a sooted flame trench, an access ramp and scorched sand where the trench vents.
-  - Two lightning masts stand taller than the 145 m tower, which now has catwalks, an elevator and swing arms.
-  - A water tower stands beside the pad, two big propellant spheres join the tank farm, and the sheds are corrugated metal.
-  - Further inland you can see a vehicle assembly hall and a town.
-  - Gulls wheel over the pad.
-- **Improved: Warm sunrise light**
-  - Lighting is warm, low sunrise light with long shadows and soft skylight in the shade.
-
-## v4.43.0 (2026-10-04)
-
-### Air Combat: Space Exploration
-
-- **New: Space Exploration**
-  - Click the arrow next to TRIAD at the top left of the menu to switch between TRIAD (air combat) and Space Exploration, a second program with its own menu.
-- **Your air combat game is kept**
-  - Your air-combat game is kept exactly as you left it.
-  - Switch back to TRIAD and your jet, its paint, your logbook and the hangar are all there.
-  - The game also remembers which program you were last in.
-
-### Space Exploration: Space Exploration
-
-- **New: Space Exploration**
-  - Click the arrow next to TRIAD at the top left of the menu to switch to Space Exploration.
-  - The space program has its own blue, black and white menu: Missions, Launch Pad and Destinations, plus a commander card with its own record.
-- **New: A coastal launch site**
-  - The space menu opens over a coastal launch site on a clear morning.
-  - A 145 m launch tower and an empty launch mount wait for the first rocket, with a tank farm, a crawler crane, sand flats, tidal channels and the sea beyond.
-  - Drag to look around, scroll to zoom, double-click to reset.
-- **Coming next**
-  - Coming next: the Saturn V on the pad, then missions to orbit, the Moon and Mars, and rovers to drive there.
 
 ## v4.42.1 (2026-10-04)
 

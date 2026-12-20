@@ -4,17 +4,13 @@
 import { writeFileSync } from 'node:fs';
 import { RELEASES } from '../src/version.ts';
 
-const GAMES = [
-  ['air', 'Air Combat'],
-  ['space', 'Space Exploration'],
-];
+const GAMES = [['air', 'Air Combat']];
 const TAG = { new: 'New', better: 'Improved', fix: 'Fixed' };
 
 let md = `# Changelog
 
 Every update gets a version number and notes here. The game shows the same
-notes under **NOTES** in each menu: the air combat menu lists the air combat
-updates and the space menu the space updates.
+notes under **NOTES** in the menu.
 `;
 for (const r of RELEASES) {
   md += `\n## v${r.version} (${r.date})\n`;

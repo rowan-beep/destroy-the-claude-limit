@@ -10,7 +10,7 @@ import { SHADOW_ONLY } from './layers';
  * three.js adds it with the wrong sign when the depth buffer is reversed (renderer.ts) and the shadows are the filtered
  * kind (PCF) the game uses. Surfaces were then moved AWAY from the sun, so whatever hung close UNDER a wing threw its
  * shadow on the top: missiles, tanks and pylons showed as dark bands. The sign is turned round here to make up for it,
- * not in three.js's shader, because the space game draws with that too.
+ * not in three.js's shader.
  */
 export function sunShadowBias(reversedDepth: boolean): number {
   return reversedDepth ? 0.0001 : -0.0001;
