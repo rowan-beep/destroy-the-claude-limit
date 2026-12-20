@@ -593,6 +593,8 @@ export interface IntakeSpec {
    * the rings behind the lip would cross it)
    */
   rakeFade?: number;
+  /** how thick the lip is at a place on the mouth's outline, as a part of `lip` (1 where left out) */
+  lipK?: (x: number, y: number) => number;
   /** compressor face / fan radius and centre (in the duct end plane) */
   fan?: { cx: number; cy: number; r: number };
   /**
@@ -637,6 +639,8 @@ export function intake(s: IntakeSpec): { skin: THREE.BufferGeometry; duct: THREE
   const at = (z: number) => (s.exactLoop ? s.loop(z) : resample(s.loop(z), n));
   const mouth = at(zl);
   const toP3 = (loop: P2[], z: number, raked: number | boolean = true): P3[] => loop.map(([x, y]) => [x, y, z + (raked ? rake(x, y) * +raked : 0)]);
+  const inner = offsetLoop(mouth, -s.lip);
+  const lipK = mouth.map(([x, y]) => s.lipK?.(x, y) ?? 1);
   // lip roll: from the outside at the mouth over the lip into the duct
   const lipRings: P3[][] = [];
   const LIP = 6;
@@ -644,10 +648,11 @@ export function intake(s: IntakeSpec): { skin: THREE.BufferGeometry; duct: THREE
     const th = (k / LIP) * Math.PI; // pi = inner side, 0 = outer side
     const off = -s.lip * (1 - Math.cos(th)) * 0.5;
     const dz = -Math.sin(th) * s.lip * 0.55;
-    lipRings.push(toP3(offsetLoop(mouth, off), zl + dz));
+    if (s.lipK) lipRings.push(mouth.map(([x, y], i) => { const q = (lipK[i] * off) / -s.lip, a = x + (inner[i][0] - x) * q, b = y + (inner[i][1] - y) * q; return [a, b, zl + dz * lipK[i] + rake(a, b)]; }));
+    else lipRings.push(toP3(offsetLoop(mouth, off), zl + dz));
   }
   // duct: inner loop shrinks slightly and fades toward the fan
-  const inner0 = offsetLoop(mouth, -s.lip);
+  const inner0 = s.lipK ? mouth.map(([x, y], i): P2 => [x + (inner[i][0] - x) * lipK[i], y + (inner[i][1] - y) * lipK[i]]) : inner;
   const ductRings: P3[][] = [];
   const DN = s.ductRings ? dense(s.ductRings) : s.ductStraight ? 16 : 10;
   const fan = s.fan;

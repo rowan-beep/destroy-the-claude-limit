@@ -25,6 +25,7 @@ import { PaintConfig, WRAPS, wrapMask } from './paint';
 import { span, updateGear, type LegRig, type GearMotion } from './gear';
 import type { AoVolume } from './ao';
 import type { HazeSource } from '../../render/heatHaze';
+import { updateSkinDoors } from './gear';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 /**
@@ -69,6 +70,21 @@ function filled(count: number, size: number, v: number): THREE.BufferAttribute {
 }
 
 
+/**
+ * The jack between a split speedbrake's petals: a fork that slides along z and links from it to the petals.
+ * Each link: its petal (0 the first, then those in `more`), where it holds it (`at`, the pivot's frame), its pin on
+ * the fork (body frame, with the fork at z 0), the way the petal opens (`out`) and its length.
+ */
+export interface BrakeLink {
+  fork: THREE.Object3D;
+  arms: { o: THREE.Object3D; petal: number; at: THREE.Vector3; pin: THREE.Vector3; out: THREE.Vector3; len: number }[];
+}
+/** what a split speedbrake has besides its petals; gearDeg: how far it opens in flight with the gear down */
+export interface SplitBrake {
+  gearDeg: number;
+  links: BrakeLink[];
+}
+
 export interface ControlSurface {
   pivot: THREE.Object3D;
   axis: THREE.Vector3;
@@ -97,6 +113,10 @@ export interface GearLeg {
   inboard?: number;
   /** the leg's moving parts: oleo, wheels, steering, links, braces (see gear.ts) */
   rig?: LegRig;
+  /** a door made of the skin itself: built shut (retractDeg turns it from open), and in sight once it is shut */
+  flush?: boolean;
+  /** a wheel that turns as its leg folds, from `from` (0..1) of the swing on: `o` (the axle's end of the leg) about `axis` by `angle` (rad); without `o`, the leg's `twist` is what waits; `hide` goes out of sight for the last of it (what would come up through the bay's roof) */
+  turn?: { o: THREE.Object3D | null; axis: THREE.Vector3; angle: number; from: number; hide?: THREE.Object3D };
 }
 
 /** A part on a hinge of its own, driven by the jet's state: the arresting hook. */
@@ -298,6 +318,9 @@ export class AirframeVisual {
   private inletK = -1;
   /** airframes that brake by splaying both rudders outward (Su-35S): how far, 0..1 */
   rudderBrake = 0;
+  /** the jack of a split speedbrake (F-16C), and how far the brake may open just now (deg) */
+  splitBrake: SplitBrake | null = null;
+  private brakeCap = -1;
   nozzles: Nozzle[] = [];
   /** meshes whose morph target opens a nozzle, and which nozzle */
   nozzleMorphs: { mesh: THREE.Mesh; i: number }[] = [];
@@ -442,10 +465,10 @@ export class AirframeVisual {
     return leg;
   }
 
-  addNavLight(pos: THREE.Vector3, kind: 'red' | 'green' | 'strobe' | 'formation'): void {
+  addNavLight(pos: THREE.Vector3, kind: 'red' | 'green' | 'strobe' | 'formation', r = kind === 'formation' ? 0.05 : 0.08): void {
     const mats = airframeMaterials();
     const mat = kind === 'red' ? mats.navRed : kind === 'green' ? mats.navGreen : kind === 'strobe' ? mats.strobe : mats.formation;
-    const m = new THREE.Mesh(new THREE.SphereGeometry(kind === 'formation' ? 0.05 : 0.08, 8, 6), mat);
+    const m = new THREE.Mesh(new THREE.SphereGeometry(r, 8, 6), mat);
     m.position.copy(pos);
     this.body.add(m);
     this.navLights.push({ mesh: m, kind });
@@ -664,6 +687,8 @@ export class AirframeVisual {
     for (const s of this.surfaces) rigid.add(s.pivot);
     for (const g of this.gear) {
       rigid.add(g.pivot);
+      if (g.turn?.o) rigid.add(g.turn.o);
+      if (g.turn?.hide) rigid.add(g.turn.hide);
       const r = g.rig;
       if (!r) continue;
       // (the oleo, the steering and each wheel move on their own; the links are laid out every frame)
@@ -791,6 +816,29 @@ export class AirframeVisual {
     for (const m of removed) {
       const g = (m as THREE.Mesh).geometry;
       if (!used.has(g)) g.dispose();
+    }
+  }
+
+  /** A split speedbrake's jack: the fork slides so that each link keeps its length between its pin and its petal. */
+  private placeBrakeLinks(): void {
+    const sb = this.speedbrake;
+    if (!sb || !this.splitBrake) return;
+    if (this.far) {
+      // the light far model shows the petals shut, so their insides go with them
+      for (const o of sb.show ?? []) o.visible = false;
+      return;
+    }
+    if (this.ac.fm.speedbrakePos <= 0.01) return;
+    for (const l of this.splitBrake.links) {
+      l.arms.forEach((a, i) => {
+        const p = a.petal ? sb.more![a.petal - 1] : sb;
+        _mB.copy(a.at).applyQuaternion(p.pivot.quaternion).add(p.pivot.position).sub(a.pin);
+        const rise = _mB.dot(a.out), run = Math.sqrt(Math.max(0, a.len * a.len - rise * rise));
+        if (!i) l.fork.position.z = _mB.z + run;
+        a.o.position.copy(a.pin);
+        a.o.position.z += l.fork.position.z;
+        a.o.quaternion.setFromAxisAngle(p.axis, -Math.atan2(rise, run));
+      });
     }
   }
 
@@ -940,12 +988,13 @@ export class AirframeVisual {
         links: r.links ? { ...r.links, upper: M(r.links.upper), lower: M(r.links.lower) } : null,
         braces: r.braces.map((b) => ({ ...b, m1: M(b.m1), m2: M(b.m2) })),
       };
-      return { ...g, pivot: M(g.pivot), axis: g.axis.clone(), hideWhenUp: g.hideWhenUp.map(M), rig };
+      return { ...g, pivot: M(g.pivot), axis: g.axis.clone(), hideWhenUp: g.hideWhenUp.map(M), rig, ...(g.turn && { turn: { ...g.turn, o: g.turn.o && M(g.turn.o), ...(g.turn.hide && { hide: M(g.turn.hide) }) } }) };
     });
     v.speedbrake = this.speedbrake ? { ...this.speedbrake, pivot: M(this.speedbrake.pivot), more: this.speedbrake.more?.map((p) => ({ pivot: M(p.pivot), axis: p.axis.clone() })), strut: this.speedbrake.strut && { ...this.speedbrake.strut, barrel: M(this.speedbrake.strut.barrel), rod: M(this.speedbrake.strut.rod) }, show: this.speedbrake.show?.map(M) } : null;
     v.movers = this.movers.map((m) => ({ ...m, pivot: M(m.pivot), axis: m.axis.clone(), show: m.show.map(M), k: 0 }));
     v.inletMorphs = this.inletMorphs.map(M);
     v.rudderBrake = this.rudderBrake;
+    v.splitBrake = this.splitBrake && { ...this.splitBrake, links: this.splitBrake.links.map((l) => ({ fork: M(l.fork), arms: l.arms.map((a) => ({ ...a, o: M(a.o) })) })) };
     v.nozzles = this.nozzles.map((n) => ({ ...n, pos: n.pos.clone(), parent: n.parent ? M(n.parent) : undefined }));
     v.nozzleMorphs = this.nozzleMorphs.map((n) => ({ mesh: M(n.mesh), i: n.i }));
     v.nozzleOpen = this.nozzles.map(() => -1);
@@ -1245,8 +1294,12 @@ export class AirframeVisual {
       detail: this.detailOn && !this.far,
     }, this.gearMo);
     if (this.speedbrake) {
-      this.speedbrake.pivot.quaternion.setFromAxisAngle(this.speedbrake.axis, fm.speedbrakePos * this.speedbrake.maxDeg * DEG);
-      for (const p of this.speedbrake.more ?? []) p.pivot.quaternion.setFromAxisAngle(p.axis, fm.speedbrakePos * this.speedbrake.maxDeg * DEG);
+      const sb = this.speedbrake;
+      // (all the way again on the ground, once the nose wheel is down)
+      const cap = this.splitBrake && fm.gearPos > 0.5 && !(fm.onGround && fm.groundPitch < 3) ? this.splitBrake.gearDeg : sb.maxDeg;
+      this.brakeCap = this.brakeCap < 0 ? cap : this.brakeCap + clamp(cap - this.brakeCap, -40 * dt, 40 * dt);
+      sb.pivot.quaternion.setFromAxisAngle(sb.axis, fm.speedbrakePos * this.brakeCap * DEG);
+      for (const p of sb.more ?? []) p.pivot.quaternion.setFromAxisAngle(p.axis, fm.speedbrakePos * this.brakeCap * DEG);
     }
     this.updateMovers(dt, alive, aoa);
     // weapons bays: doors swing on their hinges, the interior shows, and the
@@ -1261,6 +1314,8 @@ export class AirframeVisual {
         if (b.g.visible) b.g.position.lerpVectors(b.from, b.to, smoothstep(0.35, 1, k));
       }
     }
+    this.placeBrakeLinks();
+    updateSkinDoors(this.gear, gp);
 
     // thrust-vectoring nozzles: the exhaust swings opposite to the push it
     // makes (nose up = exits tilt up), and differentially to roll

@@ -33,6 +33,8 @@ export interface GearSpec {
     panel?: { w: number; h: number };
     /** 'half': one curved arm down the side of a single wheel from a collar at the oleo's foot (F-15) */
     fork?: 'half';
+    /** the leg turns this far round its own line as it folds (deg), so the wheel ends up lying flat (F-16: 90) */
+    twist?: number;
   };
   mains: {
     top: THREE.Vector3; axle: THREE.Vector3; r: number; w: number; retract: 'forward' | 'aft' | 'inward'; outboard: number; trailing?: boolean;
@@ -649,6 +651,7 @@ export function buildGearSet(v: AirframeVisual, g: GearSpec): void {
     buildLeg(v, {
       top: n.top,
       axle: n.axle,
+      twist: n.twist,
       r: n.r,
       w: n.w,
       wheelX: twin ? [-off, off] : [0],
@@ -751,6 +754,15 @@ const smooth = (e0: number, e1: number, x: number) => {
   return t * t * t * (t * (t * 6 - 15) + 10);
 };
 
+/** After updateGear: a door cut from the skin is drawn shut and turned open, and it is the skin again once it is shut. */
+export function updateSkinDoors(gear: GearLeg[], gearPos: number): void {
+  const open = gearPos > 0.02 ? 1 - smooth(0.8, 1, 1 - gearPos) : 0; // (as doorK in updateGear)
+  for (const g of gear) if (g.flush) {
+    g.pivot.visible = true;
+    g.pivot.quaternion.setFromAxisAngle(g.axis, -open * g.retractDeg * (Math.PI / 180));
+  }
+}
+
 export interface GearState {
   gearPos: number;
   onGround: boolean;
@@ -788,6 +800,13 @@ export function updateGear(gear: GearLeg[], st: GearState, mo: GearMotion): void
   mo.roll += mo.rate * st.dt;
   const steerT = st.onGround ? -st.yaw * 0.55 * (1 - smooth(8, 30, st.gs)) : 0;
   mo.steer += (steerT - mo.steer) * Math.min(1, st.dt * 5);
+  // (a wheel that turns over on its way in, later than its leg swings)
+  for (const g of gear) if (g.turn) {
+    const t = g.turn.angle * smooth(g.turn.from, 1, legK);
+    if (g.turn.o) g.turn.o.quaternion.setFromAxisAngle(g.turn.axis, t);
+    else g.twist = legK > 0 ? t / legK : 0;
+    if (g.turn.hide) g.turn.hide.visible = t < g.turn.angle * 0.8;
+  }
   const vis = st.gearPos > 0.02;
   for (const g of gear) {
     // (a door that has shut flush is the painted skin again)
@@ -815,7 +834,8 @@ export function updateGear(gear: GearLeg[], st: GearState, mo: GearMotion): void
     r.lower.position.copy(r.dir).multiplyScalar(r.ext);
     if (r.steer) r.steer.quaternion.setFromAxisAngle(r.dir, mo.steer);
     for (const w of r.wheels) w.rotation.x = -mo.roll / r.wheelR;
-    if (!st.detail) continue;
+    // (a leg whose wheel turns over folds its braces at any distance: left as they were, they would hang in the air)
+    if (!st.detail && !g.turn) continue;
     // torque links: from the cylinder to the oleo, the knee out front
     if (r.links) {
       const L = r.links;

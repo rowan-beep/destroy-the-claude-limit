@@ -3,6 +3,17 @@
 Every update gets a version number and notes here. The game shows the same
 notes under **NOTES** in the menu.
 
+## v7.24.0 (2026-12-21)
+
+### Air Combat: A better F-16C
+
+- **Improved: F-16C Fighting Falcon**
+  - Reworked in detail: a smoother body that flows into the wings, an open intake with its fan, a new tail and canopy, new landing gear with real bays and doors, a working arresting hook (H lowers it), split speedbrakes with their jacks, and worn grey paint with panel lines and grey markings. Its engine nozzle is now the F-15EX's, as both jets have the same F110 engine.
+- **Fixed: F-16C intake**
+  - The intake was blocked half a metre behind its lip.
+- **Fixed: F-16C leading-edge flaps**
+  - They droop with the gear down and at high angle of attack. They used to swing up.
+
 ## v7.23.0 (2026-12-20)
 
 ### Air Combat: Space Exploration removed

@@ -39,6 +39,18 @@ const note = (h: string, ...d: string[]): Note => ({ h, d });
 
 export const RELEASES: Release[] = [
   {
+    version: '7.24.0',
+    date: '2026-12-21',
+    air: {
+      title: 'A better F-16C',
+      notes: [
+        improved('F-16C Fighting Falcon', 'Reworked in detail: a smoother body that flows into the wings, an open intake with its fan, a new tail and canopy, new landing gear with real bays and doors, a working arresting hook (H lowers it), split speedbrakes with their jacks, and worn grey paint with panel lines and grey markings. Its engine nozzle is now the F-15EX\'s, as both jets have the same F110 engine.'),
+        fixed('F-16C intake', 'The intake was blocked half a metre behind its lip.'),
+        fixed('F-16C leading-edge flaps', 'They droop with the gear down and at high angle of attack. They used to swing up.'),
+      ],
+    },
+  },
+  {
     version: '7.23.0',
     date: '2026-12-20',
     air: {

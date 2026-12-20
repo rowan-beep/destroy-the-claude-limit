@@ -691,6 +691,18 @@ export function jetRacks(spec: AircraftSpec, loaded: Loaded[]): JetRacks {
     const ss = styleAt(st, d.pos[0]);
     const cx = storeCenterX(d, l.store), cy = storeCenterY(d, l.store), r = storeRadius(l.store);
     const z = d.pos[2];
+    if (d.mount === 'rail' && d.attachX !== undefined) {
+      // on the outer side of the airframe's own wingtip launcher: the shoes reach in to its rail
+      const s = Math.sign(d.attachX - d.pos[0]), reach = Math.abs(d.attachX - d.pos[0]) - r, p0 = parts.length;
+      for (const f of [-0.42, 0, 0.42]) {
+        const sh = rb(Math.max(0.01, reach + 0.012), 0.05, 0.1, 0.004);
+        sh.translate(cx - s * (r + reach / 2), cy, z + 0.1 + f);
+        parts.push(sh);
+      }
+      tint(p0, railC);
+      handled.add(d.id);
+      continue;
+    }
     const sk = skinFor(spec.type, d.pos[0], z);
     if (!sk) continue;
     const top = skinFn(sk);
@@ -768,15 +780,14 @@ const SKIN: Partial<Record<string, Record<number, Skin>>> = {
     12: { x: 4.55, z: 3.45, y: [null, 0.297, 0.291, 0.286, 0.283, 0.286, 0.294, 0.306, 0.321] },
   },
   F16C: {
-    1: { x: -4.69, z: 1.75, y: [null, -0.088, -0.088, -0.088, -0.088, -0.088, -0.088, -0.088, null] },
-    2: { x: -3.95, z: 1.3, y: [null, null, null, null, -0.002, -0.006, -0.004, 0.002, null] },
-    3: { x: -3, z: 0.6, y: [null, null, null, null, 0.008, 0.002, 0.001, 0.003, 0.008] },
-    4: { x: -2.05, z: 0.25, y: [null, null, 0.033, 0.018, 0.011, 0.008, 0.008, 0.01, 0.015] },
-    5: { x: 0, z: 0.2, y: [-0.997, -0.919, -1.044, -0.906, -0.902, -0.9, -0.9, -0.9, -0.9] },
-    6: { x: 2.05, z: 0.25, y: [null, null, 0.033, 0.018, 0.011, 0.008, 0.008, 0.01, 0.015] },
-    7: { x: 3, z: 0.6, y: [null, null, null, null, 0.008, 0.002, 0.001, 0.003, 0.008] },
-    8: { x: 3.95, z: 1.3, y: [null, null, null, null, -0.002, -0.006, -0.004, 0.002, null] },
-    9: { x: 4.69, z: 1.75, y: [null, -0.088, -0.088, -0.088, -0.088, -0.088, -0.088, -0.088, null] },
+    // (1 and 9: the missiles ride on the tip launchers' outer side, with nothing above them)
+    2: { x: -3.95, z: 1.3, y: [null, null, null, null, -0.008, -0.023, -0.023, -0.014, 0.002] },
+    3: { x: -3, z: 0.6, y: [null, null, null, null, -0.007, -0.023, -0.029, -0.026, -0.018] },
+    4: { x: -2.05, z: 0.25, y: [null, null, null, -0.006, -0.023, -0.031, -0.033, -0.029, -0.021] },
+    5: { x: 0, z: 0.2, y: [-0.868, -0.863, -0.857, -0.849, -0.839, -0.828, -0.816, -0.804, -0.792] },
+    6: { x: 2.05, z: 0.25, y: [null, null, null, -0.006, -0.023, -0.031, -0.033, -0.029, -0.021] },
+    7: { x: 3, z: 0.6, y: [null, null, null, null, -0.007, -0.023, -0.029, -0.026, -0.018] },
+    8: { x: 3.95, z: 1.3, y: [null, null, null, null, -0.008, -0.023, -0.023, -0.014, 0.002] },
   },
   TYPHOON: {
     1: { x: -4.85, z: 3.95, y: [null, null, -0.42, -0.426, -0.426, -0.422, -0.416, null, null] },

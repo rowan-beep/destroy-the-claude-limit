@@ -23,6 +23,12 @@ for (const type of AIRCRAFT_TYPES) {
       }
       for (const l of loaded) {
         if (l.def.mount === 'internal' || RECESSED.has(l.def.mount)) continue;
+        if (l.def.mount === 'rail' && l.def.attachX !== undefined) {
+          // on the launcher's outer side: the missile's skin clear of the launcher's (0.035 m half wide), and close to it
+          const gap = Math.abs(storeCenterX(l.def, l.store)) - storeRadius(l.store) - (Math.abs(l.def.pos[0]) + 0.035);
+          assert.ok(gap > 0 && gap < 0.1, `station ${l.def.id} (${l.def.label}): ${gap.toFixed(3)} m beside its launcher`);
+          continue;
+        }
         const top = storeCenterY(l.def, l.store) + storeRadius(l.store);
         const skin = skinHeight(type, l.def.rack ?? l.def.pos[0], l.def.pos[2]);
         if (skin === null) continue;

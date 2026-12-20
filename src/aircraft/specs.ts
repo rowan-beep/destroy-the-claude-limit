@@ -72,7 +72,8 @@ export interface StationDef {
   /**
    * Where the store hangs sideways when it is not pos[0] (m, body x): the Hornet's two AMRAAMs on a LAU-115
    * ride 0.34 m apart, not as far apart as their stations' x says. Only the store's drawn and launch
-   * position read it (storeCenterX); roll inertia keeps using pos[0].
+   * position read it (storeCenterX); roll inertia keeps using pos[0]. On a wingtip 'rail' it means the missile
+   * rides on the launcher's outer side, not under it (the F-16's tips).
    */
   attachX?: number;
   /** twin rack with a dual bomb rack (the Super Hornet's BRU-55): two bombs ride side by side, each at its own x, not one at the pylon centre */
@@ -1410,18 +1411,18 @@ const F16: AircraftSpec = {
     muzzleVelocity: 1050,
     damage: 7,
     dispersionMil: 4.5,
-    port: [-0.6, 0.3, -3.55],
+    port: [-0.73, 0.25, -2.66],
   },
   stations: [
-    { id: 1, label: 'LWT', pos: [-4.69, -0.18, 1.75], allowed: [AIM120, AIM9], mount: 'rail' },
+    { id: 1, label: 'LWT', pos: [-4.69, -0.03, 1.85], attachX: -4.835, allowed: [AIM120, AIM9], mount: 'rail' },
     { id: 2, label: 'LW OB', pos: [-3.95, -0.3, 1.3], allowed: [AIM120, AIM9], mount: 'pylon', hang: -0.04, attach: 0.17 },
     { id: 3, label: 'LW MID', pos: [-3.0, -0.35, F16_RZ], allowed: [AIM120, AIM9, GBU31, GBU32], mount: 'pylon', hang: -0.045 },
     { id: 4, label: 'LW IB', pos: [-2.05, -0.38, 0.25], allowed: [TANK, GBU31, GBU32], mount: 'pylon', hang: -0.05 },
-    { id: 5, label: 'CL', pos: [0, -1.57, 0.2], allowed: [TANK], mount: 'pylon' },
+    { id: 5, label: 'CL', pos: [0, -1.33, 0.2], allowed: [TANK], mount: 'pylon' },
     { id: 6, label: 'RW IB', pos: [2.05, -0.38, 0.25], allowed: [TANK, GBU31, GBU32], mount: 'pylon', hang: -0.05 },
     { id: 7, label: 'RW MID', pos: [3.0, -0.35, F16_RZ], allowed: [AIM120, AIM9, GBU31, GBU32], mount: 'pylon', hang: -0.045 },
     { id: 8, label: 'RW OB', pos: [3.95, -0.3, 1.3], allowed: [AIM120, AIM9], mount: 'pylon', hang: -0.04, attach: 0.17 },
-    { id: 9, label: 'RWT', pos: [4.69, -0.18, 1.75], allowed: [AIM120, AIM9], mount: 'rail' },
+    { id: 9, label: 'RWT', pos: [4.69, -0.03, 1.85], attachX: 4.835, allowed: [AIM120, AIM9], mount: 'rail' },
   ],
   loadouts: [
     {
@@ -1458,7 +1459,7 @@ const F16: AircraftSpec = {
   flares: 60,
   rcs: 1.2,
   irSignature: 0.85,
-  gear: { nose: -2.25, main: 1.1, track: 2.36, height: 2.0 },
+  gear: { nose: -2.64, main: 1.34, track: 1.18, height: 1.86 },
   hitRadius: 4.3,
   paint: { top: '#80868c', bottom: '#90969b', accent: '#5a6066' },
   tank: { fuel: 1124, mass: 150, dropWhenEmpty: false },
