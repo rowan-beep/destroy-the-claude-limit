@@ -3,6 +3,13 @@
 Every update gets a version number and notes here. The game shows the same
 notes under **NOTES** in the menu.
 
+## v7.24.1 (2026-12-21)
+
+### Air Combat: Drooping leading-edge flaps
+
+- **Fixed: Leading-edge flaps droop**
+  - The leading-edge flaps on the F-22, F/A-18E/F, Gripen, J-20, MiG-31, Rafale, Su-35, Su-57 (and its LEVCONs) and Typhoon now droop down, as on the real jets, instead of swinging up. On the ground with the gear down they sit half-drooped, like the F-16C's.
+
 ## v7.24.0 (2026-12-21)
 
 ### Air Combat: A better F-16C

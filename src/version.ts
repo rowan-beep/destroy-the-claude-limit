@@ -39,6 +39,16 @@ const note = (h: string, ...d: string[]): Note => ({ h, d });
 
 export const RELEASES: Release[] = [
   {
+    version: '7.24.1',
+    date: '2026-12-21',
+    air: {
+      title: 'Drooping leading-edge flaps',
+      notes: [
+        fixed('Leading-edge flaps droop', 'The leading-edge flaps on the F-22, F/A-18E/F, Gripen, J-20, MiG-31, Rafale, Su-35, Su-57 (and its LEVCONs) and Typhoon now droop down, as on the real jets, instead of swinging up. On the ground with the gear down they sit half-drooped, like the F-16C\'s.'),
+      ],
+    },
+  },
+  {
     version: '7.24.0',
     date: '2026-12-21',
     air: {

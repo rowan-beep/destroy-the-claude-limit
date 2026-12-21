@@ -386,6 +386,7 @@ export function buildSu57(v: AirframeVisual): void {
       const g = stamp(side > 0 ? cs.geo.clone() : mirror(cs.geo));
       const a = cs.axis.clone();
       if (side < 0) a.x = -a.x;
+      if (cs.kind === 'lef') a.negate(); // (the leading-edge flaps droop; about the shared axis they would swing up)
       v.addSurface(g, paint, new THREE.Vector3(cs.hinge.x * side, cs.hinge.y, cs.hinge.z), side > 0 ? a : a.negate(), cs.kind, side, cs.maxDeg);
     }
   }
@@ -394,7 +395,7 @@ export function buildSu57(v: AirframeVisual): void {
   for (const side of [1, -1] as const) {
     const g = stamp(side > 0 ? levcon.clone() : mirror(levcon));
     const h0 = new THREE.Vector3(1.6 * side, 0.06, -2.2), h1 = new THREE.Vector3(3.3 * side, 0.08, 0.1);
-    const ax = h1.clone().sub(h0).normalize();
+    const ax = h1.clone().sub(h0).normalize().negate(); // (turned round: about h0 to h1 they would swing up)
     v.addSurface(g, paint, h0, side > 0 ? ax : ax.negate(), 'lef', side, 20);
   }
 

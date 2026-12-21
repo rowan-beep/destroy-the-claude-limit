@@ -426,6 +426,7 @@ export function buildSu35(v: AirframeVisual): void {
       const g = stamp(side > 0 ? cs.geo.clone() : mirror(cs.geo));
       const a = cs.axis.clone();
       if (side < 0) a.x = -a.x;
+      if (cs.kind === 'lef') a.negate(); // (the leading-edge flaps droop; about the shared axis they would swing up)
       v.addSurface(g, paint, new THREE.Vector3(cs.hinge.x * side, cs.hinge.y, cs.hinge.z), side > 0 ? a : a.negate(), cs.kind, side, cs.maxDeg);
     }
   }
