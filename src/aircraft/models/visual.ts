@@ -715,6 +715,8 @@ export class AirframeVisual {
     for (const m of this.inletMorphs) keep.add(m);
     for (const o of this.openOnly()) keep.add(o);
     for (const c of this.bayCavities) keep.add(c.mesh);
+    // (a gear door's rods: laid out every frame from the door to the bay, see gear.ts doorRod)
+    this.root.traverse((o) => { if (o.userData.rodTo) keep.add(o); });
     if (this.canopy) keep.add(this.canopy);
     const nozzleIn = partMaterials().nozzleIn;
     const detailSet = new Set(this.detail);

@@ -3,6 +3,17 @@
 Every update gets a version number and notes here. The game shows the same
 notes under **NOTES** in the menu.
 
+## v7.25.0 (2026-12-21)
+
+### Air Combat: Landing gear bays: F-15EX and F-16C
+
+- **Improved: F-15EX: landing gear and wheel bays**
+  - The F-15EX's landing gear and wheel bays now fold and look as on the real jet: doors on their hinges, actuators and door rods that turn and stretch as the doors swing.
+- **Improved: F-16C: bay details**
+  - The F-16C's main doors hang on long hinge tubes down their outer edges, and the nose door has its hinge lugs and pins. Each door has an actuator, a cylinder and a rod that turns and stretches as the door swings.
+- **Fixed: F-15EX: nose bay door rod**
+  - The rod on the nose bay door was drawn as a stretched copy of the lugs beside it. It is now a proper rod.
+
 ## v7.24.1 (2026-12-21)
 
 ### Air Combat: Drooping leading-edge flaps

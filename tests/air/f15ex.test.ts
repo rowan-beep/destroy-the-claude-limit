@@ -276,7 +276,9 @@ test('F-15EX: the gear, its doors, the hook, the speedbrake jack and the intakes
   // the big doors are shut again with the gear down, open while the legs travel, and everything is in with it up
   const big = v.gear.filter((g) => g.cycle);
   assert.equal(big.length, 5);
-  assert.ok(big.every((g) => !g.pivot.visible && g.hideWhenUp.every((o) => !o.visible)), 'bay doors shut, gear down');
+  // (the skin cut out under each shut door shows in its place: see f15exBays.ts)
+  const plug = (o: THREE.Object3D) => 'shown' in o;
+  assert.ok(big.every((g) => !g.pivot.visible && g.hideWhenUp.every((o) => (plug(o) ? o.visible : !o.visible))), 'bay doors shut, gear down');
   fm.onGround = false;
   fm.gearPos = 0.5;
   run(0.2);
@@ -341,10 +343,9 @@ test('F-15EX: the gear, its doors, the hook, the speedbrake jack and the intakes
 test('the other jets keep their gear as it was: no shutting bay doors, no turning legs, no hook or canopy parts', async () => {
   const visual = await import('../../src/aircraft/models/visual');
   const { Aircraft } = await import('../../src/aircraft/aircraft');
-  // (the F-16C has its own hook and doors since f16c v18: the F-22 stands for the jets that keep the plain gear)
-  const { buildF22 } = await import('../../src/aircraft/models/f22');
-  const v = new visual.AirframeVisual(new Aircraft('F22', 'blue', 'T'));
-  buildF22(v);
+  const { buildFA18 } = await import('../../src/aircraft/models/fa18');
+  const v = new visual.AirframeVisual(new Aircraft('FA18EF', 'blue', 'T'));
+  buildFA18(v);
   assert.ok(v.gear.length > 3 && v.gear.every((g) => !g.cycle && !g.lead && !g.twist));
   assert.equal(v.movers.length + v.inletMorphs.length, 0);
 });
@@ -611,4 +612,270 @@ test('F-15EX: the body meets the canopy rail all the way back, no gap under it',
   }
   assert.ok(seen > 300);
   assert.deepEqual(gaps, [], 'the rail stands clear of the body');
+});
+
+test('F-15EX: the gear folds as on the animated 3D model, and tucks away inside the skin', async () => {
+  const visual = await import('../../src/aircraft/models/visual');
+  const common = await import('../../src/aircraft/models/common');
+  const { buildF15EX } = await import('../../src/aircraft/models/f15ex');
+  const { Aircraft } = await import('../../src/aircraft/aircraft');
+  const ac = new Aircraft('F15EX', 'blue', 'T');
+  const v = new visual.AirframeVisual(ac);
+  common.takeMainWing();
+  buildF15EX(v);
+  common.takeMainWing();
+  const legs = v.gear.filter((g) => g.rig);
+  const nose = legs.find((g) => g.rig!.hinge.x === 0)!, mains = legs.filter((g) => g.rig!.hinge.x !== 0);
+  assert.equal(mains.length, 2);
+  // the pins: the mains' slanted (outboard end higher and further forward), the nose leg's level and square
+  for (const m of mains) {
+    const s = Math.sign(m.rig!.hinge.x), a = m.axis;
+    near(a.x, 0.95, 0.02, 'main pin across');
+    near(a.y * s, 0.21, 0.02, 'main pin: outboard end up');
+    near(a.z * s, -0.21, 0.02, 'main pin: outboard end forward');
+    near(m.retractDeg, 90.3, 0.5, 'main swing');
+    assert.equal(m.inboard ?? 0, 0);
+  }
+  near(nose.axis.x, 1, 1e-6, 'nose pin');
+  near(nose.retractDeg, 102, 0.5, 'nose swing');
+  // stowed: the legs turn about their pins only (no rising into the bays), the main wheels lie flat with their outer
+  // faces up, every part above the shut doors
+  ac.fm.onGround = false;
+  ac.fm.gearPos = 0.03;
+  v.update(0.05);
+  v.root.updateMatrixWorld(true);
+  const inv = v.body.matrixWorld.clone().invert();
+  const lowest = (o: THREE.Object3D) => {
+    let lo = Infinity;
+    o.traverse((x) => {
+      const m = x as THREE.Mesh;
+      if (!m.isMesh) return;
+      const M = new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld), p = m.geometry.getAttribute('position'), q = new THREE.Vector3();
+      for (let i = 0; i < p.count; i++) lo = Math.min(lo, q.fromBufferAttribute(p, i).applyMatrix4(M).y);
+    });
+    return lo;
+  };
+  for (const m of mains) {
+    assert.ok(m.pivot.position.distanceTo(m.rig!.hinge) < 1e-6, 'a main leg rose off its pin');
+    const s = Math.sign(m.rig!.hinge.x), w = m.rig!.wheels[0];
+    // (the wheel's axle: its own x; outboard on the ground, so its outer face is -x on the left, +x on the right)
+    const ax = new THREE.Vector3(1, 0, 0).transformDirection(w.matrixWorld).transformDirection(inv);
+    assert.ok(Math.abs(ax.y) > Math.cos(12 * (Math.PI / 180)), `a main wheel does not lie flat (axle ${ax.y.toFixed(2)} up)`);
+    assert.ok(s * ax.y > 0, 'a main wheel lies with its inner face up');
+    assert.ok(lowest(m.pivot) > -0.83, `a main leg hangs below its shut doors: ${lowest(m.pivot).toFixed(3)}`);
+    const c = new THREE.Vector3().setFromMatrixPosition(w.matrixWorld).applyMatrix4(inv);
+    assert.ok(c.z > 0.6 && c.z < 1.6 && Math.abs(c.x) > 0.6 && Math.abs(c.x) < 1.0, `a main wheel stows outside its bay: ${c.toArray().map((x) => x.toFixed(2))}`);
+  }
+  assert.ok(nose.pivot.position.distanceTo(nose.rig!.hinge) < 1e-6, 'the nose leg rose off its pin');
+  assert.ok(lowest(nose.rig!.wheels[0]) > -0.58, `the nose wheel hangs below its shut doors: ${lowest(nose.rig!.wheels[0]).toFixed(3)}`);
+});
+
+test('F-15EX: the main wheels have the cast hub of the animated 3D model: a plate with ten holes, its rim bolts, a dark cap', async () => {
+  const visual = await import('../../src/aircraft/models/visual');
+  const common = await import('../../src/aircraft/models/common');
+  const { buildF15EX } = await import('../../src/aircraft/models/f15ex');
+  const { partMaterials } = await import('../../src/aircraft/models/parts');
+  const { Aircraft } = await import('../../src/aircraft/aircraft');
+  const v = new visual.AirframeVisual(new Aircraft('F15EX', 'blue', 'T'));
+  common.takeMainWing();
+  buildF15EX(v);
+  common.takeMainWing();
+  const mains = v.gear.filter((g) => g.rig && g.rig.hinge.x !== 0);
+  assert.equal(mains.length, 2);
+  for (const m of mains) {
+    const w = m.rig!.wheels[0];
+    const s = Math.sign(m.rig!.hinge.x);
+    // the spoked hub every other jet has is gone from these wheels
+    assert.equal(w.children.filter((c) => (c as THREE.Mesh).material === partMaterials().hub).length, 0);
+    // the plate: points on a ray through a hole's centre (every 36 degrees, from straight up) miss it; between holes they hit
+    const meshes = w.children.filter((c) => (c as THREE.Mesh).isMesh) as THREE.Mesh[];
+    const R = 0.457 * 0.6;
+    const ray = new THREE.Raycaster();
+    let root: THREE.Object3D = w;
+    while (root.parent) root = root.parent;
+    root.updateMatrixWorld(true);
+    const M = w.matrixWorld, toW = (o: THREE.Vector3, d: THREE.Vector3) => ray.set(o.applyMatrix4(M), d.transformDirection(M));
+    const hits = (a: number) => {
+      const o = new THREE.Vector3(s * 0.3, Math.sin(a) * R * 0.6, -Math.cos(a) * R * 0.6); // (the plate is drawn flat, then stood on edge)
+      toW(o, new THREE.Vector3(-s, 0, 0));
+      ray.far = 0.3 - 0.14 * 0.55 + 0.002;
+      return ray.intersectObjects(meshes, false).length > 0;
+    };
+    let holes = 0, solid = 0;
+    for (let k = 0; k < 10; k++) {
+      if (!hits(Math.PI / 2 + (k / 10) * Math.PI * 2)) holes++;
+      if (hits(Math.PI / 2 + ((k + 0.5) / 10) * Math.PI * 2)) solid++;
+    }
+    assert.equal(holes, 10, 'ten holes');
+    assert.equal(solid, 10, 'plate between the holes');
+    // the cap covers the middle and stands proud of the plate
+    toW(new THREE.Vector3(s * 0.3, R * 0.12, 0), new THREE.Vector3(-s, 0, 0));
+    ray.far = 1;
+    const hit = ray.intersectObjects(meshes, false)[0];
+    assert.ok(hit && 0.3 - hit.distance > 0.14 * 0.55 + 0.012 + 0.02, 'cap in front of the plate');
+  }
+});
+
+test('F-15EX: the wheel bays are open and lined with the doors open, and the belly is whole again with the gear up', async () => {
+  const visual = await import('../../src/aircraft/models/visual');
+  const common = await import('../../src/aircraft/models/common');
+  const { buildF15EX } = await import('../../src/aircraft/models/f15ex');
+  const { Aircraft } = await import('../../src/aircraft/aircraft');
+  const ac = new Aircraft('F15EX', 'blue', 'T');
+  const fm = ac.fm;
+  const t = new visual.AirframeVisual(ac);
+  common.takeMainWing();
+  buildF15EX(t);
+  t.wingSections = common.takeMainWing();
+  t.mergeStatic();
+  // (as in the game: a copy of the template, whose shut skin must follow its own doors)
+  const v = t.cloneFor(ac);
+  fm.onGround = false;
+  const pose = (gp: number) => { fm.gearPos = gp; for (let k = 0; k < 40; k++) v.update(0.05); v.root.updateMatrixWorld(true); };
+  const meshes = () => {
+    const out: THREE.Mesh[] = [];
+    v.body.traverseVisible((o) => { const m = o as THREE.Mesh; if (m.isMesh) out.push(m); });
+    return out;
+  };
+  const ray = new THREE.Raycaster();
+  // the first thing a sight line from `eye` towards p meets, in the body frame (each face seen from the side the game
+  // draws it from: the skin's inside is not drawn, so a line that gets past a bay ends on nothing)
+  const first = (eye: THREE.Vector3, p: THREE.Vector3, ms: THREE.Mesh[]) => {
+    const W = v.body.matrixWorld;
+    ray.set(eye.clone().applyMatrix4(W), p.clone().sub(eye).normalize().transformDirection(W));
+    ray.far = 30;
+    const h = ray.intersectObjects(ms, false)[0];
+    return h ? h.point.clone().applyMatrix4(W.clone().invert()) : null;
+  };
+  // openings (x0, x1, z0, z1, the bay's roof at most)
+  const holes: [number, number, number, number, number][] = [[0.42, 1.36, 0.3, 1.53, -0.2], [-1.36, -0.42, 0.3, 1.53, -0.2], [0.84, 1.24, 1.68, 2.5, -0.2], [-1.24, -0.84, 1.68, 2.5, -0.2], [-0.15, 0.15, -5.5, -3.3, 0.06]];
+  const grid = (h: (typeof holes)[number], k: number) => {
+    const [x0, x1, z0, z1] = h, out: [number, number][] = [];
+    for (let i = 0; i <= k; i++) for (let j = 0; j <= k; j++) out.push([x0 + ((x1 - x0) * i) / k, z0 + ((z1 - z0) * j) / k]);
+    return out;
+  };
+  // gear up, doors shut: straight up from below, the belly's skin is there under every opening (and how high it is)
+  pose(0.0);
+  let ms = meshes();
+  const skin = holes.map((h) => grid(h, 6).map(([x, z]) => {
+    const p = first(new THREE.Vector3(x, -4, z), new THREE.Vector3(x, 0, z), ms);
+    assert.ok(p && p.y < -0.5, `skin under the shut door at ${x.toFixed(2)}, ${z.toFixed(2)}: ${p?.y.toFixed(3)}`);
+    return new THREE.Vector3(x, p!.y + 0.01, z);
+  }));
+  // doors open, legs on their way: every sight line into a bay (to a point a centimetre in) ends on something in it,
+  // never past it
+  pose(0.8);
+  ms = meshes();
+  const eyes = [new THREE.Vector3(0, -4, 1), new THREE.Vector3(-3, -3, -1), new THREE.Vector3(3, -3, 3.5), new THREE.Vector3(0, -3, -7), new THREE.Vector3(-2, -2.5, -4)];
+  let escaped = 0, n = 0;
+  const where: string[] = [];
+  holes.forEach((h, k) => {
+    for (const q of skin[k]) for (const eye of eyes) {
+      const p = first(eye, q, ms);
+      n++;
+      if (!p || p.y > h[4] + 0.01) { escaped++; if (where.length < 8) where.push(`at ${q.toArray().map((u) => u.toFixed(2))} from ${eye.toArray()} -> ${p?.toArray().map((u) => u.toFixed(2))}`); }
+    }
+    // ... and they do go in: from straight below, the middle of each opening shows something well above the skin
+    // (not under the legs' bays: the legs hang there)
+    if (k === 2 || k === 3) return;
+    const c = skin[k][24];
+    const p = first(new THREE.Vector3(c.x, -4, c.z), c, ms);
+    assert.ok(p && p.y > c.y + 0.12, `the bay at ${c.x.toFixed(2)}, ${c.z.toFixed(2)} is open: ${p?.toArray().map((u) => u.toFixed(3))} skin ${c.y.toFixed(3)}`);
+  });
+  assert.equal(escaped, 0, `${escaped} of ${n} sight lines pass the bays: ${where.join('; ')}`);
+  // and with the gear down (the big doors shut again): the wheels' openings are closed, the legs' open
+  pose(1);
+  ms = meshes();
+  for (const k of [0, 1]) {
+    const c = skin[k][24];
+    const p = first(new THREE.Vector3(c.x, -4, c.z), c, ms);
+    assert.ok(p && p.y < c.y, 'the wheel bay is shut with the gear down');
+  }
+  for (const k of [2, 3]) {
+    const c = skin[k][24];
+    const p = first(new THREE.Vector3(c.x, -4, c.z), c, ms);
+    // (the leg hangs below it: what is seen is the leg, or the bay, but not skin)
+    assert.ok(!p || p.y > c.y || p.y < c.y - 0.1, "the leg's bay is open with the gear down");
+  }
+});
+
+test("F-15EX: the gear doors hang on hinges like the model's, which swing with the doors", async () => {
+  const { AirframeVisual } = await import('../../src/aircraft/models/visual');
+  const { buildF15EX } = await import('../../src/aircraft/models/f15ex');
+  const { SPECS } = await import('../../src/aircraft/specs');
+  const v = new AirframeVisual({ type: 'F15EX', spec: SPECS.F15EX, callsign: 'T', stations: [], team: 'blue' } as never);
+  buildF15EX(v);
+  // the doors: every gear entry with no wheel of its own (rig) is a door
+  const doors = v.gear.filter((g) => !g.rig);
+  const dark = (m: THREE.Mesh) => (m.material as THREE.MeshStandardMaterial).color?.getHex() === 0x3a3d3f;
+  const steel = (m: THREE.Mesh) => (m.material as THREE.MeshStandardMaterial).color?.getHex() === 0x8e9294;
+  const kids = (g: (typeof doors)[number]) => g.pivot.children.filter((o) => (o as THREE.Mesh).isMesh) as THREE.Mesh[];
+  // the four main bay doors on a long rail each, the other four doors on two small hinges each
+  const rails = doors.filter((g) => kids(g).some(dark)), lugs = doors.filter((g) => kids(g).some(steel));
+  assert.equal(rails.length, 4, 'the four main bay doors hang on rails');
+  assert.equal(lugs.length, 4, 'the nose bay door, the nose leg\'s door and the main legs\' doors hang on small hinges');
+  for (const g of [...rails, ...lugs]) {
+    // each hinge lies along the door's hinge line (within 6 cm of the pivot), on the door's inner side
+    for (const m of kids(g).filter((k) => dark(k) || steel(k))) {
+      m.geometry.computeBoundingBox();
+      const c = m.geometry.boundingBox!.getCenter(new THREE.Vector3());
+      const b = m.geometry.boundingBox!;
+      const across = Math.min(Math.hypot(c.y, c.z), Math.hypot(c.x, c.y));
+      assert.ok(across < 0.06, `a hinge ${across.toFixed(3)} m off its door's hinge line`);
+      // (the two small hinges sit apart along it: the nose leg's narrow door has them 16 cm apart)
+      assert.ok(Math.max(b.max.x - b.min.x, b.max.z - b.min.z) > 0.15, 'it runs along the door');
+    }
+  }
+});
+
+test("F-15EX: the nose bay door's rod, as on the model, stays fixed to the bay and the door and clear of the nose wheel", async () => {
+  const visual = await import('../../src/aircraft/models/visual');
+  const common = await import('../../src/aircraft/models/common');
+  const { buildF15EX } = await import('../../src/aircraft/models/f15ex');
+  const { Aircraft } = await import('../../src/aircraft/aircraft');
+  const ac = new Aircraft('F15EX', 'blue', 'T');
+  const fm = ac.fm;
+  const t = new visual.AirframeVisual(ac);
+  common.takeMainWing();
+  buildF15EX(t);
+  t.wingSections = common.takeMainWing();
+  t.mergeStatic();
+  // (a copy, as in the game: the rod must be found and moved on the copy's own door)
+  const v = t.cloneFor(ac);
+  fm.onGround = false;
+  const rods: THREE.Mesh[] = [];
+  v.body.traverse((o) => { if (o.userData.rodTo) rods.push(o as THREE.Mesh); });
+  assert.equal(rods.length, 1, 'one door rod, as on the model');
+  const rod = rods[0];
+  // (and it is still the rod itself, not merged with the parts beside it into one mesh that is then stretched)
+  rod.geometry.computeBoundingBox();
+  const bb = rod.geometry.boundingBox!;
+  assert.ok(Math.abs(bb.min.y) < 1e-3 && Math.abs(bb.max.y - 1) < 1e-3 && bb.max.x - bb.min.x < 0.03, 'the rod was merged with the parts beside it');
+  const door = v.gear.find((g) => g.pivot === rod.parent);
+  assert.ok(door && !door.rig && door.cycle, 'on the nose bay door');
+  const nose = v.gear.find((g) => g.rig && g.pivot.position.z < -2)!;
+  const W = (o: THREE.Object3D, p: THREE.Vector3) => v.body.worldToLocal(o.localToWorld(p.clone()));
+  let seen = 0;
+  for (let gp = 1; gp >= 0; gp -= 0.02) {
+    fm.gearPos = gp;
+    for (let k = 0; k < 3; k++) v.update(0.05);
+    v.root.updateMatrixWorld(true);
+    if (!door.pivot.visible) continue;
+    seen++;
+    // its ends: on the door's lugs and on the roof's bracket, whatever the door's angle
+    const a = W(rod, new THREE.Vector3(0, 0, 0)), b = W(rod, new THREE.Vector3(0, 1, 0));
+    const at = W(door.pivot, new THREE.Vector3(...(rod.userData.rodAt as [number, number, number])));
+    assert.ok(a.distanceTo(at) < 0.002, `the rod leaves its lugs at ${gp.toFixed(2)}`);
+    assert.ok(b.distanceTo(new THREE.Vector3(...(rod.userData.rodTo as [number, number, number]))) < 0.002, `the rod leaves its bracket at ${gp.toFixed(2)}`);
+    // clear of the nose wheel: no point of it inside the wheel's tyre (its axle along the wheel's x)
+    const w = nose.rig!.wheels[0];
+    const c = W(w, new THREE.Vector3()), ax = W(w, new THREE.Vector3(1, 0, 0)).sub(c).normalize();
+    const R = nose.rig!.wheelR;
+    for (let s = 0; s <= 1; s += 0.05) {
+      const p = a.clone().lerp(b, s).sub(c);
+      const along = p.dot(ax), off = p.clone().addScaledVector(ax, -along).length();
+      assert.ok(!(Math.abs(along) < 0.1 && off < R + 0.01), `the rod runs through the nose wheel at ${gp.toFixed(2)}`);
+    }
+  }
+  assert.ok(seen > 5, 'the door was seen open');
 });

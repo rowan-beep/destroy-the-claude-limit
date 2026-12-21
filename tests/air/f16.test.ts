@@ -637,3 +637,64 @@ test('F-16C: a thin wedge stands between the belly and the intake, with daylight
   assert.ok(wall(-1.84) < 0.5, 'the body begins too far forward');
   near(wall(-1.76), 0.7, 0.04, 'the body behind its step');
 });
+
+test("F-16C: the doors' actuators and hinges, as on the model, stay on the door and the bay and clear of the wheels", async () => {
+  const visual = await import('../../src/aircraft/models/visual');
+  const common = await import('../../src/aircraft/models/common');
+  const { buildF16 } = await import('../../src/aircraft/models/f16');
+  const { Aircraft } = await import('../../src/aircraft/aircraft');
+  const ac = new Aircraft('F16C', 'blue', 'T');
+  const fm = ac.fm;
+  const t = new visual.AirframeVisual(ac);
+  common.takeMainWing();
+  buildF16(t);
+  t.wingSections = common.takeMainWing();
+  t.mergeStatic();
+  // (a copy, as in the game: the rods must be found and moved on the copy's own doors)
+  const v = t.cloneFor(ac);
+  fm.onGround = false;
+  const rods: THREE.Mesh[] = [];
+  v.body.traverse((o) => { if (o.userData.rodTo) rods.push(o as THREE.Mesh); });
+  assert.equal(rods.length, 3, 'an actuator on each main door and on the nose door, as on the model');
+  const doors = rods.map((r) => v.gear.find((g) => g.pivot === r.parent)!);
+  assert.ok(doors.every((d) => d && !d.rig && d.flush), 'each on a door cut from the skin');
+  assert.equal(doors.filter((d) => d.pivot.position.z > 0).length, 2, 'two on the main doors');
+  // the main doors' hinge tubes: down their whole hinge edge, along z
+  for (const d of doors.filter((g) => g.pivot.position.z > 0)) {
+    const dark = d.pivot.children.find((c) => ((c as THREE.Mesh).material as THREE.MeshStandardMaterial)?.color?.getHex() === 0x3a3d3f) as THREE.Mesh;
+    assert.ok(dark, 'a hinge on the main door');
+    dark.geometry.computeBoundingBox();
+    const b = dark.geometry.boundingBox!;
+    assert.ok(b.max.z - b.min.z > 1.5 && b.max.x - b.min.x < 0.08 && Math.abs(b.max.x + b.min.x) < 0.06, 'the hinge runs down the door\'s hinge line');
+  }
+  const W = (o: THREE.Object3D, p: THREE.Vector3) => v.body.worldToLocal(o.localToWorld(p.clone()));
+  const wheels = v.gear.filter((g) => g.rig).flatMap((g) => g.rig!.wheels.map((w) => ({ w, R: g.rig!.wheelR })));
+  let seen = 0;
+  for (let gp = 1; gp >= -0.001; gp -= 0.02) {
+    fm.gearPos = Math.max(0, gp);
+    for (let k = 0; k < 3; k++) v.update(0.05);
+    v.root.updateMatrixWorld(true);
+    rods.forEach((rod, i) => {
+      const door = doors[i];
+      if (!door.pivot.visible) return;
+      seen++;
+      // its ends: on the door's lugs and on the bay's bracket, whatever the door's angle
+      const a = W(rod, new THREE.Vector3(0, 0, 0)), b = W(rod, new THREE.Vector3(0, 1, 0));
+      const at = W(door.pivot, new THREE.Vector3(...(rod.userData.rodAt as [number, number, number])));
+      assert.ok(a.distanceTo(at) < 0.002, `an actuator leaves its lugs at ${gp.toFixed(2)}`);
+      assert.ok(b.distanceTo(new THREE.Vector3(...(rod.userData.rodTo as [number, number, number]))) < 0.002, `an actuator leaves its bracket at ${gp.toFixed(2)}`);
+      // clear of every wheel: no point of it inside a tyre
+      for (const [j, { w, R }] of wheels.entries()) {
+        const c = W(w, new THREE.Vector3()), ax = W(w, new THREE.Vector3(1, 0, 0)).sub(c).normalize();
+        for (let s = 0; s <= 1; s += 0.05) {
+          const p = a.clone().lerp(b, s).sub(c);
+          const along = p.dot(ax), off = p.clone().addScaledVector(ax, -along).length();
+          assert.ok(!(Math.abs(along) < 0.1 && off < R + 0.01), `actuator ${i} runs through wheel ${j} at ${gp.toFixed(2)}`);
+        }
+      }
+      // shut, it lies inside the jet: above the door's skin
+      if (gp < 0.01) assert.ok(Math.min(a.y, b.y) > -0.86 && Math.max(Math.abs(a.x), Math.abs(b.x)) < 0.66, 'a shut door\'s actuator pokes out');
+    });
+  }
+  assert.ok(seen > 15, 'the doors were seen open');
+});

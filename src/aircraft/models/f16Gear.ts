@@ -10,7 +10,7 @@ import * as THREE from 'three';
 import type { AirframeVisual, GearLeg } from './visual';
 import { P2, join, strip, lathe, rod, tube, roundBox } from './kit';
 import { partMaterials } from './parts';
-import { span } from './gear';
+import { span, doorRod } from './gear';
 
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 const D2R = Math.PI / 180;
@@ -150,6 +150,7 @@ function door(v: AirframeVisual, d: DoorSpec, mats: { paint: THREE.Material; inn
     const o = new THREE.Mesh(g.translate(-d.hinge.x, -d.hinge.y, -d.hinge.z), m);
     o.castShadow = o.receiveShadow = true;
     pivot.add(o);
+    return o;
   };
   const ribs: THREE.BufferGeometry[] = [];
   for (const z of d.across) {
@@ -166,7 +167,7 @@ function door(v: AirframeVisual, d: DoorSpec, mats: { paint: THREE.Material; inn
   for (let i = 0; i < bp.count; i++) bp.setXYZ(i, bp.getX(i) - bn.getX(i) * 0.004, bp.getY(i) - bn.getY(i) * 0.004, bp.getZ(i) - bn.getZ(i) * 0.004);
   add(back, mats.paint);
   if (ribs.length) add(join(ribs), mats.rib);
-  add(skin, mats.paint);
+  add(skin, mats.paint).userData.skin = true;
   const leg: GearLeg = { pivot, axis: V(0, 0, 1), retractDeg: -d.open, hideWhenUp: [], door: true, flush: true };
   v.gear.push(leg);
   return leg;
@@ -269,6 +270,43 @@ export function buildGear16(v: AirframeVisual, paint: THREE.Material, num: strin
   const bayMat = std(0x8d918c, 0.8, 0.05, { vertexColors: true, side: THREE.DoubleSide }), chrome = std(0xe2e6e9, 0.16, 0.95);
   const dark = std(0x33373a, 0.6, 0.4), hose = std(0x17191a, 0.7, 0.1);
   const legs = v.gear.filter((g) => g.rig);
+  const steel = std(0x8e9294, 0.45, 0.6), hingeDark = std(0x3a3d3f, 0.55, 0.5);
+  const onPivot = (leg: GearLeg, gs: THREE.BufferGeometry[], m: THREE.Material) => {
+    const o = new THREE.Mesh(join(gs.map((g) => strip(g))), m);
+    o.castShadow = true;
+    o.userData.detail = true;
+    leg.pivot.add(o);
+    return o;
+  };
+  /** the top of a door's inner face at (x, z), in the door's own frame (as built: shut, its hinge at 0) */
+  const faceY = (leg: GearLeg, x: number, z: number) => {
+    const m = new THREE.Mesh((leg.pivot.children[0] as THREE.Mesh).geometry, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }));
+    const hit = new THREE.Raycaster(V(x, 1, z), V(0, -1, 0)).intersectObject(m)[0];
+    if (!hit) throw new Error('f16Gear: no door at ' + x.toFixed(3) + ', ' + z.toFixed(3));
+    return hit.point.y;
+  };
+  /**
+   * A door's actuator, as the animated model has one on each main door and on the nose door: its cylinder hung from a
+   * bracket in the bay (P, body frame), its rod's eye on a pair of lugs on the door's inner face (Q, the shut door's
+   * frame). It stretches and turns to follow the door as it swings (gear.ts, doorRod).
+   */
+  const actuator = (leg: GearLeg, P: THREE.Vector3, Q: THREE.Vector3, r: number, bay: THREE.BufferGeometry[]) => {
+    const prof: P2[] = [[0, 0], [r * 0.55, 0], [r * 0.55, 0.42], [r, 0.45], [r, 0.9], [r * 0.75, 0.93], [r * 0.75, 1], [0, 1]];
+    const o = new THREE.Mesh(strip(new THREE.LatheGeometry(prof.map(([a, b]) => new THREE.Vector2(a, b)), 12)), steel);
+    o.castShadow = true;
+    o.userData.rodAt = Q.toArray();
+    o.userData.rodTo = P.toArray();
+    leg.pivot.add(o);
+    doorRod(o, leg.pivot);
+    // the lugs on the door and the pin through them (across the door, as the pin lies along its hinge)
+    onPivot(leg, [
+      ...[-0.014, 0.014].map((e) => new THREE.BoxGeometry(0.008, 0.05, 0.03).translate(Q.x + e, Q.y - 0.012, Q.z)),
+      new THREE.BoxGeometry(0.06, 0.006, 0.05).translate(Q.x, Q.y - 0.034, Q.z),
+      new THREE.CylinderGeometry(0.006, 0.006, 0.042, 8).rotateZ(Math.PI / 2).translate(Q.x, Q.y, Q.z),
+    ], steel);
+    // the bracket it hangs from
+    bay.push(strip(roundBox(0.06, 0.05, 0.05, 0.008).translate(P.x, P.y + 0.01, P.z)));
+  };
 
   // --- the main bays and their doors
   const Z0 = -0.28, Z1 = 1.42;
@@ -301,6 +339,23 @@ export function buildGear16(v: AirframeVisual, paint: THREE.Material, num: strin
     bits.push(strip(new THREE.CapsuleGeometry(0.07, 0.34, 4, 14).rotateX(Math.PI / 2).translate(s * 0.5, -0.24, 0.22)));
     for (const [x, y, z, w, h, l] of [[0.2, -0.27, 0.24, 0.12, 0.1, 0.16], [0.42, -0.2, 0.74, 0.16, 0.09, 0.18], [0.15, -0.62, 0.95, 0.07, 0.14, 0.2], [0.58, -0.3, 0.98, 0.08, 0.14, 0.16]]) bits.push(strip(roundBox(w, h, l, 0.012).translate(s * x, y, z)));
     bits.push(strip(roundBox(0.5, 0.07, 0.09, 0.012).translate(s * 0.37, -0.33, 1.36)), strip(roundBox(0.09, 0.2, 0.12, 0.02).translate(s * 0.1, -0.69, 1.344)), strip(roundBox(0.08, 0.14, 0.12, 0.02).translate(s * 0.135, -0.75, 0.52)));
+    // the door's hinge, as the model has it: one long tube down its outer edge, its knuckles in a row, on a leaf along
+    // the door's inner face; and its actuator at the bay's front, from a bracket high on the outer wall to the door
+    // near its inner edge. GUESS: sizes, and the actuator's ends: on the door, the model's point moved with its hinge onto
+    // ours (its hinge is 9 cm further out); in the bay, on the front wall, 5 cm higher and 7 cm further forward than the
+    // model's, so that the wheel clears it as it swings up past the bay's front (by 3 cm)
+    {
+      const dd = V(-s * 0.554, -0.426, 0).normalize(), n = V(-s * 0.609, 0.793, 0);
+      const u0 = Z0 + 0.04 - 0.57, u1 = Z1 - 0.04 - 0.57, k = Math.floor((u1 - u0) / 0.08), step = (u1 - u0) / k;
+      const g: THREE.BufferGeometry[] = [];
+      const leaf = dd.clone().multiplyScalar(0.03).addScaledVector(n, 0.006);
+      g.push(new THREE.BoxGeometry(0.05, 0.005, u1 - u0).rotateZ(Math.atan2(dd.y, dd.x)).translate(leaf.x, leaf.y, (u0 + u1) / 2));
+      const kn = dd.clone().multiplyScalar(0.012).addScaledVector(n, 0.02);
+      for (let j = 0; j < k; j++) g.push(new THREE.CylinderGeometry(0.013, 0.013, step - 0.012, 12).rotateX(Math.PI / 2).translate(kn.x, kn.y, u0 + step * (j + 0.5)));
+      onPivot(d, g, hingeDark);
+      const qx = s * 0.22 - d.pivot.position.x, qz = -0.18 - 0.57;
+      actuator(d, V(s * 0.56, -0.44, -0.25), V(qx, faceY(d, qx, qz) + 0.03, qz), 0.026, bits);
+    }
     const bay = v.addMesh(shade(join(bits), -0.66, -0.16), bayMat, v.body, false);
     d.hideWhenUp.push(bay);
   }
@@ -325,6 +380,12 @@ export function buildGear16(v: AirframeVisual, paint: THREE.Material, num: strin
     const bits: THREE.BufferGeometry[] = [strip(trough(sec, [nz0, -1.85, nz1 - 0.1, nz1]))];
     for (const z of [-2.3, -2.05, -1.8, -1.55, -1.3]) bits.push(frame(sec(z), z, 0.022, 0.014));
     for (const x of [-0.17, 0.05, 0.18]) bits.push(strip(tube([V(x, -0.765, nz0), V(x + 0.01, -0.76, -1.9), V(x, -0.72, nz1 - 0.02)], 0.009, 6, 12)));
+    // the door's actuator at the bay's front, from a bracket under the roof on the right to the door's left half; its
+    // hinges are with its arms (below). GUESS: as the main ones
+    {
+      const qx = -0.157 - nh.x, qz = -2.45 - nh.z;
+      actuator(nd, V(0.175, -0.776, -2.45), V(qx, faceY(nd, qx, qz) + 0.03, qz), 0.015, bits);
+    }
     nd.hideWhenUp.push(v.addMesh(shade(join(bits), -0.88, -0.66), bayMat, v.body, false));
   }
   // its number outside, and the lamps in a slim box on its front end
@@ -346,7 +407,7 @@ export function buildGear16(v: AirframeVisual, paint: THREE.Material, num: strin
   map.colorSpace = THREE.SRGBColorSpace;
   // (drawn on the shut door's underside: the digits' tops toward the hinge)
   // (a piece of the door's own skin, so that it lies on its curve)
-  const plate = cut((nd.pivot.children[nd.pivot.children.length - 1] as THREE.Mesh).geometry.clone(), [below(V(1, 0, 0), -0.175), below(V(-1, 0, 0), 0.395), below(V(0, 0, 1), -0.2), below(V(0, 0, -1), 0.64)])!;
+  const plate = cut((nd.pivot.children.find((c) => c.userData.skin) as THREE.Mesh).geometry.clone(), [below(V(1, 0, 0), -0.175), below(V(-1, 0, 0), 0.395), below(V(0, 0, 1), -0.2), below(V(0, 0, -1), 0.64)])!;
   const pp = plate.attributes.position as THREE.BufferAttribute, uv = new Float32Array(pp.count * 2);
   for (let i = 0; i < pp.count; i++) {
     uv.set([0.5 - (pp.getZ(i) + 0.42) / 0.44, 0.5 + (pp.getX(i) + 0.285) / 0.22], i * 2);
@@ -364,6 +425,14 @@ export function buildGear16(v: AirframeVisual, paint: THREE.Material, num: strin
     }
     // (its arms)
     for (const z of [-0.5, -0.05, 0.4]) box.push(strip(tube([V(0, 0.012, z), V(-0.03, 0.03, z), V(-0.075, 0.012, z)], 0.011, 8, 12)));
+    // (its hinges, as the model has them: where each arm meets the hinge line, a pair of lugs off a plate and the pin)
+    const hinge: THREE.BufferGeometry[] = [];
+    for (const z of [-0.5, -0.05, 0.4]) {
+      for (const e of [-0.022, 0.022]) hinge.push(new THREE.BoxGeometry(0.034, 0.036, 0.007).translate(-0.004, 0.02, z + e));
+      hinge.push(new THREE.BoxGeometry(0.05, 0.006, 0.07).translate(-0.012, 0.04, z));
+      hinge.push(new THREE.CylinderGeometry(0.007, 0.007, 0.06, 8).rotateX(Math.PI / 2).translate(0, 0.012, z));
+    }
+    onPivot(nd, hinge, steel);
     onDoor(join(box), white);
     onDoor(join(lens), pm.lens);
   }

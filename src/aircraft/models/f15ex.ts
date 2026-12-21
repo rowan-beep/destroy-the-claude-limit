@@ -16,6 +16,8 @@ import { intake, partMaterials, blade, probe, formationStrip } from './parts';
 import { nozzleF15EX } from './nozzles';
 import { paintDetails, buildDetails } from './f15exDetails';
 import { gearDoor, unitRod } from './gear';
+import { buildBays15, hingeDoors15, type BayDoors, type HingedDoor } from './f15exBays';
+import type { GearLeg } from './visual';
 import { buildCanopy, buildGearSet, wingPanels, finPanels, sectionsFromProfile } from './common';
 
 /** 12 points on a circle (bottom centre -> top centre, right half). */
@@ -2140,7 +2142,7 @@ export function buildF15EX(v: AirframeVisual): void {
   // --- landing gear ----------------------------------------------------------------------
   // Where it stands: on a side photo of an F-15EX taxiing (Guam, 2025; nose to tail 19.43 m) the wheels are 6.5 m and
   // 11.95 m behind the nose's tip, and the 3D model agrees within 2 cm. The legs hang straight down.
-  const noseTop = new THREE.Vector3(0, -0.5, -3.43);
+  const noseTop = new THREE.Vector3(0, -0.47, -3.43);
   // the gear doors are white inside; the nose gear's door carries the jet's last four digits in black
   // (the ground photos)
   const c = document.createElement('canvas');
@@ -2162,15 +2164,79 @@ export function buildF15EX(v: AirframeVisual): void {
   // landing and taxi lights one above the other, its wheel on a half fork; heavy painted main legs
   buildGearSet(v, {
     nose: { top: noseTop, axle: new THREE.Vector3(0, -2.05 + 0.28, -3.35), r: 0.28, w: 0.2, twin: false, retract: 'forward', doors: false, panel: { w: 0.38, h: 0.7 }, fork: 'half' },
-    mains: { top: new THREE.Vector3(1.2, -0.72, 2.08), axle: new THREE.Vector3(1.42, -2.05 + 0.457, 2.1), r: 0.457, w: 0.28, retract: 'forward', outboard: 0.03, heavy: true, twist: 90, inboard: 24, doors: false },
+    mains: { top: new THREE.Vector3(1.155, -0.612, 2.105), axle: new THREE.Vector3(1.42, -2.05 + 0.457, 2.1), r: 0.457, w: 0.28, retract: 'forward', outboard: 0.03, heavy: true, twist: 90, doors: false },
     lead: true,
     doorColor: '#7e8b96',
     strutColor: '#a4a9ad',
   });
+  // How they fold, as on the animated 3D model (its legs' and wheels' own movement, read off it frame by frame and
+  // turned into this jet's axes). Its body stands about 25 cm higher on its gear than this one, which has the real jet's
+  // 5.63 m, so the legs keep their length here and the pins sit where the shorter legs still fold away inside the skin:
+  // the mains' 10 cm higher than on the model and the nose leg's 3 cm (GUESS: both, from clearances, not measured).
+  // - each main leg swings forward, in and up through 90.3 degrees about one pin whose outboard end sits 12 degrees
+  //   higher and 12 degrees further forward than its inboard end (the model has 11 and 12: one more here keeps the
+  //   wheel 3 cm off the outer door as it goes up past it), and as it goes its wheel turns a quarter turn on the leg, in step
+  //   with the swing, so it lies flat in the bay with its outer face up (no turning in first, no rising into the bay);
+  // - the nose leg swings straight forward about a level pin across the jet, its wheel straight: 102 degrees here, as
+  //   against the model's 99.1, so that its shorter leg still lifts the wheel 5 cm clear of the shut doors.
+  for (const leg of v.gear) {
+    const r = leg.rig;
+    if (!r) continue;
+    const side = Math.sign(r.hinge.x);
+    if (side) {
+      leg.axis.set(0.958, side * 0.21, -side * 0.215).normalize();
+      leg.retractDeg = 90.3;
+      leg.inboard = 0;
+    } else {
+      leg.axis.set(1, 0, 0);
+      leg.retractDeg = 102;
+    }
+    r.stow = 0;
+  }
+  // The main wheels' hubs, as on the animated 3D model: a white cast wheel, its outer face a flat plate with ten egg-shaped
+  // holes (long way out from the centre, every 36 degrees) and a ring of 18 bolts inside the rim, a large dark cap with six
+  // bolts in the middle; dark behind the holes. (Sizes measured off the model's wheel face, as
+  // fractions of the hub's radius.)
+  {
+    const pmH = partMaterials().hub;
+    const capMat = new THREE.MeshStandardMaterial({ color: 0x8b8e91, roughness: 0.45, metalness: 0.5 });
+    const darkMat = new THREE.MeshStandardMaterial({ color: 0x4a4c4e, roughness: 0.6, metalness: 0.3, side: THREE.DoubleSide });
+    const holeMat = new THREE.MeshStandardMaterial({ color: 0x161718, roughness: 0.9, side: THREE.DoubleSide });
+    for (const leg of v.gear) {
+      const r = leg.rig, s = Math.sign(r?.hinge.x ?? 0);
+      if (!r || !s) continue;
+      const w = r.wheels[0], R = 0.457 * 0.6, hw = 0.14, face = hw * 0.55, t = 0.012;
+      const old = w.children.find((c) => (c as THREE.Mesh).material === pmH);
+      if (old) w.remove(old);
+      const shape = new THREE.Shape().absarc(0, 0, R * 0.92, 0, Math.PI * 2, false);
+      for (let k = 0; k < 10; k++) {
+        const a = (k / 10) * Math.PI * 2 + Math.PI / 2;
+        shape.holes.push(new THREE.Path().absellipse(Math.cos(a) * R * 0.6, Math.sin(a) * R * 0.6, R * 0.14, R * 0.11, 0, Math.PI * 2, false, a));
+      }
+      const plate = new THREE.ExtrudeGeometry(shape, { depth: t, bevelEnabled: false, curveSegments: 10 }).rotateY(Math.PI / 2).translate(s > 0 ? face : -face - t, 0, 0);
+      const band = lathe([[R * 0.86, -hw * 0.8], [R, -hw * 0.84], [R, hw * 0.84], [R * 0.86, hw * 0.8]], 40).rotateY(Math.PI / 2);
+      const lip = lathe([[R * 0.9, 0], [R * 1.0, 0.004], [R * 1.0, t + 0.004], [R * 0.9, t]], 40).rotateY(Math.PI / 2).translate(s > 0 ? face : -face - t, 0, 0);
+      const bolts: THREE.BufferGeometry[] = [];
+      const bolt = (rad: number, a: number, rr: number, up = 0) =>
+        bolts.push(new THREE.CylinderGeometry(rr, rr, 0.012, 8).rotateZ(Math.PI / 2).translate(s * (face + t + 0.004 + up), Math.cos(a) * rad, Math.sin(a) * rad));
+      for (let k = 0; k < 18; k++) bolt(R * 0.82, (k / 18) * Math.PI * 2, R * 0.04);
+      for (let k = 0; k < 6; k++) bolt(R * 0.29, (k / 6) * Math.PI * 2 + 0.3, R * 0.025, 0.012);
+      const cap = lathe([[0.001, 0.03], [R * 0.24, 0.026], [R * 0.34, 0.01], [R * 0.36, 0]], 28).rotateY((s * Math.PI) / 2);
+      cap.translate(s * (face + t), 0, 0);
+      // the dark well behind the plate, seen through the holes
+      const well = new THREE.CircleGeometry(R * 0.86, 32).rotateY((s * Math.PI) / 2).translate(s * (face - 0.03), 0, 0);
+      for (const [g, m] of [[join([strip(plate), strip(band), strip(lip)]), white], [join(bolts.map(strip)), capMat], [strip(cap), darkMat], [strip(well), holeMat]] as [THREE.BufferGeometry, THREE.Material][]) {
+        const mesh = new THREE.Mesh(g, m);
+        mesh.castShadow = mesh.receiveShadow = true;
+        w.add(mesh);
+      }
+    }
+  }
   // Its doors. The big ones ahead of each leg open for the wheel to pass and shut again behind it, so a jet on the
   // ground or on approach shows only two kinds: the one behind the nose leg, leaning back, and the one hanging
   // inboard of each main leg, ribbed white toward the wheel, its lower edge cut to a point (photos at Guam and
   // Portland; hinges and angles off the 3D model).
+  let bayDoors: BayDoors | null = null;
   {
     const doorMat = new THREE.MeshStandardMaterial({ color: '#7e8b96', roughness: 0.6, metalness: 0.2 });
     const digits = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.62, metalness: 0.05 });
@@ -2178,18 +2244,34 @@ export function buildF15EX(v: AirframeVisual): void {
     const at = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
     const rect = (l: number, h: number): P2[] => [[-l / 2, 0], [-l / 2, h], [l / 2, h], [l / 2, 0]];
     // nose: the leg's door (GUESS: that this is the one carrying the number), and the bay's
-    gearDoor(v, { hinge: at(0, -0.57, -3.22), along: 'x', outline: rect(0.36, 0.8), tip: -17, shut: 106, motion: 'leg', mat: doorMat, inner: { mat: digits, facing: -1 }, well: [0, -0.602, -3.62, 0.3, 0.75] });
-    gearDoor(v, { hinge: at(-0.2, -0.56, -4.8), along: 'z', outline: rect(1.6, 0.4), shut: 84, motion: 'cycle', mat: doorMat, inner: { mat: white, facing: 1 }, well: [0, -0.602, -4.8, 0.3, 1.55] });
+    gearDoor(v, { hinge: at(0, -0.57, -3.22), along: 'x', outline: rect(0.36, 0.8), tip: -17, shut: 106, motion: 'leg', mat: doorMat, inner: { mat: digits, facing: -1 } });
+    const noseLeg = v.gear[v.gear.length - 1];
+    // (each door's hinges, as the model has them: see hingeDoors15)
+    const hinged: HingedDoor[] = [{ door: noseLeg, along: 'x', tip: -17, facing: -1, u0: -0.18, u1: 0.18, kind: 'lugs' }];
+    gearDoor(v, { hinge: at(-0.2, -0.56, -4.8), along: 'z', outline: rect(1.6, 0.4), shut: 84, motion: 'cycle', mat: doorMat, inner: { mat: white, facing: 1 } });
+    const noseBay = v.gear[v.gear.length - 1];
+    hinged.push({ door: noseBay, along: 'z', tip: 0, facing: 1, u0: -0.8, u1: 0.8, kind: 'lugs' });
+    const mainLeg: GearLeg[] = [], mainBay: GearLeg[] = [];
     for (const sx of [-1, 1]) {
       // main: the leg's own door, the outer bay door and the inner one (the bay's front edge, z 0.225, lies behind
       // the pods' tails; the 0.91 m wheel folds in between the two bay doors with 4 cm or more to spare all round)
-      gearDoor(v, { hinge: at(sx * 0.79, -0.845, 2.1), along: 'z', outline: [[-0.47, 0], [-0.45, 0.5], [-0.1, 0.74], [0.16, 0.74], [0.47, 0.56], [0.47, 0]], shut: 88 * sx, motion: 'last', mat: doorMat, inner: { mat: white, facing: sx }, ribs: ribMat, well: [sx * 1.1, -0.862, 2.1, 0.54, 0.9] });
-      gearDoor(v, { hinge: at(sx * 1.42, -0.825, 0.915), along: 'z', outline: rect(1.38, 0.46), tip: 30 * sx, shut: -118 * sx, motion: 'cycle', mat: doorMat, inner: { mat: white, facing: -sx }, well: [sx * 1, -0.862, 0.915, 0.8, 1.33] });
+      gearDoor(v, { hinge: at(sx * 0.79, -0.845, 2.1), along: 'z', outline: [[-0.47, 0], [-0.45, 0.5], [-0.1, 0.74], [0.16, 0.74], [0.47, 0.56], [0.47, 0]], shut: 88 * sx, motion: 'last', mat: doorMat, inner: { mat: white, facing: sx }, ribs: ribMat });
+      mainLeg.push(v.gear[v.gear.length - 1]);
+      hinged.push({ door: mainLeg[mainLeg.length - 1], along: 'z', tip: 0, facing: sx, u0: -0.47, u1: 0.47, kind: 'lugs' });
+      gearDoor(v, { hinge: at(sx * 1.42, -0.825, 0.915), along: 'z', outline: rect(1.38, 0.46), tip: 30 * sx, shut: -118 * sx, motion: 'cycle', mat: doorMat, inner: { mat: white, facing: -sx } });
+      mainBay.push(v.gear[v.gear.length - 1]);
+      hinged.push({ door: mainBay[mainBay.length - 1], along: 'z', tip: 30 * sx, facing: -sx, u0: -0.69, u1: 0.69, kind: 'rail' });
       gearDoor(v, { hinge: at(sx * 0.36, -0.76, 0.915), along: 'z', outline: rect(1.38, 0.44), tip: 12 * sx, shut: 78 * sx, motion: 'cycle', mat: doorMat, inner: { mat: white, facing: sx } });
+      hinged.push({ door: v.gear[v.gear.length - 1], along: 'z', tip: 12 * sx, facing: sx, u0: -0.69, u1: 0.69, kind: 'rail' });
     }
+    hingeDoors15(hinged);
+    bayDoors = { noseLeg, noseBay, mainLeg: [mainLeg[0], mainLeg[1]], mainBay: [mainBay[0], mainBay[1]] };
   }
 
   // nothing but the duct between an intake's mouth and its fan
   clearDucts(v.body, ductParts);
   tiltIntakes(v, ductParts);
+  // the bays behind the gear doors, and the openings cut in the skin under them (see f15exBays.ts; after the ducts are
+  // cleared, which would take the bays' roofs, just under the ducts, for something in them)
+  if (bayDoors) buildBays15(v, bayDoors);
 }

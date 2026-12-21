@@ -39,6 +39,18 @@ const note = (h: string, ...d: string[]): Note => ({ h, d });
 
 export const RELEASES: Release[] = [
   {
+    version: '7.25.0',
+    date: '2026-12-21',
+    air: {
+      title: 'Landing gear bays: F-15EX and F-16C',
+      notes: [
+        improved('F-15EX: landing gear and wheel bays', 'The F-15EX\'s landing gear and wheel bays now fold and look as on the real jet: doors on their hinges, actuators and door rods that turn and stretch as the doors swing.'),
+        improved('F-16C: bay details', 'The F-16C\'s main doors hang on long hinge tubes down their outer edges, and the nose door has its hinge lugs and pins. Each door has an actuator, a cylinder and a rod that turns and stretches as the door swings.'),
+        fixed('F-15EX: nose bay door rod', 'The rod on the nose bay door was drawn as a stretched copy of the lugs beside it. It is now a proper rod.'),
+      ],
+    },
+  },
+  {
     version: '7.24.1',
     date: '2026-12-21',
     air: {

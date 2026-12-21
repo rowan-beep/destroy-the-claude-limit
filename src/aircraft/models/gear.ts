@@ -212,6 +212,17 @@ function knee(a: THREE.Vector3, b: THREE.Vector3, l1: number, l2: number, pole: 
   return out.copy(a).addScaledVector(dir, x).addScaledVector(pl, h);
 }
 /** Lay a unit +y object from a to b. */
+/**
+ * A rod on a door (a child of the door's pivot, drawn one unit long up its y): userData.rodAt is its end on the door
+ * (the pivot's frame), userData.rodTo its other end, fixed in the body frame. Off for jets without such rods.
+ */
+export function doorRod(o: THREE.Object3D, pivot: THREE.Object3D): void {
+  const a = o.userData.rodAt as number[], b = o.userData.rodTo as number[];
+  _rb.set(b[0], b[1], b[2]).sub(pivot.position).applyQuaternion(_rq.copy(pivot.quaternion).invert());
+  span(o, _ra.set(a[0], a[1], a[2]), _rb);
+}
+const _ra = new THREE.Vector3(), _rb = new THREE.Vector3(), _rq = new THREE.Quaternion();
+
 export function span(o: THREE.Object3D, a: THREE.Vector3, b: THREE.Vector3): void {
   _d.subVectors(b, a);
   const len = _d.length();
@@ -760,6 +771,8 @@ export function updateSkinDoors(gear: GearLeg[], gearPos: number): void {
   for (const g of gear) if (g.flush) {
     g.pivot.visible = true;
     g.pivot.quaternion.setFromAxisAngle(g.axis, -open * g.retractDeg * (Math.PI / 180));
+    // (its rods too, as updateGear's were for the door's old turn)
+    for (const c of g.pivot.children) if (c.userData.rodTo) doorRod(c, g.pivot);
   }
 }
 
@@ -821,7 +834,12 @@ export function updateGear(gear: GearLeg[], st: GearState, mo: GearMotion): void
     // (a leg that folds inboard as well: turned in early on, so its wheel passes between the bay's doors)
     if (g.inboard) g.pivot.quaternion.copy(swing.premultiply(_qt.setFromAxisAngle(UP, g.inboard * smooth(0, 0.2, k))));
     if (g.twist && r) g.pivot.quaternion.multiply(_qt.setFromAxisAngle(r.dir, g.twist * k));
-    if (!r) continue;
+    if (!r) {
+      // a door's rods, from the bay to the door as it swings (see doorRod)
+      // (always: a door swings at any distance, and its rod must stay on it)
+      for (const c of g.pivot.children) if (c.userData.rodTo) doorRod(c, g.pivot);
+      continue;
+    }
     // over the last part of its swing the leg rises into its bay
     g.pivot.position.copy(r.hinge);
     g.pivot.position.y += r.stow * smooth(0.55, 1, k);
