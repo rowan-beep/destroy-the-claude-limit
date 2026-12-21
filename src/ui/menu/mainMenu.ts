@@ -619,7 +619,8 @@ export class MainMenu {
             img.classList.add('in');
           }
         }
-        pump();
+        // (a breather after each: a portrait means building the jet, and a click must not wait for them all)
+        setTimeout(pump, 60);
       });
     };
     pump();

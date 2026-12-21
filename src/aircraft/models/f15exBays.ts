@@ -45,14 +45,20 @@ function cut(g: THREE.BufferGeometry, planes: Plane[]): THREE.BufferGeometry | n
     for (let i = 1; i + 1 < poly.length; i++) to.push(poly[0], poly[i], poly[i + 1]);
   };
   let hit = false;
+  // (most of the skin is nowhere near: which planes each corner is outside of, one bit each, worked out once a corner;
+  // a triangle with all three outside one plane is left alone)
+  const off = new Uint8Array(attrs[at].count);
+  for (let i = 0; i < off.length; i++) {
+    const x = attrs[at].getX(i), y = attrs[at].getY(i), z = attrs[at].getZ(i);
+    for (let k = 0; k < planes.length; k++) if (x * planes[k].n.x + y * planes[k].n.y + z * planes[k].n.z >= planes[k].d) off[i] |= 1 << k;
+  }
   for (let i = 0; i < n; i += 3) {
-    const ids = [ix(i), ix(i + 1), ix(i + 2)];
-    // (most of the skin is nowhere near)
-    const P = ids.map((q) => [attrs[at].getX(q), attrs[at].getY(q), attrs[at].getZ(q)]);
-    if (planes.some((p) => P.every((q) => q[0] * p.n.x + q[1] * p.n.y + q[2] * p.n.z >= p.d))) {
-      keep.push(...ids);
+    const i0 = ix(i), i1 = ix(i + 1), i2 = ix(i + 2);
+    if (off[i0] & off[i1] & off[i2]) {
+      keep.push(i0, i1, i2);
       continue;
     }
+    const ids = [i0, i1, i2];
     hit = true;
     let poly = ids.map(row);
     for (const p of planes) {
@@ -116,6 +122,86 @@ export class ShutOnly extends THREE.Group {
     super.copy(src, recursive);
     if (src instanceof ShutOnly) this.shown = src.shown;
     return this;
+  }
+}
+
+/**
+ * Rays straight up or down through meshes that all stand in one frame, fast. Each mesh's triangles are sorted once onto a
+ * grid in plan, and a ray is tested (by three.js itself, so with the very same result) only against those over its cell.
+ * Testing every ray against the whole jet, some 900 rays on 800 000 triangles, took 10 s each time the jet was built.
+ */
+export class PlanProbe {
+  /** cell size (m) */
+  private static readonly CELL = 0.1;
+  /** each mesh's stand-ins, one a cell: the mesh with only the triangles over that cell */
+  private bins = new Map<THREE.Mesh, Map<number, THREE.Mesh>>();
+
+  /** only rays in x0..x1, z0..z1 (the meshes' own frame) may be asked for */
+  constructor(private meshes: THREE.Mesh[], private x0: number, private x1: number, private z0: number, private z1: number) {}
+
+  private key(x: number, z: number): number {
+    const c = PlanProbe.CELL;
+    return Math.floor((x - this.x0) / c) * 4096 + Math.floor((z - this.z0) / c);
+  }
+
+  private bin(m: THREE.Mesh): Map<number, THREE.Mesh> {
+    const g = m.geometry, c = PlanProbe.CELL, pad = 1e-5;
+    const n = g.index ? g.index.count : g.attributes.position.count;
+    const lists = new Map<number, number[]>();
+    const p = new THREE.Vector3();
+    // (each corner as a ray test sees it: moved by its morph targets)
+    const count = g.attributes.position.count, px = new Float64Array(count), pz = new Float64Array(count);
+    for (let i = 0; i < count; i++) {
+      m.getVertexPosition(i, p);
+      px[i] = p.x;
+      pz[i] = p.z;
+    }
+    for (let i = 0; i + 2 < n; i += 3) {
+      const a = g.index ? g.index.getX(i) : i, b = g.index ? g.index.getX(i + 1) : i + 1, d = g.index ? g.index.getX(i + 2) : i + 2;
+      const xa = Math.max(this.x0, Math.min(px[a], px[b], px[d]) - pad), xb = Math.min(this.x1, Math.max(px[a], px[b], px[d]) + pad);
+      if (!(xa <= xb)) continue;
+      const za = Math.max(this.z0, Math.min(pz[a], pz[b], pz[d]) - pad), zb = Math.min(this.z1, Math.max(pz[a], pz[b], pz[d]) + pad);
+      if (!(za <= zb)) continue;
+      const j1 = Math.floor((xb - this.x0) / c), k1 = Math.floor((zb - this.z0) / c);
+      for (let j = Math.floor((xa - this.x0) / c); j <= j1; j++) for (let k = Math.floor((za - this.z0) / c); k <= k1; k++) {
+        const q = j * 4096 + k, l = lists.get(q);
+        if (l) l.push(a, b, d);
+        else lists.set(q, [a, b, d]);
+      }
+    }
+    const out = new Map<number, THREE.Mesh>();
+    if (g.boundingSphere === null) g.computeBoundingSphere();
+    for (const [q, l] of lists) {
+      const h = new THREE.BufferGeometry();
+      h.setAttribute('position', g.attributes.position);
+      h.morphAttributes = g.morphAttributes;
+      h.morphTargetsRelative = g.morphTargetsRelative;
+      h.setIndex(l);
+      h.boundingSphere = g.boundingSphere;
+      h.boundingBox = g.boundingBox;
+      const o = new THREE.Mesh(h, Array.isArray(m.material) ? m.material[g.groups[0]?.materialIndex ?? 0] : m.material);
+      o.morphTargetInfluences = m.morphTargetInfluences;
+      o.matrixWorld = m.matrixWorld;
+      out.set(q, o);
+    }
+    return out;
+  }
+
+  /** what `ray` (vertical in the meshes' frame, at x, z there) hits, nearest first */
+  hits(ray: THREE.Raycaster, x: number, z: number): THREE.Intersection[] {
+    const q = this.key(x, z), near: THREE.Mesh[] = [];
+    for (const m of this.meshes) {
+      let b = this.bins.get(m);
+      if (!b) this.bins.set(m, (b = this.bin(m)));
+      const o = b.get(q);
+      if (o) near.push(o);
+    }
+    return ray.intersectObjects(near, false);
+  }
+
+  /** a mesh's geometry has changed: sort it again before the next ray */
+  changed(m: THREE.Mesh): void {
+    this.bins.delete(m);
   }
 }
 
@@ -223,12 +309,13 @@ export function buildBays15(v: AirframeVisual, doors: BayDoors): void {
 
   // heights by ray: the belly's skin at (x, z), and the first thing above `from` (the duct's floor), in the body frame
   const ray = new THREE.Raycaster();
+  const probe = new PlanProbe(solid, -1.5, 1.5, -5.7, 2.7);
   const W = v.body.matrixWorld;
   const up = V(0, 1, 0).transformDirection(W);
   const hits = (x: number, z: number, from: number) => {
     ray.set(V(x, from, z).applyMatrix4(W), up);
     ray.far = 2.5;
-    return ray.intersectObjects(solid, false).map((h) => h.point.clone().applyMatrix4(inv).y);
+    return probe.hits(ray, x, z).map((h) => h.point.clone().applyMatrix4(inv).y);
   };
   const skinY = (x: number, z: number) => hits(x, z, -1.4)[0] ?? -0.84;
   // (from above the trunks' lower skins, a few cm over the belly: the first thing then is the duct's floor)
@@ -240,6 +327,7 @@ export function buildBays15(v: AirframeVisual, doors: BayDoors): void {
     for (const m of skins) {
       const piece = cut(m.geometry, planes);
       if (!piece) continue;
+      probe.changed(m);
       piece.computeBoundingSphere();
       const p = new THREE.Mesh(piece, m.material);
       // (a piece of the intake's skin, which tilts by morphing: it tilts with it)

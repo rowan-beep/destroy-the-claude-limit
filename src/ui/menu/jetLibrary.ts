@@ -204,7 +204,8 @@ export class JetLibrary {
         }
         if (t === this.focus) this.renderHero();
       }
-      this.pumpThumbs();
+      // (a breather after each: a portrait means building the jet, and a click must not wait for them all)
+      setTimeout(() => this.pumpThumbs(), 60);
     });
   }
 

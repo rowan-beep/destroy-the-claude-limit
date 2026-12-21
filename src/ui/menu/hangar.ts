@@ -498,11 +498,14 @@ export class Hangar {
 }
 
 // Portraits are kept between visits (building one means building the whole
-// jet), keyed by game version so a model change redraws them.
+// jet), keyed by the models' own code (vite.config.ts) so a model change redraws
+// them and any other release does not.
+declare const __MODEL_KEY__: string | undefined;
+const THUMB_KEY = typeof __MODEL_KEY__ === 'string' ? __MODEL_KEY__ : VERSION;
 const THUMB_PREFIX = 'triad.thumb.';
 function storedThumb(key: string): string | null {
   try {
-    return localStorage.getItem(THUMB_PREFIX + VERSION + ':' + key);
+    return localStorage.getItem(THUMB_PREFIX + THUMB_KEY + ':' + key);
   } catch {
     return null;
   }
@@ -513,10 +516,10 @@ function storeThumb(key: string, url: string): void {
     for (let i = localStorage.length - 1; i >= 0; i--) {
       const k = localStorage.key(i);
       // (and this jet's portrait in an older paint job)
-      const jet = THUMB_PREFIX + VERSION + ':' + key.slice(0, key.indexOf(':', key.indexOf(':') + 1) + 1);
-      if (k?.startsWith(THUMB_PREFIX) && (!k.startsWith(THUMB_PREFIX + VERSION + ':') || k.startsWith(jet))) localStorage.removeItem(k);
+      const jet = THUMB_PREFIX + THUMB_KEY + ':' + key.slice(0, key.indexOf(':', key.indexOf(':') + 1) + 1);
+      if (k?.startsWith(THUMB_PREFIX) && (!k.startsWith(THUMB_PREFIX + THUMB_KEY + ':') || k.startsWith(jet))) localStorage.removeItem(k);
     }
-    localStorage.setItem(THUMB_PREFIX + VERSION + ':' + key, url);
+    localStorage.setItem(THUMB_PREFIX + THUMB_KEY + ':' + key, url);
   } catch {
     /* storage full or blocked: they are simply redrawn next time */
   }

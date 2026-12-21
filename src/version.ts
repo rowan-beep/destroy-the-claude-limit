@@ -39,6 +39,17 @@ const note = (h: string, ...d: string[]): Note => ({ h, d });
 
 export const RELEASES: Release[] = [
   {
+    version: '7.25.1',
+    date: '2026-12-22',
+    air: {
+      title: 'Much faster loading',
+      notes: [
+        fixed('The F-15EX no longer freezes the game', 'Since 7.25.0, building the F-15EX could freeze the game for 13 seconds or more, each time: opening the game, switching to it in the hangar, drawing its picture and starting a flight. It is now about six times faster, and looks exactly the same.'),
+        improved('The hangar opens faster after an update', 'The hangar keeps its pictures of the jets when an update has not changed the jets, instead of drawing them all again, and it answers your clicks while it draws them.'),
+      ],
+    },
+  },
+  {
     version: '7.25.0',
     date: '2026-12-21',
     air: {
