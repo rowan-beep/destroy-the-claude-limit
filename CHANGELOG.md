@@ -3,6 +3,13 @@
 Every update gets a version number and notes here. The game shows the same
 notes under **NOTES** in the menu.
 
+## v7.25.2 (2026-12-22)
+
+### Air Combat: Flaps droop on the F-35A too
+
+- **Fixed: F-35A leading-edge flaps**
+  - The F-35A's leading-edge flaps still swung up after the last update. They now droop down, like on every other jet with them.
+
 ## v7.25.1 (2026-12-22)
 
 ### Air Combat: Much faster loading

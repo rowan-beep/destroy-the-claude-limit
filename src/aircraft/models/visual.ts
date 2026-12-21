@@ -425,6 +425,9 @@ export class AirframeVisual {
     m.receiveShadow = true;
     pivot.add(m);
     const s: ControlSurface = { pivot, axis: axis.clone().normalize(), kind, side, maxDeg, current: 0 };
+    // a leading-edge flap only ever droops: a positive command lowers its front edge (the way round whose axis
+    // points to -x), whichever way the model gave its hinge
+    if (kind === 'lef' && s.axis.x > 0) s.axis.negate();
     this.surfaces.push(s);
     return s;
   }

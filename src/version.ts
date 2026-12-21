@@ -39,6 +39,16 @@ const note = (h: string, ...d: string[]): Note => ({ h, d });
 
 export const RELEASES: Release[] = [
   {
+    version: '7.25.2',
+    date: '2026-12-22',
+    air: {
+      title: 'Flaps droop on the F-35A too',
+      notes: [
+        fixed('F-35A leading-edge flaps', 'The F-35A\'s leading-edge flaps still swung up after the last update. They now droop down, like on every other jet with them.'),
+      ],
+    },
+  },
+  {
     version: '7.25.1',
     date: '2026-12-22',
     air: {
