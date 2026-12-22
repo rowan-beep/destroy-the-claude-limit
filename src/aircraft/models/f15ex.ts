@@ -16,9 +16,10 @@ import { intake, partMaterials, blade, probe, formationStrip } from './parts';
 import { nozzleF15EX } from './nozzles';
 import { paintDetails, buildDetails } from './f15exDetails';
 import { gearDoor, unitRod } from './gear';
-import { buildBays15, hingeDoors15, type BayDoors, type HingedDoor } from './f15exBays';
+import { buildBays15, hangDoor, DOORS15, type BayDoors, type DoorDef } from './f15exBays';
+import { buildLegs15 } from './f15exGear';
 import type { GearLeg } from './visual';
-import { buildCanopy, buildGearSet, wingPanels, finPanels, sectionsFromProfile } from './common';
+import { buildCanopy, wingPanels, finPanels, sectionsFromProfile } from './common';
 
 /** 12 points on a circle (bottom centre -> top centre, right half). */
 function circ(R: number, yc: number, sx = 1): P2[] {
@@ -503,15 +504,18 @@ const CFT_TOP = curve([[-2.87, 0.3], [-2.4, 0.31], [0, 0.31], [1, 0.26], [3.4, 0
 const CFT_WALL = curve([[-2.87, 1.44], [-1.9, 1.43], [3.5, 1.42], [5.2, 1.22], [7.1, 1.2]]);
 /** its lower corner: a big soft round at the front, tighter aft (the 3D model) */
 const CFT_R = curve([[-2.87, 0.36], [-1.5, 0.32], [-0.8, 0.28], [1, 0.26], [4, 0.25], [5, 0.19], [5.7, 0.14], [7.1, 0.11]]);
+const CFT_RV = curve([[-2.87, 1.4], [-2.2, 1.4], [-1.9, 1.32], [-1.5, 1.12], [-1.2, 1], [7.1, 1]]);
 /** the tank's section at z (CCW): the flat bottom, the rounded lower corner, the side, the top back to the wall */
 function cftSection(z: number): P2[] {
   const xw = CFT_WALL(z), xo = CFT_X(z), yb = CFT_BOT(z), yt = Math.max(CFT_TOP(z), yb + 0.01);
   const h = yt - yb, w = xo - xw;
   const r = Math.max(0.002, Math.min(CFT_R(z), w * 0.54, h * 0.45));
   const lean = 0.09 * Math.min(1, h);
+  // (the nose's corner is taller than it is wide)
+  const rv = r * CFT_RV(z);
   return [
-    [xw, yb + 0.002], [xo - 1.8 * r, yb], [xo - 0.95 * r, yb + 0.08 * r], [xo - 0.38 * r, yb + 0.42 * r], [xo - 0.08 * r, yb + 1.05 * r],
-    [xo, yb + Math.max(0.5 * h, 1.15 * r)], [xo - lean * 0.45, yb + 0.8 * h], [xo - lean, yt], [xw, yt - 0.001],
+    [xw, yb + 0.002], [xo - 1.8 * r, yb], [xo - 0.95 * r, yb + 0.08 * rv], [xo - 0.38 * r, yb + 0.42 * rv], [xo - 0.08 * r, yb + 1.05 * rv],
+    [xo, yb + Math.max(0.5 * h, 1.15 * rv)], [xo - lean * 0.45, yb + 0.8 * h], [xo - lean, yt], [xw, yt - 0.001],
   ];
 }
 /** samples per segment of cftSection's loop */
@@ -675,22 +679,24 @@ const BODY = keyedProfile([
   { z: -0.3, pts: [[0, -0.589], [0.3, -0.586], [0.56, -0.745], [1.003, -0.74], [1.18, -0.405], [1.221, -0.094], [1.223, 0.202], [1.16, 0.59], [1.1, 0.615], [0.96, 0.631], [0.64, 0.641], [0.545, 0.653], [0.477, 0.677], [0.42, 0.711], [0.345, 0.773], [0.25, 0.833], [0.14, 0.87], [0, 0.885]] },
   // the body takes over the intake trunks (wrapping their top corner clear of it); the deck runs on to the engine
   // bays and the spine falls away to the tail
-  { z: 0.4, pts: [[0, -0.587], [0.23, -0.592], [0.5, -0.79], [1.5, -0.83], [1.86, -0.74], [1.95, -0.44], [1.93, -0.1], [1.95, 0.36], [1.87, 0.5], [1.6, 0.59], [1.12, 0.615], [0.7, 0.62], [0.545, 0.637], [0.455, 0.656], [0.36, 0.693], [0.255, 0.74], [0.14, 0.783], [0, 0.8]] },
-  { z: 1.5, pts: [[0, -0.586], [0.2, -0.597], [0.43, -0.8], [1.49, -0.825], [1.849, -0.717], [1.939, -0.432], [1.93, -0.108], [1.95, 0.35], [1.89, 0.505], [1.6, 0.568], [1.12, 0.577], [0.7, 0.58], [0.54, 0.588], [0.44, 0.598], [0.33, 0.613], [0.22, 0.638], [0.11, 0.664], [0, 0.684]] },
+  { z: 0.4, pts: [[0, -0.587], [0.27, -0.592], [0.5, -0.808], [1.32, -0.814], [1.86, -0.74], [1.95, -0.44], [1.93, -0.1], [1.95, 0.36], [1.87, 0.5], [1.6, 0.59], [1.12, 0.615], [0.7, 0.62], [0.545, 0.637], [0.455, 0.656], [0.36, 0.693], [0.255, 0.74], [0.14, 0.783], [0, 0.8]] },
+  // (the bay doors bulge a little for the wheels behind them)
+  { z: 0.85, pts: [[0, -0.587], [0.235, -0.594], [0.425, -0.83], [1.2, -0.842], [1.855, -0.73], [1.945, -0.437], [1.93, -0.103], [1.95, 0.356], [1.878, 0.502], [1.6, 0.581], [1.12, 0.599], [0.7, 0.604], [0.543, 0.617], [0.449, 0.632], [0.348, 0.66], [0.241, 0.698], [0.128, 0.734], [0, 0.752]] },
+  { z: 1.5, pts: [[0, -0.586], [0.175, -0.595], [0.385, -0.786], [1.46, -0.782], [1.849, -0.717], [1.939, -0.432], [1.93, -0.108], [1.95, 0.35], [1.89, 0.505], [1.6, 0.568], [1.12, 0.577], [0.7, 0.58], [0.54, 0.588], [0.44, 0.598], [0.33, 0.613], [0.22, 0.638], [0.11, 0.664], [0, 0.684]] },
   // the engine humps start as points at z ~2.2 and widen aft, each with a crisp foot on both sides; between them a
   // flat valley with a low ridge down its middle that dies out at z 3.4
-  { z: 2.15, pts: [[0, -0.586], [0.18, -0.597], [0.41, -0.793], [1.487, -0.814], [1.843, -0.703], [1.932, -0.429], [1.943, -0.112], [1.946, 0.322], [1.883, 0.487], [1.55, 0.546], [1.12, 0.547], [0.92, 0.549], [0.74, 0.552], [0.58, 0.551], [0.4, 0.557], [0.23, 0.578], [0.1, 0.607], [0, 0.621]] },
-  { z: 2.5, pts: [[0, -0.586], [0.17, -0.598], [0.405, -0.785], [1.485, -0.808], [1.839, -0.695], [1.928, -0.427], [1.947, -0.115], [1.943, 0.303], [1.877, 0.473], [1.5, 0.524], [1.04, 0.525], [0.97, 0.533], [0.86, 0.565], [0.7, 0.579], [0.55, 0.558], [0.42, 0.533], [0.2, 0.548], [0, 0.588]] },
-  { z: 2.8, pts: [[0, -0.584], [0.17, -0.602], [0.417, -0.78], [1.484, -0.803], [1.836, -0.691], [1.926, -0.425], [1.945, -0.117], [1.938, 0.284], [1.87, 0.455], [1.5, 0.508], [1.11, 0.511], [1.03, 0.53], [0.9, 0.577], [0.7, 0.602], [0.52, 0.574], [0.385, 0.522], [0.2, 0.52], [0, 0.545]] },
-  { z: 3.3, pts: [[0, -0.58], [0.17, -0.61], [0.44, -0.77], [1.48, -0.79], [1.83, -0.68], [1.92, -0.42], [1.94, -0.12], [1.93, 0.25], [1.86, 0.43], [1.5, 0.483], [1.185, 0.487], [1.1, 0.52], [0.95, 0.587], [0.7, 0.624], [0.465, 0.573], [0.325, 0.505], [0.25, 0.488], [0, 0.493]] },
+  { z: 2.15, pts: [[0, -0.586], [0.15, -0.592], [0.363, -0.786], [1.46, -0.78], [1.843, -0.703], [1.932, -0.429], [1.943, -0.112], [1.946, 0.322], [1.883, 0.487], [1.55, 0.546], [1.12, 0.547], [0.92, 0.549], [0.74, 0.552], [0.58, 0.551], [0.4, 0.557], [0.23, 0.578], [0.1, 0.607], [0, 0.621]] },
+  { z: 2.5, pts: [[0, -0.586], [0.14, -0.592], [0.35, -0.785], [1.46, -0.773], [1.839, -0.695], [1.928, -0.427], [1.947, -0.115], [1.943, 0.303], [1.877, 0.473], [1.5, 0.524], [1.04, 0.525], [0.97, 0.533], [0.86, 0.565], [0.7, 0.579], [0.55, 0.558], [0.42, 0.533], [0.2, 0.548], [0, 0.588]] },
+  { z: 2.8, pts: [[0, -0.585], [0.135, -0.592], [0.345, -0.782], [1.46, -0.768], [1.836, -0.691], [1.926, -0.425], [1.945, -0.117], [1.938, 0.284], [1.87, 0.455], [1.5, 0.508], [1.11, 0.511], [1.03, 0.53], [0.9, 0.577], [0.7, 0.602], [0.52, 0.574], [0.385, 0.522], [0.2, 0.52], [0, 0.545]] },
+  { z: 3.3, pts: [[0, -0.582], [0.13, -0.59], [0.34, -0.774], [1.46, -0.757], [1.83, -0.68], [1.92, -0.42], [1.94, -0.12], [1.93, 0.25], [1.86, 0.43], [1.5, 0.483], [1.185, 0.487], [1.1, 0.52], [0.95, 0.587], [0.7, 0.624], [0.465, 0.573], [0.325, 0.505], [0.25, 0.488], [0, 0.493]] },
   // the engine bays: two nacelles (round, on the nozzle axes), their outer sides inside the tail booms,
   // the conformal tanks' tails on them till 4.9, a shallow valley between them on top and a keel
   // between them underneath; they end round the nozzles' roots. The valley's floor is flat, above and below, 0.4 m
   // wide over the wing narrowing to 0.15 on top and widening to 0.3 underneath (close scans of the 3D model)
-  { z: 3.85, pts: [[0, -0.565], [0.135, -0.588], [0.35, -0.752], [1.1, -0.787], [1.57, -0.71], [1.81, -0.46], [1.87, -0.13], [1.83, 0.18], [1.64, 0.41], [1.4, 0.444], [1.245, 0.451], [1.15, 0.503], [0.97, 0.6], [0.71, 0.649], [0.44, 0.588], [0.277, 0.487], [0.213, 0.447], [0, 0.445]] },
+  { z: 3.85, pts: [[0, -0.57], [0.12, -0.584], [0.33, -0.76], [1.1, -0.787], [1.57, -0.71], [1.81, -0.46], [1.87, -0.13], [1.83, 0.18], [1.64, 0.41], [1.4, 0.444], [1.245, 0.451], [1.15, 0.503], [0.97, 0.6], [0.71, 0.649], [0.44, 0.588], [0.277, 0.487], [0.213, 0.447], [0, 0.445]] },
   { z: 4.4, pts: [[0, -0.546], [0.1, -0.559], [0.26, -0.727], [0.72, -0.779], [1.3, -0.735], [1.7, -0.5], [1.8, -0.14], [1.72, 0.1], [1.45, 0.34], [1.3, 0.403], [1.225, 0.447], [1.12, 0.529], [0.95, 0.615], [0.72, 0.662], [0.46, 0.609], [0.265, 0.487], [0.165, 0.412], [0, 0.41]] },
   { z: 5.3, pts: aft([[0, -0.491], [0.095, -0.501], [0.26, -0.669], [0.72, -0.734], [1.22, -0.69], [1.6, -0.28], [1.64, 0.02], [1.45, 0.2], [1.26, 0.405], [0.95, 0.627], [0.7, 0.676], [0.36, 0.568], [0.21, 0.437], [0.1, 0.334], [0, 0.329]]) },
-  { z: 6.3, pts: aft([[0, -0.381], [0.11, -0.383], [0.25, -0.54], [0.72, -0.662], [1.12, -0.572], [1.44, -0.28], [1.48, -0.02], [1.34, 0.17], [1.15, 0.447], [0.92, 0.587], [0.7, 0.632], [0.36, 0.536], [0.16, 0.338], [0.085, 0.218], [0, 0.216]]) },
+  { z: 6.3, pts: aft([[0, -0.381], [0.11, -0.383], [0.25, -0.54], [0.72, -0.662], [1.09, -0.567], [1.4, -0.27], [1.47, -0.02], [1.34, 0.17], [1.15, 0.447], [0.92, 0.587], [0.7, 0.632], [0.36, 0.536], [0.16, 0.338], [0.085, 0.218], [0, 0.216]]) },
   { z: 6.9, pts: aft([[0, -0.301], [0.15, -0.307], [0.27, -0.447], [0.72, -0.612], [1.06, -0.492], [1.28, -0.2], [1.32, -0.01], [1.27, 0.14], [1.09, 0.442], [0.88, 0.564], [0.7, 0.593], [0.36, 0.498], [0.16, 0.286], [0.075, 0.142], [0, 0.137]]) },
   // (z = AFT_END)
   { z: 7.05, pts: aft([[0, -0.285], [0.16, -0.288], [0.27, -0.43], [0.72, -0.606], [1.05, -0.472], [1.26, -0.2], [1.305, 0], [1.25, 0.15], [1.07, 0.44], [0.875, 0.556], [0.7, 0.585], [0.36, 0.486], [0.16, 0.262], [0.075, 0.121], [0, 0.116]]) },
@@ -737,17 +743,18 @@ const EYE_REAR = new THREE.Vector3(0, 1.28, -3.38);
 // 45-degree leading edge that meets the trunk's outer wall half a metre behind
 // the canopy and fairs forward into it, the flaps' trailing edge straight
 // across, the ailerons' sweeping back 15.6 degrees from the kink, and the
-// clipped tip cap, raked 30 degrees. 57 m2 to the centre line (the jet's
+// clipped tip cap, raked 30 degrees. 57.7 m2 to the centre line (the jet's
 // reference area is 56.5), 13.05 m span. The root runs on inside the trunk,
 // the body and the boom (from z -1.15 to 5.17 at x 1.45, at the same height as
 // before), so the junction never opens.
-const WING_LE0 = -2.4; // the leading edge: z = x + WING_LE0
-const WING_TE = 5.17; // the flaps' trailing edge
+// (both edges between the three-view, which has them at -2.4 and 5.17, and the 3D model: -2.48 and 5.22)
+const WING_LE0 = -2.45; // the leading edge: z = x + WING_LE0
+const WING_TE = 5.19; // the flaps' trailing edge
 const WING_KINK = 4.05; // the trailing-edge kink between flap and aileron
 const WING_TE_SWEEP = 0.279; // the ailerons' trailing edge: dz per metre of span
 const WING_CAP = 5.78; // the tip cap's joint
 // the tip: its short streamwise edge at x from le to rake, then the raked edge in to the trailing corner at cornerX
-const WING_TIP = { x: 6.475, le: 4.075, rake: 4.577, cornerX: 5.84 }; // (its rounded edge adds 5 cm: 13.05 m across)
+const WING_TIP = { x: 6.475, le: 4.025, rake: 4.577, cornerX: 5.84 }; // (its rounded edge adds 5 cm: 13.05 m across)
 /** the trailing edge's z at span x (on the tip cap, the line the raked edge cuts off) */
 const wingTE = (x: number) => WING_TE + Math.max(0, x - WING_KINK) * WING_TE_SWEEP;
 /**
@@ -2160,9 +2167,6 @@ export function buildF15EX(v: AirframeVisual): void {
   navLight(new THREE.Vector3(0, belly(1.0) - 0.04, 1.0), 'strobe', 0.6);
 
   // --- landing gear ----------------------------------------------------------------------
-  // Where it stands: on a side photo of an F-15EX taxiing (Guam, 2025; nose to tail 19.43 m) the wheels are 6.5 m and
-  // 11.95 m behind the nose's tip, and the 3D model agrees within 2 cm. The legs hang straight down.
-  const noseTop = new THREE.Vector3(0, -0.47, -3.43);
   // the gear doors are white inside; the nose gear's door carries the jet's last four digits in black
   // (the ground photos)
   const c = document.createElement('canvas');
@@ -2180,78 +2184,8 @@ export function buildF15EX(v: AirframeVisual): void {
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 4;
   const white = new THREE.MeshStandardMaterial({ color: 0xdfe0dd, roughness: 0.6, metalness: 0.05 });
-  // the real tyres: 22 x 7.75 on the nose, 36 x 11 on the mains; the nose leg's wide panel with the
-  // landing and taxi lights one above the other, its wheel on a half fork; heavy painted main legs
-  buildGearSet(v, {
-    nose: { top: noseTop, axle: new THREE.Vector3(0, -2.05 + 0.28, -3.35), r: 0.28, w: 0.2, twin: false, retract: 'forward', doors: false, panel: { w: 0.38, h: 0.7 }, fork: 'half' },
-    mains: { top: new THREE.Vector3(1.155, -0.612, 2.105), axle: new THREE.Vector3(1.42, -2.05 + 0.457, 2.1), r: 0.457, w: 0.28, retract: 'forward', outboard: 0.03, heavy: true, twist: 90, doors: false },
-    lead: true,
-    doorColor: '#7e8b96',
-    strutColor: '#a4a9ad',
-  });
-  // How they fold, as on the animated 3D model (its legs' and wheels' own movement, read off it frame by frame and
-  // turned into this jet's axes). Its body stands about 25 cm higher on its gear than this one, which has the real jet's
-  // 5.63 m, so the legs keep their length here and the pins sit where the shorter legs still fold away inside the skin:
-  // the mains' 10 cm higher than on the model and the nose leg's 3 cm (GUESS: both, from clearances, not measured).
-  // - each main leg swings forward, in and up through 90.3 degrees about one pin whose outboard end sits 12 degrees
-  //   higher and 12 degrees further forward than its inboard end (the model has 11 and 12: one more here keeps the
-  //   wheel 3 cm off the outer door as it goes up past it), and as it goes its wheel turns a quarter turn on the leg, in step
-  //   with the swing, so it lies flat in the bay with its outer face up (no turning in first, no rising into the bay);
-  // - the nose leg swings straight forward about a level pin across the jet, its wheel straight: 102 degrees here, as
-  //   against the model's 99.1, so that its shorter leg still lifts the wheel 5 cm clear of the shut doors.
-  for (const leg of v.gear) {
-    const r = leg.rig;
-    if (!r) continue;
-    const side = Math.sign(r.hinge.x);
-    if (side) {
-      leg.axis.set(0.958, side * 0.21, -side * 0.215).normalize();
-      leg.retractDeg = 90.3;
-      leg.inboard = 0;
-    } else {
-      leg.axis.set(1, 0, 0);
-      leg.retractDeg = 102;
-    }
-    r.stow = 0;
-  }
-  // The main wheels' hubs, as on the animated 3D model: a white cast wheel, its outer face a flat plate with ten egg-shaped
-  // holes (long way out from the centre, every 36 degrees) and a ring of 18 bolts inside the rim, a large dark cap with six
-  // bolts in the middle; dark behind the holes. (Sizes measured off the model's wheel face, as
-  // fractions of the hub's radius.)
-  {
-    const pmH = partMaterials().hub;
-    const capMat = new THREE.MeshStandardMaterial({ color: 0x8b8e91, roughness: 0.45, metalness: 0.5 });
-    const darkMat = new THREE.MeshStandardMaterial({ color: 0x4a4c4e, roughness: 0.6, metalness: 0.3, side: THREE.DoubleSide });
-    const holeMat = new THREE.MeshStandardMaterial({ color: 0x161718, roughness: 0.9, side: THREE.DoubleSide });
-    for (const leg of v.gear) {
-      const r = leg.rig, s = Math.sign(r?.hinge.x ?? 0);
-      if (!r || !s) continue;
-      const w = r.wheels[0], R = 0.457 * 0.6, hw = 0.14, face = hw * 0.55, t = 0.012;
-      const old = w.children.find((c) => (c as THREE.Mesh).material === pmH);
-      if (old) w.remove(old);
-      const shape = new THREE.Shape().absarc(0, 0, R * 0.92, 0, Math.PI * 2, false);
-      for (let k = 0; k < 10; k++) {
-        const a = (k / 10) * Math.PI * 2 + Math.PI / 2;
-        shape.holes.push(new THREE.Path().absellipse(Math.cos(a) * R * 0.6, Math.sin(a) * R * 0.6, R * 0.14, R * 0.11, 0, Math.PI * 2, false, a));
-      }
-      const plate = new THREE.ExtrudeGeometry(shape, { depth: t, bevelEnabled: false, curveSegments: 10 }).rotateY(Math.PI / 2).translate(s > 0 ? face : -face - t, 0, 0);
-      const band = lathe([[R * 0.86, -hw * 0.8], [R, -hw * 0.84], [R, hw * 0.84], [R * 0.86, hw * 0.8]], 40).rotateY(Math.PI / 2);
-      const lip = lathe([[R * 0.9, 0], [R * 1.0, 0.004], [R * 1.0, t + 0.004], [R * 0.9, t]], 40).rotateY(Math.PI / 2).translate(s > 0 ? face : -face - t, 0, 0);
-      const bolts: THREE.BufferGeometry[] = [];
-      const bolt = (rad: number, a: number, rr: number, up = 0) =>
-        bolts.push(new THREE.CylinderGeometry(rr, rr, 0.012, 8).rotateZ(Math.PI / 2).translate(s * (face + t + 0.004 + up), Math.cos(a) * rad, Math.sin(a) * rad));
-      for (let k = 0; k < 18; k++) bolt(R * 0.82, (k / 18) * Math.PI * 2, R * 0.04);
-      for (let k = 0; k < 6; k++) bolt(R * 0.29, (k / 6) * Math.PI * 2 + 0.3, R * 0.025, 0.012);
-      const cap = lathe([[0.001, 0.03], [R * 0.24, 0.026], [R * 0.34, 0.01], [R * 0.36, 0]], 28).rotateY((s * Math.PI) / 2);
-      cap.translate(s * (face + t), 0, 0);
-      // the dark well behind the plate, seen through the holes
-      const well = new THREE.CircleGeometry(R * 0.86, 32).rotateY((s * Math.PI) / 2).translate(s * (face - 0.03), 0, 0);
-      for (const [g, m] of [[join([strip(plate), strip(band), strip(lip)]), white], [join(bolts.map(strip)), capMat], [strip(cap), darkMat], [strip(well), holeMat]] as [THREE.BufferGeometry, THREE.Material][]) {
-        const mesh = new THREE.Mesh(g, m);
-        mesh.castShadow = mesh.receiveShadow = true;
-        w.add(mesh);
-      }
-    }
-  }
+  // (the legs, wheels and braces, and how they fold: see f15exGear.ts)
+  buildLegs15(v, v.ac.spec.gear.height, new THREE.MeshStandardMaterial({ color: 0xcdcfcb, roughness: 0.55, metalness: 0.08 }));
   // Its doors. The big ones ahead of each leg open for the wheel to pass and shut again behind it, so a jet on the
   // ground or on approach shows only two kinds: the one behind the nose leg, leaning back, and the one hanging
   // inboard of each main leg, ribbed white toward the wheel, its lower edge cut to a point (photos at Guam and
@@ -2263,29 +2197,23 @@ export function buildF15EX(v: AirframeVisual): void {
     const ribMat = new THREE.MeshStandardMaterial({ color: 0xb9bcba, roughness: 0.6, metalness: 0.1 });
     const at = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
     const rect = (l: number, h: number): P2[] => [[-l / 2, 0], [-l / 2, h], [l / 2, h], [l / 2, 0]];
-    // nose: the leg's door (GUESS: that this is the one carrying the number), and the bay's
-    gearDoor(v, { hinge: at(0, -0.57, -3.22), along: 'x', outline: rect(0.36, 0.8), tip: -17, shut: 106, motion: 'leg', mat: doorMat, inner: { mat: digits, facing: -1 } });
-    const noseLeg = v.gear[v.gear.length - 1];
-    // (each door's hinges, as the model has them: see hingeDoors15)
-    const hinged: HingedDoor[] = [{ door: noseLeg, along: 'x', tip: -17, facing: -1, u0: -0.18, u1: 0.18, kind: 'lugs' }];
-    gearDoor(v, { hinge: at(-0.2, -0.56, -4.8), along: 'z', outline: rect(1.6, 0.4), shut: 84, motion: 'cycle', mat: doorMat, inner: { mat: white, facing: 1 } });
-    const noseBay = v.gear[v.gear.length - 1];
-    hinged.push({ door: noseBay, along: 'z', tip: 0, facing: 1, u0: -0.8, u1: 0.8, kind: 'lugs' });
-    const mainLeg: GearLeg[] = [], mainBay: GearLeg[] = [];
-    for (const sx of [-1, 1]) {
-      // main: the leg's own door, the outer bay door and the inner one (the bay's front edge, z 0.225, lies behind
-      // the pods' tails; the 0.91 m wheel folds in between the two bay doors with 4 cm or more to spare all round)
-      gearDoor(v, { hinge: at(sx * 0.79, -0.845, 2.1), along: 'z', outline: [[-0.47, 0], [-0.45, 0.5], [-0.1, 0.74], [0.16, 0.74], [0.47, 0.56], [0.47, 0]], shut: 88 * sx, motion: 'last', mat: doorMat, inner: { mat: white, facing: sx }, ribs: ribMat });
-      mainLeg.push(v.gear[v.gear.length - 1]);
-      hinged.push({ door: mainLeg[mainLeg.length - 1], along: 'z', tip: 0, facing: sx, u0: -0.47, u1: 0.47, kind: 'lugs' });
-      gearDoor(v, { hinge: at(sx * 1.42, -0.825, 0.915), along: 'z', outline: rect(1.38, 0.46), tip: 30 * sx, shut: -118 * sx, motion: 'cycle', mat: doorMat, inner: { mat: white, facing: -sx } });
-      mainBay.push(v.gear[v.gear.length - 1]);
-      hinged.push({ door: mainBay[mainBay.length - 1], along: 'z', tip: 30 * sx, facing: -sx, u0: -0.69, u1: 0.69, kind: 'rail' });
-      gearDoor(v, { hinge: at(sx * 0.36, -0.76, 0.915), along: 'z', outline: rect(1.38, 0.44), tip: 12 * sx, shut: 78 * sx, motion: 'cycle', mat: doorMat, inner: { mat: white, facing: sx } });
-      hinged.push({ door: v.gear[v.gear.length - 1], along: 'z', tip: 12 * sx, facing: sx, u0: -0.69, u1: 0.69, kind: 'rail' });
+    // plates for the far model; up close buildBays15 makes each of them out of the belly's own skin. All of them hang on the
+    // 3D model's hinge lines and open by its angles (DOORS15).
+    const hung = (d: DoorDef, s: 1 | -1, plate: Omit<Parameters<typeof gearDoor>[1], 'hinge' | 'shut' | 'mat'>) => {
+      gearDoor(v, { ...plate, hinge: at(0, 0, 0), shut: 0, mat: doorMat });
+      const leg = v.gear[v.gear.length - 1];
+      hangDoor(leg, d, s);
+      return leg;
+    };
+    const noseLeg = hung(DOORS15.noseLeg, 1, { along: 'x', outline: rect(0.344, 0.9), tip: -15, motion: 'leg', inner: { mat: white, facing: -1 } });
+    const noseBay = hung(DOORS15.noseBay, 1, { along: 'z', outline: rect(1.4, 0.39), tip: 13, motion: 'cycle', inner: { mat: white, facing: 1 } });
+    const mainLeg: GearLeg[] = [], mainBay: GearLeg[] = [], mainInner: GearLeg[] = [];
+    for (const sx of [-1, 1] as const) {
+      mainLeg.push(hung(DOORS15.leg, sx, { along: 'z', outline: [[-0.48, 0], [-0.46, 0.33], [0.04, 0.55], [0.46, 0.45], [0.45, 0]], motion: 'last', inner: { mat: white, facing: sx }, ribs: ribMat }));
+      mainBay.push(hung(DOORS15.outer, sx, { along: 'z', outline: [[-0.55, 0], [-0.55, 0.61], [0.55, 0.61], [0.53, 0.26], [0.17, 0]], tip: 8 * sx, motion: 'cycle', inner: { mat: white, facing: -sx } }));
+      mainInner.push(hung(DOORS15.inner, sx, { along: 'z', outline: rect(1.1, 0.45), tip: 9 * sx, motion: 'cycle', inner: { mat: white, facing: sx } }));
     }
-    hingeDoors15(hinged);
-    bayDoors = { noseLeg, noseBay, mainLeg: [mainLeg[0], mainLeg[1]], mainBay: [mainBay[0], mainBay[1]] };
+    bayDoors = { noseLeg, noseBay, mainLeg: [mainLeg[0], mainLeg[1]], mainBay: [mainBay[0], mainBay[1]], mainInner: [mainInner[0], mainInner[1]], digits };
   }
 
   // nothing but the duct between an intake's mouth and its fan

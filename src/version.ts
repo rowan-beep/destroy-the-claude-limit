@@ -39,6 +39,17 @@ const note = (h: string, ...d: string[]): Note => ({ h, d });
 
 export const RELEASES: Release[] = [
   {
+    version: '7.27.0',
+    date: '2026-12-22',
+    air: {
+      title: 'F-15EX landing gear rebuilt',
+      notes: [
+        improved('F-15EX: landing gear', 'The legs, wheels, braces and doors are rebuilt part by part and move as on the real jet: the braces fold with the leg, only the foot turns the wheel flat, the legs hang long in the air and press in on landing, and each door is the curved piece of belly from its opening, with a ribbed inner tray. The wheels have grooved tyres and new hubs.'),
+        improved('F-15EX: stands taller', 'The F-15EX stands 17 cm higher on its wheels, as photos of the real jet show, with slightly smaller main wheels.'),
+      ],
+    },
+  },
+  {
     version: '7.26.0',
     date: '2026-12-22',
     air: {

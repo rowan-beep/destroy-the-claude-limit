@@ -696,6 +696,7 @@ export class AirframeVisual {
       if (!r) continue;
       // (the oleo, the steering and each wheel move on their own; the links are laid out every frame)
       rigid.add(r.lower);
+      if (r.turner) rigid.add(r.turner);
       if (r.steer) rigid.add(r.steer);
       for (const w of r.wheels) rigid.add(w);
     }
@@ -986,6 +987,8 @@ export class AirframeVisual {
       const rig: LegRig | undefined = r && {
         ...r,
         lower: M(r.lower),
+        ...(r.turner && { turner: M(r.turner) }),
+        ...(r.locks && { locks: r.locks.map((l) => ({ ...l, m1: M(l.m1), m2: M(l.m2) })) }),
         steer: r.steer ? M(r.steer) : null,
         wheels: r.wheels.map(M),
         ext: 0,
@@ -1290,6 +1293,9 @@ export class AirframeVisual {
     updateGear(this.gear, {
       gearPos: gp,
       onGround: fm.onGround,
+      agl: fm.agl,
+      sinP: Math.sin(fm.pitchAngle * DEG),
+      stand: ac.spec.gear.height,
       gs: fm.gs,
       yaw: alive ? c.yaw : 0,
       squat: su ? su.h : 0,

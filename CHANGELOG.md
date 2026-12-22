@@ -3,6 +3,15 @@
 Every update gets a version number and notes here. The game shows the same
 notes under **NOTES** in the menu.
 
+## v7.27.0 (2026-12-22)
+
+### Air Combat: F-15EX landing gear rebuilt
+
+- **Improved: F-15EX: landing gear**
+  - The legs, wheels, braces and doors are rebuilt part by part and move as on the real jet: the braces fold with the leg, only the foot turns the wheel flat, the legs hang long in the air and press in on landing, and each door is the curved piece of belly from its opening, with a ribbed inner tray. The wheels have grooved tyres and new hubs.
+- **Improved: F-15EX: stands taller**
+  - The F-15EX stands 17 cm higher on its wheels, as photos of the real jet show, with slightly smaller main wheels.
+
 ## v7.26.0 (2026-12-22)
 
 ### Air Combat: The F-15EX remade

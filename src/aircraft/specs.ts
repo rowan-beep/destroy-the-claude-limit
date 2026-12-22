@@ -409,7 +409,7 @@ const F15EX: AircraftSpec = {
   rcs: 10,
   irSignature: 1.15,
   // (measured on a side photo of the real jet: the wheels stand 6.5 m and 11.95 m behind the nose's tip)
-  gear: { nose: -3.35, main: 2.1, track: 1.4, height: 2.05 },
+  gear: { nose: -3.32, main: 2.1, track: 1.4, height: 2.22 }, // (height off side photos of F-15EXs taxiing: see f15exGear.ts)
   hitRadius: 5.5,
   paint: { top: '#868b8f', bottom: '#868b8f', accent: '#5f6468' },
 };

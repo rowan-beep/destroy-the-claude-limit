@@ -78,6 +78,10 @@ export interface LegRig {
   /** how far the leg tucks up into its bay over the end of its travel (m), and the hinge it starts from */
   stow: number;
   hinge: THREE.Vector3;
+  /** what turns with the wheel as the leg folds (the leg's `twist`), the collar and all below it, `lower` inside it; without it the whole leg turns (F-15EX) */
+  turner?: THREE.Object3D;
+  /** links from the leg (`a`, pivot frame) to the knees of the braces in the same place in the list, folding toward `pole` */
+  locks?: { m1: THREE.Object3D; m2: THREE.Object3D; a: THREE.Vector3; l1: number; l2: number; pole: THREE.Vector3 }[];
   /** braces to the airframe: `p` fixed in the body, `q` on the leg (pivot frame) */
   braces: { kind: 'fold' | 'jack'; m1: THREE.Object3D; m2: THREE.Object3D; p: THREE.Vector3; q: THREE.Vector3; l1: number; l2: number; pole: THREE.Vector3 }[];
 }
@@ -215,10 +219,15 @@ function knee(a: THREE.Vector3, b: THREE.Vector3, l1: number, l2: number, pole: 
 /**
  * A rod on a door (a child of the door's pivot, drawn one unit long up its y): userData.rodAt is its end on the door
  * (the pivot's frame), userData.rodTo its other end, fixed in the body frame. Off for jets without such rods.
+ * With userData.rodLeg (the leg's side: -1, 0 or 1) the other end is on that leg of `gear`, in its pivot's frame.
  */
-export function doorRod(o: THREE.Object3D, pivot: THREE.Object3D): void {
+export function doorRod(o: THREE.Object3D, pivot: THREE.Object3D, gear?: GearLeg[]): void {
   const a = o.userData.rodAt as number[], b = o.userData.rodTo as number[];
-  _rb.set(b[0], b[1], b[2]).sub(pivot.position).applyQuaternion(_rq.copy(pivot.quaternion).invert());
+  _rb.set(b[0], b[1], b[2]);
+  const on = o.userData.rodLeg as number | undefined;
+  const leg = on === undefined ? undefined : gear?.find((g) => g.rig && Math.sign(g.rig.hinge.x) === on);
+  if (leg) _rb.applyQuaternion(leg.pivot.quaternion).add(leg.pivot.position);
+  _rb.sub(pivot.position).applyQuaternion(_rq.copy(pivot.quaternion).invert());
   span(o, _ra.set(a[0], a[1], a[2]), _rb);
 }
 const _ra = new THREE.Vector3(), _rb = new THREE.Vector3(), _rq = new THREE.Quaternion();
@@ -790,6 +799,10 @@ export interface GearState {
   dt: number;
   /** move the small parts (links, braces): off for distant jets */
   detail: boolean;
+  /** the datum's height over the ground (m), the sine of the nose's pitch and the jet's standing height: a long oleo comes out no further than they leave room for */
+  agl?: number;
+  sinP?: number;
+  stand?: number;
 }
 
 /** wheel roll distance (m) and steering angle, kept per visual */
@@ -801,6 +814,8 @@ export interface GearMotion {
 
 export function updateGear(gear: GearLeg[], st: GearState, mo: GearMotion): void {
   const u = 1 - st.gearPos;
+  // (a leg whose collar turns folds its braces at any distance: left as they were, they would hang in the air)
+  if (!st.detail && gear.some((g) => g.rig?.turner)) st = { ...st, detail: true };
   // the sequence: doors open (or stay open) while the legs travel, shut once they are home
   const legK = smooth(0, 0.82, u);
   const doorK = smooth(0.8, 1, u);
@@ -833,11 +848,12 @@ export function updateGear(gear: GearLeg[], st: GearState, mo: GearMotion): void
     const r = g.rig;
     // (a leg that folds inboard as well: turned in early on, so its wheel passes between the bay's doors)
     if (g.inboard) g.pivot.quaternion.copy(swing.premultiply(_qt.setFromAxisAngle(UP, g.inboard * smooth(0, 0.2, k))));
-    if (g.twist && r) g.pivot.quaternion.multiply(_qt.setFromAxisAngle(r.dir, g.twist * k));
+    if (r?.turner) r.turner.quaternion.setFromAxisAngle(r.dir, (g.twist ?? 0) * k);
+    else if (g.twist && r) g.pivot.quaternion.multiply(_qt.setFromAxisAngle(r.dir, g.twist * k));
     if (!r) {
       // a door's rods, from the bay to the door as it swings (see doorRod)
       // (always: a door swings at any distance, and its rod must stay on it)
-      for (const c of g.pivot.children) if (c.userData.rodTo) doorRod(c, g.pivot);
+      for (const c of g.pivot.children) if (c.userData.rodTo) doorRod(c, g.pivot, gear);
       continue;
     }
     // over the last part of its swing the leg rises into its bay
@@ -847,8 +863,14 @@ export function updateGear(gear: GearLeg[], st: GearState, mo: GearMotion): void
     // struts), extended off it
     const base = g.pivot.position;
     const ground = st.onGround && st.gearPos > 0.98;
-    const target = ground ? -(st.squat + base.z * st.sp + base.x * st.sr) : r.extend;
+    let target = ground ? -(st.squat + base.z * st.sp + base.x * st.sr) : r.extend;
+    // (a long oleo: the wheel stays on the ground until the jet has risen off it, and is pressed in as it settles;
+    // the nose wheel's too as the nose comes up on the runway)
+    const long = r.extend > 0.15 && st.agl !== undefined && st.stand !== undefined;
+    const room = long ? Math.max(0, ((ground ? st.stand! : st.agl!) - base.z * (st.sinP ?? 0)) / Math.sqrt(Math.max(0.1, 1 - (st.sinP ?? 0) ** 2)) - st.stand!) : 0;
+    if (long) target = ground ? Math.max(target, Math.min(r.extend, room)) : Math.min(target, room);
     r.ext += (target - r.ext) * Math.min(1, st.dt * (ground ? 30 : 4));
+    if (long && !ground) r.ext = Math.min(r.ext, room);
     r.lower.position.copy(r.dir).multiplyScalar(r.ext);
     if (r.steer) r.steer.quaternion.setFromAxisAngle(r.dir, mo.steer);
     for (const w of r.wheels) w.rotation.x = -mo.roll / r.wheelR;
@@ -870,6 +892,13 @@ export function updateGear(gear: GearLeg[], st: GearState, mo: GearMotion): void
         knee(b.p, _a, b.l1, b.l2, b.pole, _k);
         span(b.m1, b.p, _k);
         span(b.m2, _k, _a);
+        const l = r.locks?.[r.braces.indexOf(b)];
+        if (l) {
+          _a.copy(l.a).applyQuaternion(swing).add(base);
+          knee(_a, _k, l.l1, l.l2, l.pole, _b);
+          span(l.m1, _a, _b);
+          span(l.m2, _b, _k);
+        }
       } else {
         // the jack: its barrel from the airframe toward the leg, the chrome ram from the leg back into it
         _k.subVectors(_a, b.p);
