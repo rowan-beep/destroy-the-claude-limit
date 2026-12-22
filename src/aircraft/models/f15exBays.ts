@@ -367,6 +367,20 @@ export function buildBays15(v: AirframeVisual, doors: BayDoors): void {
     });
     const at = new Map(zs.map((z, k) => [z, S[k]]));
     const bits: THREE.BufferGeometry[] = [strip(trough((z) => at.get(z)!, zs, (z) => under.get(z)!))];
+    // the step in from the wheel's bay to the leg's is one flat piece whose lower edge runs straight, up to 2 cm off the
+    // rounded belly: a strip along the skin closes it
+    const step: number[] = [];
+    for (const [x0, x1] of [[0.37, 0.8], [1.28, 1.41]]) {
+      const n = Math.ceil((x1 - x0) / 0.015), y = Array.from({ length: n + 1 }, (_, k) => skinY(s * (x0 + ((x1 - x0) * k) / n), MZ1 + 0.01) + 0.003);
+      for (let k = 0; k < n; k++) {
+        const a = s * (x0 + ((x1 - x0) * k) / n), b = s * (x0 + ((x1 - x0) * (k + 1)) / n), z = MZ1 + 0.01;
+        step.push(a, y[k], z, b, y[k + 1], z, b, y[k + 1] + 0.07, z, a, y[k], z, b, y[k + 1] + 0.07, z, a, y[k] + 0.07, z);
+      }
+    }
+    const stepG = new THREE.BufferGeometry();
+    stepG.setAttribute('position', new THREE.Float32BufferAttribute(step, 3));
+    stepG.computeVertexNormals();
+    bits.push(strip(stepG));
     // arched frames across the wheel's bay, and two across the leg's
     for (const z of [0.45, 0.7, 0.95, 1.2, 1.45, 1.9, 2.25]) bits.push(frame(at.get(z)!, z, 0.035, 0.018));
     const bay = new THREE.Mesh(shade(join(bits), -0.84, -0.4), bayMat);

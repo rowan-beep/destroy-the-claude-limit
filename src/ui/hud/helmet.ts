@@ -26,6 +26,8 @@ export interface Rim {
   frontY: number;
   side: number;
   sideY: number;
+  /** the rail's height `z` m from the eye (ahead is negative), where the canopy's sill is not level */
+  sideYAt?: (z: number) => number;
 }
 
 /** The rim as cockpit.ts builds it (buildGlareShield, and the canopy rails in buildTub). */
@@ -38,6 +40,7 @@ export function cockpitRim(L: CockpitLayout, eye: THREE.Vector3, canopy: Section
     frontY: -L.glareDrop,
     side: sec ? sectionHalfWidthAt(sec, sill + 0.02) : 0.45,
     sideY: sill + 0.028 - eye.y,
+    sideYAt: sec ? (z) => (sectionAt(canopy, eye.z + z).y ?? sill) + 0.028 - eye.y : undefined,
   };
 }
 
@@ -55,7 +58,10 @@ export function belowRim(rim: Rim, at: THREE.Vector3, dir: THREE.Vector3): numbe
     if (t > 0 && Math.abs(at.x + dir.x * t) < rim.frontHalfW) return Math.atan2(rim.frontY - at.y, t * flat) - el;
   }
   const t = Math.abs(dir.x) > 1e-6 ? (rim.side - Math.sign(dir.x) * at.x) / Math.abs(dir.x) : Infinity;
-  return Math.atan2(rim.sideY - at.y, t * flat) - el;
+  // where the sight crosses the rail ahead, a rail that has dropped there lets the pilot look lower
+  const z = at.z + dir.z * t;
+  const y = z < 0 && rim.sideYAt && Number.isFinite(z) ? Math.min(rim.sideY, rim.sideYAt(z)) : rim.sideY;
+  return Math.atan2(y - at.y, t * flat) - el;
 }
 
 export interface Box {

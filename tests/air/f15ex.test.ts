@@ -879,3 +879,93 @@ test("F-15EX: the nose bay door's rod, as on the model, stays fixed to the bay a
   }
   assert.ok(seen > 5, 'the door was seen open');
 });
+
+test('F-15EX: the body follows the 3D model: drooped nose, a channel beside the spine, engine humps with a valley between', async () => {
+  const visual = await import('../../src/aircraft/models/visual');
+  const { buildF15EX } = await import('../../src/aircraft/models/f15ex');
+  const { SPECS } = await import('../../src/aircraft/specs');
+  const v = new visual.AirframeVisual({ type: 'F15EX', spec: SPECS.F15EX, callsign: 'T', stations: [], team: 'blue' } as never);
+  buildF15EX(v);
+  v.root.updateMatrixWorld(true);
+  const toBody = v.body.matrixWorld.clone().invert(), pivot = v.speedbrake!.pivot;
+  // every painted triangle, cut at a station: the outline's points, and the height of the skin's top at x
+  const list: number[] = [], brake: THREE.Vector3[] = [];
+  v.body.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh || m.material !== v.paintMat) return;
+    const M = toBody.clone().multiply(m.matrixWorld), p = m.geometry.getAttribute('position'), ix = m.geometry.index;
+    const q = Array.from({ length: p.count }, (_, i) => new THREE.Vector3().fromBufferAttribute(p, i).applyMatrix4(M));
+    if (m.parent === pivot) brake.push(...q);
+    for (let i = 0; i < (ix ? ix.count : p.count); i++) { const { x, y, z } = q[ix ? ix.getX(i) : i]; list.push(x, y, z); }
+  });
+  const tris = Float64Array.from(list);
+  const top = (z: number, x: number): number => {
+    let best = -9;
+    for (let i = 0; i < tris.length; i += 9) {
+      const az = tris[i + 2], bz = tris[i + 5], cz = tris[i + 8];
+      if ((az < z && bz < z && cz < z) || (az > z && bz > z && cz > z)) continue;
+      const ax = tris[i], ay = tris[i + 1], bx = tris[i + 3], by = tris[i + 4], cx = tris[i + 6], cy = tris[i + 7];
+      const d = (bx - ax) * (cz - az) - (cx - ax) * (bz - az);
+      if (Math.abs(d) < 1e-12) continue;
+      const u = ((x - ax) * (cz - az) - (cx - ax) * (z - az)) / d, w = ((bx - ax) * (z - az) - (x - ax) * (bz - az)) / d;
+      if (u >= 0 && w >= 0 && u + w <= 1) best = Math.max(best, ay + u * (by - ay) + w * (cy - ay));
+    }
+    return best;
+  };
+  // the nose's tip hangs a quarter of a metre under the body's datum
+  let tip = [0, 9];
+  for (let i = 0; i < tris.length; i += 3) if (tris[i + 2] < tip[1]) tip = [tris[i + 1], tris[i + 2]];
+  near(tip[0], -0.255, 0.03, 'height of the nose tip');
+  // the channel beside the spine: its floor well under the intake's top, climbing aft until it closes on the deck
+  for (const [z, floor] of [[-2.35, 0.41], [-2.0, 0.473], [-1.6, 0.542], [-1.2, 0.598]]) {
+    near(top(z, 0.635), floor, 0.02, `channel floor at z ${z}`);
+    near(top(z, 0.8), 0.632, 0.02, `intake top at z ${z}`);
+    assert.ok(top(z, 0.48) > floor + 0.09, `the spine's side stands up steeply at z ${z}: ${top(z, 0.48).toFixed(3)}`);
+  }
+  near(top(-0.8, 0.62), 0.637, 0.012, 'the channel closed on the deck');
+  // the engine humps, and the flat valley between them
+  for (const [z, hump, valley] of [[2.8, 0.602, 0.52], [3.3, 0.624, 0.49], [3.85, 0.649, 0.447]]) {
+    near(top(z, 0.7), hump, 0.015, `engine hump at z ${z}`);
+    near(top(z, 0.22), valley, 0.015, `valley at z ${z}`);
+    assert.ok(top(z, 1.25) < hump - 0.08, `the hump's outer foot at z ${z}`);
+  }
+  // the speedbrake: widest a little behind its hinge, tapering aft
+  const half = (z: number) => Math.max(...brake.filter((p) => Math.abs(p.z - z) < 0.05).map((p) => Math.abs(p.x)));
+  near(half(-0.55), 0.435, 0.02, 'speedbrake half width at its hinge');
+  near(half(0.15), 0.545, 0.015, 'speedbrake half width at its corner');
+  near(half(2.3), 0.402, 0.015, 'speedbrake half width at its rear edge');
+  // the sensor wedges under the canopy's sill: thick at the front, tapering aft
+  const out = (z: number) => {
+    let x = 0;
+    for (let i = 0; i < tris.length; i += 9)
+      for (const [a, b] of [[0, 3], [3, 6], [6, 0]]) {
+        const za = tris[i + a + 2] - z, zb = tris[i + b + 2] - z;
+        if (za * zb >= 0) continue;
+        const f = za / (za - zb), y = tris[i + a + 1] + (tris[i + b + 1] - tris[i + a + 1]) * f;
+        if (y > 0.78 && y < 0.95) x = Math.max(x, tris[i + a] + (tris[i + b] - tris[i + a]) * f);
+      }
+    return x;
+  };
+  near(out(-4.0), 0.68, 0.03, 'sensor wedge at its widest');
+  assert.ok(out(-3.98) > out(-3.7) + 0.05 && out(-3.7) > out(-3.4), 'the sensor wedge tapers aft');
+  // both wedges the right way out: their tops face up (the left one was inside out, and drawn black)
+  for (const sx of [-1, 1]) {
+    let up = 0;
+    for (let i = 0; i < tris.length; i += 9) {
+      const X = (k: number) => sx * tris[i + k], Z = (k: number) => tris[i + k];
+      const widest = Math.max(X(0), X(3), X(6)), zs = [Z(2), Z(5), Z(8)];
+      // (the top face: the only triangle there that reaches from the wall's front end to its rear end and out to the edge)
+      if (widest < 0.64 || widest > 0.72 || Math.min(...zs) > -4.3 || Math.max(...zs) < -3.4 || Math.min(...zs) < -4.5 || Math.max(...zs) > -3.2) continue;
+      const a = [tris[i + 3] - tris[i], tris[i + 5] - tris[i + 2]], b = [tris[i + 6] - tris[i], tris[i + 8] - tris[i + 2]];
+      up += Math.sign(a[1] * b[0] - a[0] * b[1]);
+    }
+    assert.equal(up, 1, `the ${sx < 0 ? 'left' : 'right'} sensor wedge's top faces up`);
+  }
+  // the canopy is glass above only: no pane across the sill, in front of the crew
+  (v.canopy!.material as THREE.Material).side = THREE.DoubleSide;
+  const ray = new THREE.Raycaster();
+  for (const z of [-5.2, -4.4, -3.6, -3.2, -2.9]) {
+    ray.set(v.body.localToWorld(new THREE.Vector3(0.1, 3, z)), new THREE.Vector3(0, -1, 0).transformDirection(v.body.matrixWorld));
+    assert.equal(ray.intersectObject(v.canopy!, false).length, 1, `one layer of glass over the cockpit at z ${z}`);
+  }
+});

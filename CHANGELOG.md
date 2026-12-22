@@ -3,6 +3,17 @@
 Every update gets a version number and notes here. The game shows the same
 notes under **NOTES** in the menu.
 
+## v7.26.0 (2026-12-22)
+
+### Air Combat: The F-15EX remade
+
+- **Improved: F-15EX: a new body and canopy**
+  - The F-15EX is rebuilt from the nose to between the engines, much closer to the real jet: a drooping nose, a lower canopy front with a climbing sill and a leaning windscreen frame, both crew a little further forward, a channel between the spine and the intakes, new engine humps and shoulders, and a six-sided speedbrake. The cockpit view sits a little further forward and higher.
+- **Fixed: F-15EX: missile warning wedges**
+  - The wedges beside the rear cockpit were back to front.
+- **Fixed: Helmet display with the sloped canopy**
+  - The helmet display no longer blanks while you look out just over the F-15EX's lower canopy rail.
+
 ## v7.25.2 (2026-12-22)
 
 ### Air Combat: Flaps droop on the F-35A too

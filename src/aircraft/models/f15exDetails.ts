@@ -42,7 +42,8 @@ export const DETAILS: readonly Detail[] = [
   ['t', 0, 'Q', [0.39, -1, 0.1, -0.99, 0.12, -0.8, 0.39, -0.81]],
   ['t', 0, 'L', [0.29, -0.92, 0.29, -0.55]],
   ['t', 0, 'L', [0.22, -0.92, 0.22, -0.55]],
-  ['t', 0, 'L', [0.42, -0.57, 0.02, -0.57]],
+  // (the speedbrake's edge)
+  ['t', 0, 'L', [0, -0.575, 0.432, -0.575, 0.551, 0.15, 0.406, 2.325, 0, 2.325]],
   ['t', 0, 'L', [0.27, -1.57, 0.02, -1.57]],
   ['t', 0, 'L', [0.27, -1.94, 0.27, -1.57]],
   ['t', 0, 'L', [0.47, -2.39, 0.16, -2.39]],
@@ -533,8 +534,8 @@ export function paintDetails(L: Livery): void {
         g.fillRect(x - 0.008 * s, y - 0.01 * s, 0.016 * s, 0.02 * s);
       } else if (kind === 'F') {
         // the light cross-hatched emblems under the canopy's sill
-        g.strokeStyle = 'rgba(206,214,218,0.6)';
-        g.lineWidth = 0.012 * s;
+        g.strokeStyle = 'rgba(206,214,218,0.3)';
+        g.lineWidth = 0.009 * s;
         for (let k = 0; k < 4; k++) {
           const a = (k / 4) * Math.PI, c = Math.cos(a) * 0.065 * s, d = Math.sin(a) * 0.065 * s;
           g.beginPath();
@@ -682,11 +683,11 @@ export function buildDetails(v: AirframeVisual, p: DetailPlace): void {
     green.push(strip(new THREE.CapsuleGeometry(0.032, 0.12, 4, 12).translate(-0.27, e.y - 0.46, e.z + 0.08)));
     hose.push(tubeAlong([[-0.27, e.y - 0.36, e.z + 0.08], [-0.32, e.y - 0.31, e.z + 0.14], [-0.29, e.y - 0.4, e.z + 0.22], [-0.33, e.y - 0.44, e.z + 0.1], [-0.36, e.y - 0.38, e.z - 0.05]], 0.009, 30));
   });
-  // the cable and clips along both sills
+  // the cable and clips along both sills (dark, as on the 3D model: in the hoses' light grey it read as a row of dashes)
   for (const sx of [-1, 1]) {
     const pts: [number, number, number][] = [];
     for (let z = -5.2; z <= -2.75; z += 0.15) pts.push([sx * (p.canopyW(z) - 0.035), p.rail(z) + 0.035, z]);
-    hose.push(tubeAlong(pts, 0.006, 60));
+    black.push(tubeAlong(pts, 0.006, 60));
     for (const q of pts) black.push(box(q[0], q[1], q[2], 0.02, 0.02, 0.028, 0.004));
   }
   // the deck behind the rear seat: two round wells side by side

@@ -39,6 +39,18 @@ const note = (h: string, ...d: string[]): Note => ({ h, d });
 
 export const RELEASES: Release[] = [
   {
+    version: '7.26.0',
+    date: '2026-12-22',
+    air: {
+      title: 'The F-15EX remade',
+      notes: [
+        improved('F-15EX: a new body and canopy', 'The F-15EX is rebuilt from the nose to between the engines, much closer to the real jet: a drooping nose, a lower canopy front with a climbing sill and a leaning windscreen frame, both crew a little further forward, a channel between the spine and the intakes, new engine humps and shoulders, and a six-sided speedbrake. The cockpit view sits a little further forward and higher.'),
+        fixed('F-15EX: missile warning wedges', 'The wedges beside the rear cockpit were back to front.'),
+        fixed('Helmet display with the sloped canopy', 'The helmet display no longer blanks while you look out just over the F-15EX\'s lower canopy rail.'),
+      ],
+    },
+  },
+  {
     version: '7.25.2',
     date: '2026-12-22',
     air: {
