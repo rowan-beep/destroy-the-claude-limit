@@ -22,10 +22,10 @@ import { doorRod } from './gear';
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 
 /** a side of a cutting box: what has n . p < d is inside */
-type Plane = { n: THREE.Vector3; d: number };
+export type Plane = { n: THREE.Vector3; d: number };
 const below = (n: THREE.Vector3, d: number): Plane => ({ n, d });
 /** the box x0..x1, y0..y1, z0..z1 as planes */
-const box = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number): Plane[] => [
+export const box = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number): Plane[] => [
   below(V(-1, 0, 0), -x0), below(V(1, 0, 0), x1), below(V(0, -1, 0), -y0), below(V(0, 1, 0), y1), below(V(0, 0, -1), -z0), below(V(0, 0, 1), z1),
 ];
 
@@ -33,7 +33,7 @@ const box = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: num
  * Take what lies inside every plane out of `g` (its own attributes kept, its morph targets too, new edges clean); returns
  * the piece.
  */
-function cut(g: THREE.BufferGeometry, planes: Plane[]): THREE.BufferGeometry | null {
+export function cut(g: THREE.BufferGeometry, planes: Plane[]): THREE.BufferGeometry | null {
   // (a morph target's attribute is carried as one more attribute, named '@key@i')
   const names = [...Object.keys(g.attributes), ...Object.entries(g.morphAttributes).flatMap(([k, list]) => list.map((_, i) => `@${k}@${i}`))];
   const attrs = names.map((n) => (n[0] === '@' ? (g.morphAttributes as Record<string, THREE.BufferAttribute[]>)[n.split('@')[1]][+n.split('@')[2]] : g.attributes[n]) as THREE.BufferAttribute);

@@ -291,6 +291,8 @@ export interface WingSpec {
   droop?: (x: number) => number;
   /** chord fraction the leading-edge droop runs back over (default 0.3) */
   droopChord?: number;
+  /** a blunt front edge: d m behind the leading edge at span x, how far (m) the section moves forward and down, and how much thicker each side gets */
+  edge?: (x: number, d: number, chord: number) => readonly [number, number, number];
   /** how far (m) the trailing edge hangs below the chord line at span x: a straight fall from 30% of the chord back */
   washDrop?: (x: number) => number;
   /** close a `back` cut with a rounded edge instead of a flat hinge face (a raked wingtip cap) */
@@ -382,7 +384,8 @@ export function wing(spec: WingSpec): THREE.BufferGeometry {
     const cs: number[] = [];
     for (let i = 0; i <= N; i++) cs.push(f0 + ((f1 - f0) * (1 - Math.cos((Math.PI * i) / N))) / 2);
     const start = bluntF ? 0 : 0;
-    for (let i = start; i <= N; i++) pts.push([w.le + cs[i] * chord, (w.y ?? 0) + cam(cs[i]) + ht(cs[i])]);
+    const front = cs.map((c) => (spec.edge && !bluntF ? spec.edge(s.x, c * chord, chord) : ([0, 0, 0] as const)));
+    for (let i = start; i <= N; i++) pts.push([w.le + cs[i] * chord - front[i][0], (w.y ?? 0) + cam(cs[i]) - front[i][1] + ht(cs[i]) + front[i][2] * s.ts]);
     if (bluntB && spec.backRound) {
       // rounded edge: a half round from the upper surface back and down to the lower one
       const c = cs[N];
@@ -400,7 +403,7 @@ export function wing(spec: WingSpec): THREE.BufferGeometry {
     // lower surface back -> front
     const lowStart = bluntB ? N : N - 1;
     const lowEnd = bluntF ? 0 : 1;
-    for (let i = lowStart; i >= lowEnd; i--) pts.push([w.le + cs[i] * chord, (w.y ?? 0) + cam(cs[i]) - ht(cs[i])]);
+    for (let i = lowStart; i >= lowEnd; i--) pts.push([w.le + cs[i] * chord - front[i][0], (w.y ?? 0) + cam(cs[i]) - front[i][1] - ht(cs[i]) - front[i][2] * s.ts]);
     if (bluntF) {
       // rounded nose ahead of the cut (control-surface leading edge)
       const c = cs[0];

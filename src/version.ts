@@ -39,6 +39,18 @@ const note = (h: string, ...d: string[]): Note => ({ h, d });
 
 export const RELEASES: Release[] = [
   {
+    version: '7.28.0',
+    date: '2026-12-22',
+    air: {
+      title: 'F-15EX cockpit, canopy and body details',
+      notes: [
+        improved('F-15EX: cockpit', "The pilot's view has a proper HUD frame with thick posts and curved bars, one keypad controller under its window with knobs either side, rows of keys beside the big display, and the small displays moved to the lower corners. From outside, the ejection seats reach above the helmets and the HUD glass stands on truss arms."),
+        improved('F-15EX: canopy', 'The windscreen frame and bow are painted like the jet, the bow between the seats leans forward, and the back corner of the glass, the sill and the sensor wedges are reshaped to photos of the real jet.'),
+        improved('F-15EX: body details', 'A real gun port with its barrels, proper nose probes, vents and grilles, red lamps in the wing roots, blunter wing leading edges, and new paint markings with the star on the body\'s sides.'),
+      ],
+    },
+  },
+  {
     version: '7.27.0',
     date: '2026-12-22',
     air: {

@@ -15,7 +15,7 @@ import { blade, partMaterials } from './parts';
  * own x), kind, points, extra numbers.
  * L seam, R rivet row, Q riveted door, C round cap (rx, rz), O ring (rx, rz), G grille (columns, rows), S dark slot,
  * V vent door, X block of small stencil writing (vertical?, length), W written word, N NO STEP (angle), P outlined box,
- * K latch, F light emblem, H light writing, Y four brown grilles, Z oval louvre
+ * K latch, F ejection seat warning, H light writing, Y four brown grilles, Z oval louvre
  */
 export type Detail = readonly [string, number, string, readonly number[], (readonly (number | string)[])?];
 
@@ -35,13 +35,14 @@ export const DETAILS: readonly Detail[] = [
   ['t', 0, 'X', [0.62, -0.77], [1, 0.209]],
   ['t', 0, 'X', [0.9, -1.89], [0, 0.086]],
   ['t', 0, 'Q', [1.37, -2.93, 1.15, -2.93, 1.15, -2.67, 1.37, -2.67]],
-  ['t', 0, 'Q', [1.8, -1.6, 1.59, -1.6, 1.59, -1.36, 1.8, -1.36]],
-  ['t', 0, 'L', [1.85, -1.06, 1.53, -1.06, 1.53, -0.91, 1.85, -0.91, 1.85, -1.06]],
-  ['t', 0, 'L', [1.7, -1.06, 1.7, -0.91]],
+  ['t', -1, 'Q', [-1.8, -1.6, -1.59, -1.6, -1.59, -1.36, -1.8, -1.36]],
+  // (the refuelling door's front panel, left; in the right fairing the gun bay's two grilles)
+  ['t', -1, 'L', [-1.91, -0.9, -1.6, -0.9]],
+  ['t', -1, 'L', [-1.76, -1.05, -1.76, -0.9]],
+  ['t', 1, 'G', [1.58, -0.48, 1.855, -0.155], [5, 4]],
+  ['t', 1, 'G', [1.575, -1.565, 1.745, -1.4], [4, 4]],
   ['t', 0, 'L', [1.85, -1.76, 1.53, -1.76]],
   ['t', 0, 'Q', [0.39, -1, 0.1, -0.99, 0.12, -0.8, 0.39, -0.81]],
-  ['t', 0, 'L', [0.29, -0.92, 0.29, -0.55]],
-  ['t', 0, 'L', [0.22, -0.92, 0.22, -0.55]],
   // (the speedbrake's edge)
   ['t', 0, 'L', [0, -0.575, 0.432, -0.575, 0.551, 0.15, 0.406, 2.325, 0, 2.325]],
   ['t', 0, 'L', [0.27, -1.57, 0.02, -1.57]],
@@ -218,7 +219,8 @@ export const DETAILS: readonly Detail[] = [
   // underneath: the trunks, gear bays and tanks
   ['b', 0, 'Y', [1.02, 0.13, 0.7, -0.22]],
   ['b', -1, 'G', [-0.32, -0.01, -0.22, -0.19], [3, 5]],
-  ['b', -1, 'G', [-0.15, 0.02, -0.08, -0.19], [1, 6]],
+  // (moved out beside the six-sided fairing, which covers it)
+  ['b', -1, 'G', [-0.205, 0.02, -0.14, -0.19], [1, 6]],
   ['b', 0, 'L', [1.32, 0.91, 1.04, 1.37, 0.71, 1.37, 0.27, 1.13, 0.38, 0.32, 1.33, 0.32, 1.32, 0.91]],
   ['b', 0, 'R', [1.29, 0.9, 1.03, 1.33, 0.72, 1.34, 0.3, 1.11, 0.41, 0.35, 1.3, 0.35]],
   ['b', 0, 'L', [0.72, 1.37, 0.72, 0.32]],
@@ -313,22 +315,21 @@ export const DETAILS: readonly Detail[] = [
   ['s', 0, 'R', [-6.38, 0.58, -6.38, -0.57]],
   ['s', 0, 'L', [-6.41, 0.59, -5.48, 0.73, -4.7, 0.78]],
   ['s', 0, 'L', [-6.41, 0, -6.12, 0]],
-  ['s', 0, 'L', [-5.15, -0.01, -3.11, -0.01]],
+  ['s', 0, 'L', [-5.15, -0.01, -3.45, -0.01]],
   ['s', 0, 'L', [-4.73, 0.72, -4.8, 0.31, -4.98, 0, -5.08, -0.54]],
   ['s', 0, 'L', [-4.58, 0.81, -4.58, -0.55]],
   ['s', 0, 'R', [-4.54, 0.78, -4.54, -0.5]],
-  ['s', 0, 'O', [-6.3, 0.17], [0.075, 0.075]],
-  ['s', 0, 'O', [-6.3, 0.17], [0.025, 0.025]],
   ['s', 0, 'Q', [-4.99, 0.72, -4.81, 0.72, -4.81, 0.57, -4.99, 0.57]],
-  ['s', 0, 'S', [-4.97, 0.67, -4.93, 0.7, -4.85, 0.7, -4.83, 0.58, -4.97, 0.58]],
+  // (the grip in the boarding step's door: an outline, as on the photos; it was a black hole)
+  ['s', 0, 'L', [-4.96, 0.6, -4.96, 0.67, -4.94, 0.695, -4.86, 0.695, -4.84, 0.67, -4.84, 0.6]],
   ['s', 0, 'S', [-4.7, 0.79, -4.68, 0.79, -4.68, 0.37, -4.7, 0.37]],
   ['s', 0, 'Q', [-4.75, 0.37, -4.62, 0.37, -4.62, 0.28, -4.75, 0.28]],
   ['s', 0, 'X', [-4.73, 0.13], [0, 0.187]],
   ['s', 0, 'X', [-4.73, 0.05], [0, 0.149]],
   ['s', 0, 'X', [-4.73, -0.12], [0, 0.286]],
   ['s', 0, 'Q', [-4.91, -0.32, -4.73, -0.32, -4.73, -0.5, -4.95, -0.5]],
-  ['s', 0, 'F', [-4.52, 0.7]],
-  ['s', 0, 'F', [-3.28, 0.84]],
+  ['s', 0, 'F', [-4.45, 0.7]],
+  ['s', 0, 'F', [-3.25, 0.84]],
   ['s', 0, 'R', [-7.52, -0.19, -6.45, -0.19]],
   ['s', 0, 'R', [-6.3, -0.25, -5.11, -0.25]],
   ['s', 0, 'R', [-5.95, 0.63, -5.95, 0.03]],
@@ -533,17 +534,12 @@ export function paintDetails(L: Livery): void {
         g.fillStyle = 'rgba(150,156,160,0.5)';
         g.fillRect(x - 0.008 * s, y - 0.01 * s, 0.016 * s, 0.02 * s);
       } else if (kind === 'F') {
-        // the light cross-hatched emblems under the canopy's sill
-        g.strokeStyle = 'rgba(206,214,218,0.3)';
-        g.lineWidth = 0.009 * s;
-        for (let k = 0; k < 4; k++) {
-          const a = (k / 4) * Math.PI, c = Math.cos(a) * 0.065 * s, d = Math.sin(a) * 0.065 * s;
-          g.beginPath();
-          g.moveTo(x - c, y - d);
-          g.lineTo(x + c, y + d);
-          g.stroke();
-        }
-        g.strokeRect(x - 0.035 * s, y - 0.035 * s, 0.07 * s, 0.07 * s);
+        // the ejection seat warnings under the canopy's sill: a pale triangle, point down, with small grey writing in it (close-up photos of real F-15EXs; low-visibility, not red)
+        const r = 0.066 * s;
+        g.fillStyle = 'rgba(204,206,198,0.55)';
+        g.beginPath(); g.moveTo(x - r, y - r * 0.8); g.lineTo(x + r, y - r * 0.8); g.lineTo(x, y + r * 0.9); g.closePath(); g.fill();
+        g.fillStyle = 'rgba(70,80,92,0.7)';
+        for (const [k, w0] of [[-0.55, 1.1], [-0.28, 0.8], [-0.02, 0.5], [0.24, 0.26]]) g.fillRect(x - (w0 * r) / 2, y + k * r, w0 * r, r * 0.12);
       } else if (kind === 'H') {
         g.fillStyle = 'rgba(214,220,222,0.55)';
         for (let i = 0; i < 4; i++) g.fillRect(x - num(0) * s * 0.5, y + (i - 1.5) * 0.026 * s, num(0) * s * (0.72 + ((i * 3) % 4) * 0.09), 0.013 * s);
@@ -625,13 +621,17 @@ export function buildDetails(v: AirframeVisual, p: DetailPlace): void {
   // raised covers on the engine bays, inboard and outboard of each engine, and one on the middle
   for (const sx of [-1, 1]) for (const x of [1.04, 0.36]) skinParts.push(ball(sx * x, p.skinTop(4.57, x), 4.57, 0.045, 0.03, 0.13));
   skinParts.push(ball(0.13, p.skinTop(4.25, 0.13), 4.25, 0.035, 0.02, 0.08));
-  // the six-sided fairing on the belly
-  {
+  // the six-sided fairing on the belly, pointed in front, cut off square and bevelled behind; and a small plate aft of it
+  for (const [pts, z, d, bevel] of [
+    [[[0, -0.33], [0.098, -0.09], [0.098, 0.25], [0.07, 0.31], [-0.07, 0.31], [-0.098, 0.25], [-0.098, -0.09]], -0.155, 0.055, 0.02],
+    [[[0, -0.1], [0.03, -0.065], [0.03, 0.065], [0, 0.1], [-0.03, 0.065], [-0.03, -0.065]], 0.54, 0.014, 0.005],
+  ] as [P2[], number, number, number][]) {
     const s = new THREE.Shape();
-    ([[0.145, 0.16], [0.145, -0.2], [0.085, -0.36], [-0.085, -0.36], [-0.145, -0.2], [-0.145, 0.16], [-0.04, 0.36], [0.04, 0.36]] as P2[]).forEach(([x, z], i) => (i ? s.lineTo(x, z) : s.moveTo(x, z)));
-    const g = new THREE.ExtrudeGeometry(s, { depth: 0.07, bevelEnabled: true, bevelSize: 0.025, bevelThickness: 0.025, bevelSegments: 2 });
+    // (laid flat, the shape's y points forward and aft: its -y end is the front)
+    pts.forEach(([x, dz], i) => (i ? s.lineTo(x, dz) : s.moveTo(x, dz)));
+    const g = new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: true, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 2 });
     g.rotateX(Math.PI / 2);
-    g.translate(0, p.belly(-0.15) + 0.03, -0.15);
+    g.translate(0, p.belly(z) + 0.012, z);
     skinParts.push(strip(g));
   }
   for (const sx of [-1, 1]) {
@@ -654,19 +654,15 @@ export function buildDetails(v: AirframeVisual, p: DetailPlace): void {
   const black: THREE.BufferGeometry[] = [], grey: THREE.BufferGeometry[] = [], green: THREE.BufferGeometry[] = [], hose: THREE.BufferGeometry[] = [], screens: THREE.BufferGeometry[] = [], yellow: THREE.BufferGeometry[] = [];
   const tubeAlong = (pts: [number, number, number][], r: number, seg = 24) => strip(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((q) => new THREE.Vector3(...q))), seg, r, 5, false));
   p.eyes.forEach((e, i) => {
-    const pz = e.z - 0.64, w = Math.min(0.66, 2 * (p.canopyW(pz) - 0.09));
-    // the panel with its one wide screen, leaning back
-    grey.push(box(0, e.y - 0.45, pz - 0.03, w, 0.42, 0.04, 0.012, -0.22));
+    // (the rear one stands closer to its seat, on the 3D model: under the hood in f15exCockpit.ts)
+    const pz = e.z - (i ? 0.58 : 0.64), w = Math.min(0.66, 2 * (p.canopyW(pz) - 0.09)), tilt = i ? -0.06 : -0.22;
+    // the one wide screen in its bezel, leaning back (the panel behind it is part of the hood)
+    grey.push(box(0, e.y - 0.39, pz - 0.018, w - 0.06, (w - 0.1) * 0.46 + 0.05, 0.036, 0.012, tilt));
     const s = new THREE.PlaneGeometry(w - 0.1, (w - 0.1) * 0.46);
-    s.rotateX(-0.22);
+    s.rotateX(tilt);
     s.translate(0, e.y - 0.39, pz + 0.004);
     screens.push(s); // (keeps its texture coordinates)
     grey.push(box(0, e.y - 0.72, pz + 0.02, 0.2, 0.26, 0.12, 0.015));
-    // the rear cockpit's own hood over its panel, and the bulkhead behind the front seat
-    if (i === 1) {
-      black.push(box(0, e.y - 0.21, pz - 0.12, w + 0.04, 0.05, 0.24, 0.02, 0.08));
-      black.push(box(0, e.y - 0.42, pz - 0.2, w * 0.9, 0.36, 0.12, 0.02, 0.2));
-    }
     for (const sx of [-1, 1]) {
       // the side consoles with their rows of knobs and switches
       const cx = sx * (p.canopyW(e.z) - 0.1);
@@ -674,9 +670,6 @@ export function buildDetails(v: AirframeVisual, p: DetailPlace): void {
       for (let k = 0; k < 9; k++) black.push(box(cx + (k % 2 ? 0.03 : -0.03), e.y - 0.575, e.z - 0.46 + k * 0.08, 0.026, 0.03, 0.026, 0.006));
       // the yellow and black ejection handles, and the seat's green cushions
       yellow.push(tubeAlong([[sx * 0.2, e.y - 0.78, e.z - 0.14], [sx * 0.2, e.y - 0.7, e.z - 0.18], [sx * 0.2, e.y - 0.7, e.z - 0.28], [sx * 0.2, e.y - 0.78, e.z - 0.3]], 0.011, 14));
-      // the seat's tall side posts, with their lightening holes
-      grey.push(box(sx * 0.205, e.y - 0.13, e.z + 0.33, 0.035, 0.42, 0.09, 0.008, 0.2));
-      for (let k = 0; k < 3; k++) black.push(strip(new THREE.CylinderGeometry(0.018, 0.018, 0.004, 10).rotateZ(Math.PI / 2).translate(sx * 0.225, e.y - 0.2 + k * 0.07, e.z + 0.315 + k * 0.014)));
     }
     green.push(box(0, e.y - 0.45, e.z + 0.2, 0.36, 0.5, 0.05, 0.02, 0.2));
     // the oxygen bottle and its white hose on the seat's left

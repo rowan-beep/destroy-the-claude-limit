@@ -18,6 +18,7 @@ import { COCKPIT_LAYOUTS, CockpitLayout, DisplayMount, GEAR_PLATE } from './cock
 import { Section, sectionAt, sectionArch, sectionHalfWidthAt, sectionPoint, loft } from './builder';
 import { consoleTexture, panelTexture, keypadTexture, stripeTexture, legendTexture, cushionTexture, canopyScratchTexture, PanelControl } from './cockpitTextures';
 import { osbPosition } from '../../avionics/draw';
+import { EAGLE_UFC, eagleHudFrame, eagleKeyTexture, eagleSideKeys, eagleUfc } from './f15exPanel';
 import { clamp, lerp } from '../../core/math';
 
 export interface CockpitSlot {
@@ -658,10 +659,12 @@ export class Cockpit {
     const panelUnder = L.displays.some((d) => d.onGlare && d.px === 0);
     const bh = look === 'lphud' ? 0.035 : heavy && !panelUnder ? 0.075 : 0.05;
     const box = new THREE.BoxGeometry(bw, bh, heavy ? 0.2 : 0.16);
-    box.translate(0, gy + bh / 2 - 0.005, z + 0.02);
+    // (the F-15EX's stands behind its up-front controller, or it would hide the keypad)
+    const bz = L.eagle ? z - 0.12 : z + 0.02;
+    box.translate(0, gy + bh / 2 - 0.005, bz);
     this.addStatic(box, M.dark);
     const lens = new THREE.BoxGeometry(bw * 0.84, 0.004, 0.1);
-    lens.translate(0, gy + bh - 0.003, z + 0.02);
+    lens.translate(0, gy + bh - 0.003, bz);
     this.addStatic(lens, M.mirror);
     const yb = eye.y + h.bottom, yt = eye.y + h.top;
     const postH = yt - yb;
@@ -689,7 +692,8 @@ export class Cockpit {
     }
     if (look === 'lphud') {
       // a low-profile HUD: a tall combiner between two slim posts that lean in toward the top
-      for (const sx of [-1, 1]) {
+      if (L.eagle) for (const g of eagleHudFrame(h.halfW, yb + postH / 2, postH, gy + bh, z)) this.addStatic(g, M.dark);
+      else for (const sx of [-1, 1]) {
         const post = limb(new THREE.Vector3(sx * h.halfW * 0.92, gy + bh, z + 0.01), new THREE.Vector3(sx * h.halfW * 0.72, yt + 0.01, z - 0.012), 0.006);
         this.addStatic(post, M.frame);
       }
@@ -730,8 +734,9 @@ export class Cockpit {
         // (the keypads either side only on a UFC centred under the HUD: one beside it, like the Su-35's
         // PUI, is a small box of its own and must stay on the glare shield, clear of the HUD's posts)
         const extra = mount.def.kind === 'ufc' && mount.px === 0 ? 0.2 : 0.03;
-        const house = new THREE.BoxGeometry(bw + extra, bh + 0.08, 0.09);
-        house.translate(0, -0.03, -0.045);
+        const eagle = this.layout.eagle && mount.def.kind === 'ufc';
+        const house = new THREE.BoxGeometry(eagle ? EAGLE_UFC.w : bw + extra, bh + 0.08, 0.09);
+        house.translate(eagle ? EAGLE_UFC.x : 0, -0.03, -0.045);
         this.addStatic(xf(house, mount.px, mount.py, 0, yaw), M.dark);
       }
       // bezel
@@ -801,7 +806,13 @@ export class Cockpit {
           this.addStatic(xf(wall, mount.px, mount.py, 0.0, yaw), M.bezel);
         }
       }
-      if (mount.def.kind === 'ufc' && !(mount.onGlare && mount.px !== 0)) {
+      if (this.layout.eagle && mount.def.kind === 'lad') for (const g of eagleSideKeys(bw / 2)) this.addStatic(xf(g, mount.px, mount.py, 0, yaw), M.button);
+      if (this.layout.eagle && mount.def.kind === 'ufc') {
+        const map = eagleKeyTexture();
+        this.textures.push(map);
+        const keys = this.mat(new THREE.MeshStandardMaterial({ map, roughness: 0.65, metalness: 0.1 }));
+        for (const [g, m] of eagleUfc({ bezel: M.bezel, metal: M.metal, white: M.white, keys })) this.addStatic(xf(g, mount.px, mount.py, 0, yaw), m);
+      } else if (mount.def.kind === 'ufc' && !(mount.onGlare && mount.px !== 0)) {
         // keypad plate beside the scratchpad
         const kp = new THREE.PlaneGeometry(0.075, mount.sh + 0.03);
         kp.translate(mount.sw / 2 + margin + 0.04, 0, 0.0215);

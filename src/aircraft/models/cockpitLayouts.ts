@@ -86,6 +86,8 @@ export interface CockpitLayout {
   /** how the HUD is built: plain posts, a low-profile HUD's slim posts leaning in, the Typhoon's round
    *  combiner, or a heavy dark Russian frame */
   hudLook?: 'std' | 'lphud' | 'round' | 'heavy';
+  /** the F-15EX's own fittings (f15exPanel.ts): the HUD's frame, the up-front controller's face, keys beside the display */
+  eagle?: boolean;
   /** the panel's outline: the usual one with the knee notch, or the X-15's arched top */
   panelShape?: 'std' | 'arch';
   /** language of the lit legends (master caution, fire) */
@@ -339,6 +341,7 @@ export const COCKPIT_LAYOUTS: Record<AircraftType, CockpitLayout> = {
     glareLip: 0.09,
     hud: { dist: 0.62, halfW: 0.12, top: 0.075, bottom: -0.14, style: 'single' },
     hudLook: 'lphud',
+    eagle: true,
     consoleDrop: 0.5,
     tub: 0x4c5156,
     panel: 0x1d1f22,
@@ -371,10 +374,10 @@ export const COCKPIT_LAYOUTS: Record<AircraftType, CockpitLayout> = {
         sh: 0.253,
         bezel: 'touch',
       },
-      // the up-front controller: on the glare shield under the HUD, its keypad either side
+      // the up-front controller: on the glare shield under the HUD, its keypad below the window
       { def: { id: 'ufc', kind: 'ufc', w: 512, h: 160, hz: 4 }, px: 0, py: 0.0, sw: 0.1, sh: 0.034, bezel: 'plain', onGlare: true },
-      { def: { id: 'sfd', kind: 'standby', w: 256, h: 256, hz: 15 }, px: -0.335, py: 0.3, sw: 0.07, sh: 0.07, bezel: 'plain' },
-      { def: { id: 'cau', kind: 'dwp', w: 256, h: 512, hz: 4 }, px: 0.335, py: 0.24, sw: 0.055, sh: 0.11, bezel: 'plain' },
+      { def: { id: 'sfd', kind: 'standby', w: 256, h: 256, hz: 15 }, px: -0.31, py: 0.332, sw: 0.058, sh: 0.058, bezel: 'plain' },
+      { def: { id: 'cau', kind: 'dwp', w: 256, h: 512, hz: 4 }, px: 0.31, py: 0.285, sw: 0.058, sh: 0.116, bezel: 'plain' },
     ],
   },
   // From the photos (a Block II Super Hornet front cockpit): under a big black glare-shield hood the

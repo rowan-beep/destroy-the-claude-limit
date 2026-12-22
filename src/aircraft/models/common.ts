@@ -171,7 +171,7 @@ export function sectionsFromProfile(profile: (z: number) => P2[], z0: number, z1
 }
 
 /** Bubble canopy (glass), windscreen arch, bows and sill rails. */
-export function buildCanopy(v: AirframeVisual, can: Section[], archZ: number, bows: number[], frameMat?: THREE.Material, taperTail = 0, fadeTail?: [number, number], archFrame = true): void {
+export function buildCanopy(v: AirframeVisual, can: Section[], archZ: number, bows: number[], frameMat?: THREE.Material, taperTail = 0, fadeTail?: [number, number], archFrame = true, sillRails = true): void {
   const pm = partMaterials();
   // (a glass tail lying flush on the spine fades into the skin instead of ending in a hard bright point)
   const [glassMat, glassBack] = fadeTail ? canopyGlass(fadeTail) : [pm.glass, pm.glassBack];
@@ -193,8 +193,8 @@ export function buildCanopy(v: AirframeVisual, can: Section[], archZ: number, bo
   const frame: THREE.BufferGeometry[] = [];
   // (a one-piece frameless transparency has no arch: `archFrame` false)
   for (const z of [...(archFrame ? [archZ] : []), ...bows]) frame.push(strip(sectionArch(sectionAt(can, z), 0.022, -0.006, 0.02, Math.PI - 0.02, 36)));
-  // sill rails along both sides
-  for (const sx of [-1, 1]) {
+  // sill rails along both sides (not where a jet lays its own seal round the glass: `sillRails` false)
+  for (const sx of sillRails ? [-1, 1] : []) {
     const pts: THREE.Vector3[] = [];
     const z0 = can[1].z;
     const z1 = can[can.length - 2].z;

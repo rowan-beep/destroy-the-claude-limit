@@ -149,8 +149,8 @@ test('F-15EX: the painted details lie on the jet, and the raised ones stand on i
   }
   const { pts } = await build();
   const at = (x: number, z: number, r: number) => pts.filter((p) => Math.hypot(p.x - x, p.z - z) < r);
-  // the six-sided fairing (at one of its corners) hangs 5-10 cm under the belly, and the tanks' scoops stand out of their sides
-  const under = Math.min(...at(0.145, 0.01, 0.05).map((p) => p.y)), belly = Math.min(...at(0, 0.6, 0.15).map((p) => p.y));
+  // the six-sided fairing (at one of its rear corners) hangs 5-10 cm under the belly, and the tanks' scoops stand out of their sides
+  const under = Math.min(...at(0.11, 0.095, 0.035).map((p) => p.y)), belly = Math.min(...at(0, 0.6, 0.15).map((p) => p.y));
   assert.ok(belly - under > 0.03 && belly - under < 0.14, 'belly fairing ' + (belly - under).toFixed(3));
   const side = Math.max(...pts.filter((p) => Math.abs(p.z - 3.4) < 0.1 && Math.abs(p.y + 0.3) < 0.05).map((p) => p.x));
   near(side, 2.19, 0.03, 'tank scoop');
@@ -619,35 +619,57 @@ test('F-15EX: the body meets the canopy rail all the way back, no gap under it',
   const { sectionAt } = await import('../../src/aircraft/models/builder');
   const { buildF15EX } = await import('../../src/aircraft/models/f15ex');
   const { SPECS } = await import('../../src/aircraft/specs');
-  const v = new visual.AirframeVisual({ type: 'F15EX', spec: SPECS.F15EX, callsign: 'T', stations: [], team: 'blue' } as never);
-  common.takeMainWing();
-  buildF15EX(v);
-  common.takeMainWing();
-  v.root.updateMatrixWorld(true);
-  const skin: THREE.Object3D[] = [];
-  v.body.traverse((o) => {
-    const m = o as THREE.Mesh;
-    if (m.isMesh && m.material === v.paintMat) skin.push(m);
-  });
-  const side = THREE.DoubleSide;
-  (v.paintMat as THREE.Material).side = side;
-  const ray = new THREE.Raycaster();
-  const gaps: string[] = [];
-  let seen = 0;
-  for (let z = -6.3; z <= -2.36; z += 0.02) {
-    const s = sectionAt(v.canopySections!, z);
-    // the skin's height right under the rail (buildCanopy: 2.8 cm thick, 1.5 cm above the glass's edge)
-    const x = s.w * 0.99, y = (s.y ?? 0) + 0.015;
-    for (const sx of [-1, 1]) {
-      ray.set(v.body.localToWorld(new THREE.Vector3(sx * (x + 0.005), 3, z)), new THREE.Vector3(0, -1, 0).transformDirection(v.body.matrixWorld));
-      const hit = ray.intersectObjects(skin, false)[0];
-      seen++;
-      const top = hit ? v.body.worldToLocal(hit.point.clone()).y : -9;
-      if (top < y - 0.026) gaps.push(`${z.toFixed(2)}:${(y - 0.026 - top).toFixed(3)}`);
+  const { setModelDensity } = await import('../../src/aircraft/models/kit');
+  // the jets in the air, and the finer model the hangar and your own jet use: its rings lie elsewhere
+  for (const density of [1, 2]) {
+    const v = new visual.AirframeVisual({ type: 'F15EX', spec: SPECS.F15EX, callsign: 'T', stations: [], team: 'blue' } as never);
+    common.takeMainWing();
+    setModelDensity(density);
+    try {
+      buildF15EX(v);
+    } finally {
+      setModelDensity(1);
     }
+    common.takeMainWing();
+    v.root.updateMatrixWorld(true);
+    // the skin's triangles around the glass's foot, in the body's frame (seen from above: x and z)
+    const inv = v.body.matrixWorld.clone().invert(), tris: THREE.Vector3[][] = [];
+    v.body.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh || m.material !== v.paintMat) return;
+      const M = inv.clone().multiply(m.matrixWorld), at = m.geometry.getAttribute('position'), ix = m.geometry.index;
+      for (let i = 0; i < (ix ? ix.count : at.count); i += 3) {
+        const t = [0, 1, 2].map((k) => new THREE.Vector3().fromBufferAttribute(at, ix ? ix.getX(i + k) : i + k).applyMatrix4(M));
+        if (t.some((p) => p.y > 0.5 && p.z > -6.6 && p.z < -2.2 && Math.abs(p.x) < 0.7)) tris.push(t);
+      }
+    });
+    const topAt = (x: number, z: number) => {
+      let y = -9;
+      for (const [a, b, c] of tris) {
+        if (Math.min(a.z, b.z, c.z) > z || Math.max(a.z, b.z, c.z) < z) continue;
+        const d = (b.x - a.x) * (c.z - a.z) - (c.x - a.x) * (b.z - a.z);
+        if (Math.abs(d) < 1e-12) continue;
+        const u = ((x - a.x) * (c.z - a.z) - (c.x - a.x) * (z - a.z)) / d, w = ((b.x - a.x) * (z - a.z) - (x - a.x) * (b.z - a.z)) / d;
+        if (u >= -1e-6 && w >= -1e-6 && u + w <= 1 + 1e-6) y = Math.max(y, a.y + u * (b.y - a.y) + w * (c.y - a.y));
+      }
+      return y;
+    };
+    const gaps: string[] = [];
+    let seen = 0;
+    const tail = v.canopySections![v.canopySections!.length - 1].z;
+    for (let z = -6.3; z <= tail + 0.04; z += 0.02) {
+      const s = sectionAt(v.canopySections!, z);
+      // the skin's height right under the rail (it must reach the strip along the glass's foot, 1.1 cm under the glass's edge)
+      const x = s.w * 0.99, y = (s.y ?? 0) + 0.015;
+      for (const sx of [-1, 1]) {
+        seen++;
+        const top = topAt(sx * (x + 0.005), z);
+        if (top < y - 0.026) gaps.push(`${z.toFixed(2)}:${(y - 0.026 - top).toFixed(3)}`);
+      }
+    }
+    assert.ok(seen > 300);
+    assert.deepEqual(gaps, [], `the rail stands clear of the body (model density ${density})`);
   }
-  assert.ok(seen > 300);
-  assert.deepEqual(gaps, [], 'the rail stands clear of the body');
 });
 
 test('F-15EX: the gear folds as on the animated 3D model, and tucks away inside the skin', async () => {
@@ -1057,8 +1079,8 @@ test('F-15EX: the body follows the 3D model: drooped nose, a channel beside the 
       }
     return x;
   };
-  near(out(-4.0), 0.68, 0.03, 'sensor wedge at its widest');
-  assert.ok(out(-3.98) > out(-3.7) + 0.05 && out(-3.7) > out(-3.4), 'the sensor wedge tapers aft');
+  near(out(-4.13), 0.742, 0.012, 'sensor wedge at its widest');
+  assert.ok(out(-4.1) > out(-3.8) + 0.06 && out(-3.8) > out(-3.5) + 0.04, 'the sensor wedge tapers aft');
   // both wedges the right way out: their tops face up (the left one was inside out, and drawn black)
   for (const sx of [-1, 1]) {
     let up = 0;
@@ -1066,7 +1088,7 @@ test('F-15EX: the body follows the 3D model: drooped nose, a channel beside the 
       const X = (k: number) => sx * tris[i + k], Z = (k: number) => tris[i + k];
       const widest = Math.max(X(0), X(3), X(6)), zs = [Z(2), Z(5), Z(8)];
       // (the top face: the only triangle there that reaches from the wall's front end to its rear end and out to the edge)
-      if (widest < 0.64 || widest > 0.72 || Math.min(...zs) > -4.3 || Math.max(...zs) < -3.4 || Math.min(...zs) < -4.5 || Math.max(...zs) > -3.2) continue;
+      if (widest < 0.72 || widest > 0.76 || Math.min(...zs) > -4.3 || Math.max(...zs) < -3.4 || Math.min(...zs) < -4.5 || Math.max(...zs) > -3.2) continue;
       const a = [tris[i + 3] - tris[i], tris[i + 5] - tris[i + 2]], b = [tris[i + 6] - tris[i], tris[i + 8] - tris[i + 2]];
       up += Math.sign(a[1] * b[0] - a[0] * b[1]);
     }
@@ -1079,4 +1101,79 @@ test('F-15EX: the body follows the 3D model: drooped nose, a channel beside the 
     ray.set(v.body.localToWorld(new THREE.Vector3(0.1, 3, z)), new THREE.Vector3(0, -1, 0).transformDirection(v.body.matrixWorld));
     assert.equal(ray.intersectObject(v.canopy!, false).length, 1, `one layer of glass over the cockpit at z ${z}`);
   }
+});
+
+test("F-15EX: the body's small parts stand where the 3D model has them, and the wing has its blunt drooped front edge", async () => {
+  const visual = await import('../../src/aircraft/models/visual');
+  const { buildF15EX } = await import('../../src/aircraft/models/f15ex');
+  const { SPECS } = await import('../../src/aircraft/specs');
+  const v = new visual.AirframeVisual({ type: 'F15EX', spec: SPECS.F15EX, callsign: 'T', stations: [], team: 'blue' } as never);
+  buildF15EX(v);
+  v.root.updateMatrixWorld(true);
+  const toBody = v.body.matrixWorld.clone().invert();
+  const meshes: { m: THREE.Mesh; q: THREE.Vector3[]; ix: (i: number) => number; n: number }[] = [];
+  v.body.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh || !m.geometry?.getAttribute('position')) return;
+    const M = toBody.clone().multiply(m.matrixWorld), p = m.geometry.getAttribute('position'), ix = m.geometry.index;
+    meshes.push({ m, q: Array.from({ length: p.count }, (_, i) => new THREE.Vector3().fromBufferAttribute(p, i).applyMatrix4(M)), ix: (i) => (ix ? ix.getX(i) : i), n: ix ? ix.count : p.count });
+  });
+  // where a line along an axis meets the triangles of `of`: the values on that axis
+  const along = (of: typeof meshes, axis: 'x' | 'y', a: number, z: number): number[] => {
+    const out: number[] = [], k = axis === 'x' ? 'y' : 'x';
+    for (const { q, ix, n } of of) for (let i = 0; i + 2 < n; i += 3) {
+      const A = q[ix(i)], B = q[ix(i + 1)], C = q[ix(i + 2)];
+      if (Math.min(A.z, B.z, C.z) > z || Math.max(A.z, B.z, C.z) < z || Math.min(A[k], B[k], C[k]) > a || Math.max(A[k], B[k], C[k]) < a) continue;
+      const d = (B[k] - A[k]) * (C.z - A.z) - (C[k] - A[k]) * (B.z - A.z);
+      if (Math.abs(d) < 1e-12) continue;
+      const u = ((a - A[k]) * (C.z - A.z) - (C[k] - A[k]) * (z - A.z)) / d, w = ((B[k] - A[k]) * (z - A.z) - (a - A[k]) * (B.z - A.z)) / d;
+      if (u >= 0 && w >= 0 && u + w <= 1) out.push(A[axis] + u * (B[axis] - A[axis]) + w * (C[axis] - A[axis]));
+    }
+    return out;
+  };
+  const painted = meshes.filter(({ m }) => m.material === v.paintMat);
+  const all = meshes.flatMap(({ m, q }) => (m.visible ? q : []));
+
+  // the wing's front edge: 3.5 cm ahead of the straight 45-degree line, blunt, and drooped below it
+  for (const [x, y] of [[3, 0.33], [4.5, 0.325]]) {
+    const first = painted.flatMap(({ q }) => q).filter((p) => Math.abs(p.x - x) < 0.12 && Math.abs(p.y - y) < 0.12 && Math.abs(p.z - (x - 2.475)) < 0.2);
+    assert.ok(first.length > 0, `wing edge at x ${x}`);
+    near(Math.min(...first.map((p) => p.z - p.x)), -2.475, 0.012, `wing edge ahead of its line at x ${x}`);
+  }
+  // the deck beside the engine humps runs level out to the wing's root: no trench along it
+  for (const z of [4.2, 4.5, 4.8, 5.0]) {
+    const h = [1.36, 1.4, 1.43, 1.46, 1.5].map((x) => Math.max(...along(painted, 'y', x, z)));
+    assert.ok(Math.max(...h) - Math.min(...h) < 0.03, `deck at z ${z}: ${h.map((y) => y.toFixed(3))}`);
+  }
+  // the tank's nose is tucked up under the shoulder fairing
+  for (const z of [-2.75, -2.6, -2.45]) {
+    const ys = along(painted, 'y', 1.52, z).filter((y) => y > 0.1 && y < 0.6).sort((a, b) => a - b);
+    assert.ok(ys.length >= 2, `tank and fairing at z ${z}`);
+    // (from the tank's top up to the fairing's underside there is no open air: they overlap or touch)
+    assert.ok(ys[1] - ys[0] < 0.03 || ys.length > 2, `gap over the tank's nose at z ${z}: ${ys.map((y) => y.toFixed(3))}`);
+  }
+  // the probes on the nose: a cone straight out of the middle of its round plate, the pitot tube low down ahead of it,
+  // and neither goes along when the intakes tilt
+  for (const sx of [-1, 1]) {
+    const cone = all.filter((p) => p.x * sx > 0.66 && p.z > -6.4 && p.z < -6.15 && p.y > 0);
+    assert.ok(cone.length > 8, 'angle-of-attack cone');
+    near(cone.reduce((s, p) => s + p.y, 0) / cone.length, 0.16, 0.01, 'height of the angle-of-attack cone');
+    near(cone.reduce((s, p) => s + p.z, 0) / cone.length, -6.27, 0.01, 'station of the angle-of-attack cone');
+    const pitot = all.filter((p) => p.x * sx > 0.67 && p.x * sx < 0.71 && p.y < -0.2 && p.z < -6.5 && p.z > -7);
+    near(Math.min(...pitot.map((p) => p.z)), -6.858, 0.01, 'tip of the pitot tube');
+  }
+  for (const { m, q } of meshes) {
+    const d = m.geometry.morphAttributes.position?.[0];
+    if (!v.inletMorphs.includes(m) || !d) continue;
+    for (let i = 0; i < q.length; i++) if (q[i].z < -5.6) assert.ok(Math.abs(d.getY(i)) + Math.abs(d.getZ(i)) < 1e-6, 'the intakes take a part of the nose along');
+  }
+  // the gun's port is a hole, not a painted patch: past the right fairing's side there, barrels stand inside; the left is whole
+  const side = (sx: number) => along(painted, 'x', 0.385, -2.02).filter((x) => x * sx > 1.6 && x * sx < 1.8);
+  assert.equal(side(1).length, 0, 'skin across the gun port');
+  assert.ok(side(-1).length > 0, 'the left fairing has a hole in it');
+  const barrels = all.filter((p) => p.x > 1.55 && p.x < 1.75 && p.y > 0.31 && p.y < 0.46 && Math.abs(p.z + 1.975) < 0.012);
+  assert.ok(barrels.length > 60, `gun barrels in the port: ${barrels.length} points`);
+  // one round vent, on the right side only
+  const vent = (sx: number) => meshes.filter(({ m }) => m.material !== v.paintMat).flatMap(({ q }) => q).filter((p) => p.x * sx > 0.55 && p.x * sx < 0.7 && Math.hypot(p.z + 2.587, p.y - 0.7) < 0.12).length;
+  assert.ok(vent(1) > 40 && vent(-1) === 0, `round vent: right ${vent(1)}, left ${vent(-1)}`);
 });

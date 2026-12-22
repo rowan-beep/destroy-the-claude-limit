@@ -3,6 +3,17 @@
 Every update gets a version number and notes here. The game shows the same
 notes under **NOTES** in the menu.
 
+## v7.28.0 (2026-12-22)
+
+### Air Combat: F-15EX cockpit, canopy and body details
+
+- **Improved: F-15EX: cockpit**
+  - The pilot's view has a proper HUD frame with thick posts and curved bars, one keypad controller under its window with knobs either side, rows of keys beside the big display, and the small displays moved to the lower corners. From outside, the ejection seats reach above the helmets and the HUD glass stands on truss arms.
+- **Improved: F-15EX: canopy**
+  - The windscreen frame and bow are painted like the jet, the bow between the seats leans forward, and the back corner of the glass, the sill and the sensor wedges are reshaped to photos of the real jet.
+- **Improved: F-15EX: body details**
+  - A real gun port with its barrels, proper nose probes, vents and grilles, red lamps in the wing roots, blunter wing leading edges, and new paint markings with the star on the body's sides.
+
 ## v7.27.0 (2026-12-22)
 
 ### Air Combat: F-15EX landing gear rebuilt
