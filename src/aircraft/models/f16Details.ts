@@ -7,7 +7,7 @@
 
 import * as THREE from 'three';
 import type { AirframeVisual } from './visual';
-import { P2, Livery, line, rivets, join, strip, roundBox, lathe, rod, loftProfile, stations, sstep } from './kit';
+import { stencil, P2, Livery, line, rivets, join, strip, roundBox, lathe, rod, loftProfile, stations, sstep } from './kit';
 import { partMaterials } from './parts';
 
 /**
@@ -345,7 +345,7 @@ export function paintDetails16(L: Livery): void {
         g.save();
         g.translate(x, y);
         g.rotate((sx * n(0) * Math.PI) / 180);
-        g.fillStyle = 'rgba(40,46,53,0.7)';
+        g.fillStyle = 'rgba(49,46,41,0.7)';
         g.font = `bold ${(ex[2] ?? 0.06) * s}px "Arial Narrow", Arial, sans-serif`;
         g.textAlign = 'center';
         g.fillText(WORDS16[n(1)], 0, 0);
@@ -357,7 +357,26 @@ export function paintDetails16(L: Livery): void {
 
 /** The sides' stencils, once the left side has been copied to the right (they read correctly on both). */
 export function paintText16(L: Livery): void {
-  for (const [text, z, y, h] of TEXT16) L.sideText(text, z, y, h * L.ps, 'rgba(38,44,50,0.72)');
+  // (each line is written eight times as large on a canvas of its own and halved three times: at a few pixels' height the browser
+  // squeezes and spaces the letters unevenly, and shrunk in one go they lose strokes)
+  for (const [text, z, y, h] of TEXT16) {
+    const px = h * L.ps, w = Math.ceil(px * text.length * 0.8 + 4), t = Math.ceil(px * 1.6);
+    const sheet = (k: number) => {
+      const c = document.createElement('canvas');
+      c.width = w * k;
+      c.height = t * k;
+      return { c, g: c.getContext('2d')! };
+    };
+    let a = sheet(8);
+    stencil(a.g, text, w * 4, t * 4, px * 8, 'rgba(47,44,39,0.85)');
+    for (const k of [4, 2, 1]) {
+      const b = sheet(k);
+      b.g.drawImage(a.c, 0, 0, w * k, t * k);
+      a = b;
+    }
+    L.sideDraw(z, y, (g, x, yy) => g.drawImage(a.c, Math.round(x - w / 2), Math.round(yy - t / 2)));
+  }
+
 }
 
 // ---------------------------------------------------------------------------
@@ -486,7 +505,8 @@ export function buildDetails16(v: AirframeVisual, p: F16Place): void {
     {
       const z0 = 1.525, z1 = 1.78, y0 = -0.352, y1 = -0.196, up = (t: number) => 0.048 * (1 - t);
       skin.push(...onSide(p, sx, z0, z1, y0, y1, up, true));
-      // (its mouth: dark, a little way in)
+      // (its mouth: dark, a little way in, and lined, so that nothing shows between the two)
+      hollow.push(...onSide(p, sx, z0 + 0.001, z0 + 0.06, y0 + 0.001, y1 - 0.001, (t) => up((0.001 + 0.059 * t) / (z1 - z0)) - 0.001, true));
       hollow.push(...onSide(p, sx, z0 + 0.012, z0 + 0.06, y0 + 0.004, y1 - 0.004, () => 0.033));
     }
     // under the left strake, beside the gap over the intake, a small scoop (92-0893 and 91-0418, Wikimedia Commons; War Thunder's
@@ -528,7 +548,8 @@ export function buildDetails16(v: AirframeVisual, p: F16Place): void {
     pale.push(rod(end.clone().add(V(0, 0, 0.07)), end.clone().add(V(0, 0, 0.05)), 0.004, 0.012, 12), rod(end.clone().add(V(0, 0, 0.05)), end.clone().add(V(0, 0, -0.07)), 0.012, 0.012, 12), rod(end.clone().add(V(0, 0, -0.07)), end.clone().add(V(0, 0, -0.21)), 0.0095, 0.008, 12));
   }
   // the small dark scoop on the right side, below the ejection seat's triangle (91-364; War Thunder's model)
-  add(join(onSide(p, 1, -2.82, -2.69, 0.13, 0.197, (t) => 0.018 + 0.012 * (1 - t))), pm.darkMetal);
+  // (open ahead and matt: its closed metal front caught a low sun like a mirror)
+  hollow.push(...onSide(p, 1, -2.82, -2.69, 0.13, 0.197, (t) => 0.018 + 0.012 * (1 - t), true));
   // the wedge-shaped scoop low on the left side, just ahead of the main gear's door: a point ahead, an open face behind (measured on
   // the photograph of 92-0893; War Thunder's model has it too. GUESS: how far in it reaches, about 5 cm)
   {

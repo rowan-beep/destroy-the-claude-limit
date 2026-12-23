@@ -141,7 +141,7 @@ function slab(o: SlabOpts): THREE.BufferGeometry {
         [w * keel - r * 0.3, yb],
         [w * keel, yb + r],
         [w, yb + Math.max(r, hh * 0.4)],
-        [w, yt - 0.006],
+        [w, yt - Math.min(0.006, hh * 0.4)], // (never below the keel, or the thin tip of the nose turns inside out)
         [w * 0.5, yt],
         [0, yt],
       ];

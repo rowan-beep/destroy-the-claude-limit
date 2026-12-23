@@ -3,6 +3,17 @@
 Every update gets a version number and notes here. The game shows the same
 notes under **NOTES** in the menu.
 
+## v7.29.1 (2026-12-23)
+
+### Air Combat: F-16C gaps and lettering
+
+- **Fixed: F-16C: see-through gaps**
+  - You can no longer see through the F-16C beside the intake, and a few smaller holes by the gear, tank pylons and scoops are closed too.
+- **Fixed: F-16C: lettering and seams**
+  - Lettering and insignia no longer look like speckled dots, and seams and rivets no longer look like strings of beads.
+- **Fixed: Hangar: checker pattern**
+  - The fine checker pattern that the hangar lamp threw on steep surfaces is gone, on every jet.
+
 ## v7.29.0 (2026-12-23)
 
 ### Air Combat: The F-16C remade

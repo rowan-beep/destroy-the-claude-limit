@@ -39,6 +39,18 @@ const note = (h: string, ...d: string[]): Note => ({ h, d });
 
 export const RELEASES: Release[] = [
   {
+    version: '7.29.1',
+    date: '2026-12-23',
+    air: {
+      title: 'F-16C gaps and lettering',
+      notes: [
+        fixed('F-16C: see-through gaps', 'You can no longer see through the F-16C beside the intake, and a few smaller holes by the gear, tank pylons and scoops are closed too.'),
+        fixed('F-16C: lettering and seams', 'Lettering and insignia no longer look like speckled dots, and seams and rivets no longer look like strings of beads.'),
+        fixed('Hangar: checker pattern', 'The fine checker pattern that the hangar lamp threw on steep surfaces is gone, on every jet.'),
+      ],
+    },
+  },
+  {
     version: '7.29.0',
     date: '2026-12-23',
     air: {

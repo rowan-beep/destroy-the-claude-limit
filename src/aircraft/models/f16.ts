@@ -147,7 +147,8 @@ function livery(team: string): Livery {
   L.copySides();
   paintText16(L);
   const teamCol = team === 'blue' ? '#34508a' : '#8a2d29';
-  const ink = 'rgba(48,55,62,0.85)';
+  // (a warm grey: the paint shader keeps such marks flat, see seamDepth in kit.ts)
+  const ink = 'rgba(58,55,50,0.85)';
   // the band across the fin under its cap, the insignia, the tail code and the serial (both sides read the right way round)
   for (const g of [L.gs, L.gr]) {
     g.fillStyle = teamCol;
@@ -212,7 +213,7 @@ function livery(team: string): Livery {
 
 /** The low-visibility insignia: the coalition's star (or triangle) in a ring, one dark grey. */
 function lowVis(g: CanvasRenderingContext2D, team: string, x: number, y: number, r: number): void {
-  const blue = team === 'blue', ink = 'rgba(58,66,74,0.9)';
+  const blue = team === 'blue', ink = 'rgba(69,66,61,0.9)';
   g.save();
   g.translate(x, y);
   g.strokeStyle = ink;
@@ -297,7 +298,7 @@ export function buildF16(v: AirframeVisual): void {
   }
   // (two greys above, as on every US Block 50: the back and the inner wings darker, the nose, the fin and the tailplanes paler. Where
   // the darker one ends is read off photographs of 92-0893, 91-366, 91-342 and 91-403; GUESS: its edge on the wing, to about 30 cm)
-  const paint = skinMaterial({ top: new THREE.Color('#757a7d'), bottom: new THREE.Color('#7d8286'), camo: { color: new THREE.Color('#5a6067'), amount: 1, layout: 'spine' }, livery: L, roughness: 0.55, metalness: 0.05 });
+  const paint = skinMaterial({ top: new THREE.Color('#757a7d'), bottom: new THREE.Color('#7d8286'), camo: { color: new THREE.Color('#5a6067'), amount: 1, layout: 'spine' }, livery: L, roughness: 0.55, metalness: 0.05, seamDepth: 0.0016 });
   v.paintMat = paint;
   const skin = (g: THREE.BufferGeometry) => v.addMesh(stamp(g), paint);
 
@@ -406,19 +407,30 @@ export function buildF16(v: AirframeVisual): void {
     sub: [2, 2, 3, 2],
     capStart: true,
   }));
-  // the block behind it, between the intake's shoulders and the strakes: it begins with a flat upright face, the step, and
-  // its flat sides run back into the trunk's
-  const blockW = curve([[STEP_Z, 0.572], [-1.7, 0.578], [JOIN_Z, 0.624], [JOIN_Z + 0.05, 0.6]]);
-  skin(loftProfile({
-    stations: stations(STEP_Z, JOIN_Z + 0.05, 12),
-    // (its underside stays above the duct's roof, which rises here)
-    profile: (z) => { const y = -0.24 + (z - STEP_Z) * 0.12; return [[0, y], [blockW(z) - 0.02, y], [blockW(z), y + 0.015], [blockW(z), -0.02], [0, -0.02]] as P2[]; },
-    sub: [1, 1, 4, 1],
-  }));
+  // the block behind it, between the intake's shoulders and the strakes. Its back edge is the body's own outline where that begins,
+  // point for point, and its front edge that of the flat upright face, the step: nothing is open between them. The sides run
+  // straight from one to the other, their feet sunk in the intake's shoulders and their heads in the strakes
   {
-    // its face on its own points, so that it shades flat like the reference's and not smeared into the sides
-    const w = blockW(STEP_Z), s = new THREE.Shape();
-    ([[-w, -0.02], [-w, -0.24], [w, -0.24], [w, -0.02]] as P2[]).forEach(([x, y], i) => (i ? s.lineTo(x, y) : s.moveTo(x, y)));
+    const all = ring(mirrorHalf(aftBody(JOIN_Z)), ringSub), from = all.findIndex(([x, y]) => x > 0.5 && y > -0.31), to = all.findIndex(([x, y], i) => i > from && x > 0.89 && y > -0.1);
+    const back = all.slice(from, to + 1), W = 0.572, rows = 12, pos: number[] = [], idx: number[] = [];
+    const front = back.map((_, k): P2 => [W, -0.235 + (0.215 * k) / (back.length - 1)]);
+    for (let r = 0; r <= rows; r++) {
+      const s = r / rows, z = STEP_Z + (JOIN_Z - STEP_Z) * s;
+      back.forEach(([x, y], k) => pos.push(front[k][0] + (x - front[k][0]) * s ** 1.4, front[k][1] + (y - front[k][1]) * s, z));
+    }
+    const n = back.length;
+    for (let r = 0; r < rows; r++) for (let k = 0; k < n - 1; k++) {
+      const a = r * n + k;
+      idx.push(a, a + 1, a + n, a + 1, a + n + 1, a + n);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setIndex(idx);
+    g.computeVertexNormals();
+    const side = creased(g), s = new THREE.Shape();
+    skin(side);
+    skin(mirror(side));
+    ([[-W, front[n - 1][1]], [-W, front[0][1]], [W, front[0][1]], [W, front[n - 1][1]]] as P2[]).forEach(([x, y], i) => (i ? s.lineTo(x, y) : s.moveTo(x, y)));
     skin(strip(new THREE.ShapeGeometry(s).rotateY(Math.PI).translate(0, 0, STEP_Z)));
   }
   // --- canopy (frameless, gold tinted), seat and pilot

@@ -689,7 +689,7 @@ export function buildGear16(v: AirframeVisual, paint: THREE.Material, num: strin
         rod(on(0.93), on(0.97), 0.064, 0.064, 18),
         // the two ears the shock strut's foot sits between
         ...[-0.034, 0.034].map((e) => strip(new THREE.ExtrudeGeometry(new THREE.Shape([[-0.085, 0], [0.075, 0], [0.024, 0.13], [-0.024, 0.13]].map(([a, b]) => new THREE.Vector2(a, b))), { depth: 0.014, bevelEnabled: false }).translate(0, 0, -0.007)
-          .applyMatrix4(new THREE.Matrix4().makeBasis(V(side * Math.abs(n.x), n.y, 0).normalize(), up1, V(0, 0, 1))).translate(on(MAIN.foot).x + up1.x * 0.02, on(MAIN.foot).y + up1.y * 0.02, on(MAIN.foot).z + e))),
+          .applyMatrix4(new THREE.Matrix4().makeBasis(V(side * Math.abs(n.x), n.y, 0).normalize(), up1, V(0, 0, Math.sign(side * Math.abs(n.x) * up1.y - n.y * up1.x)))).translate(on(MAIN.foot).x + up1.x * 0.02, on(MAIN.foot).y + up1.y * 0.02, on(MAIN.foot).z + e))),
       ]), legPaint, leg.pivot);
       const foot = on(MAIN.foot).addScaledVector(up1, 0.125);
       parts(join([strip(new THREE.CylinderGeometry(0.018, 0.018, 0.1, 12).rotateX(Math.PI / 2).translate(foot.x, foot.y, foot.z))]), steel, leg.pivot);
@@ -728,7 +728,7 @@ export function buildGear16(v: AirframeVisual, paint: THREE.Material, num: strin
       const g: THREE.BufferGeometry[] = [rod(V(-0.21, 0.02, 0.01), V(0.21, 0.02, 0.01), 0.024, 0.024, 12), rod(on(0), on(0.62), 0.05, 0.05, 18)];
       for (const s of [-1, 1]) {
         const t = new THREE.Shape([[0.03, 0.035], [0.2, 0.035], [0.2, -0.005], [0.055, -0.15], [0.03, -0.15]].map(([a, b]) => new THREE.Vector2(a, b)));
-        t.holes.push(new THREE.Path([[0.055, -0.01], [0.15, -0.01], [0.055, -0.09]].map(([a, b]) => new THREE.Vector2(a, b))));
+        t.holes.push(new THREE.Path([[0.055, -0.01], [0.055, -0.09], [0.15, -0.01]].map(([a, b]) => new THREE.Vector2(a, b))));
         const e = new THREE.ExtrudeGeometry(t, { depth: 0.022, bevelEnabled: false }).translate(0, 0, -0.011).rotateX(Math.atan2(dir.z, dir.y) + Math.PI);
         g.push(strip(s > 0 ? e : e.applyMatrix4(new THREE.Matrix4().makeRotationZ(Math.PI)).applyMatrix4(new THREE.Matrix4().makeRotationX(Math.PI))));
       }

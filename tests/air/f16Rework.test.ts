@@ -317,3 +317,65 @@ test("F-16C: the position light's panel lies on the intake's skin all the way ro
     }
   }
 });
+
+test('F-16C: seams are shallow and lettering is flat paint, and the scoop under the canopy is open and matt', async () => {
+  // (the livery's inks, as they are set while it is drawn; red's own, so that it is not already drawn)
+  const inks = new Set<string>(), real = document.createElement.bind(document);
+  const g = new Proxy({} as Record<string, unknown>, {
+    get: (t, k) => (k === 'fillText' ? () => inks.add(String(t.fillStyle)) : k in t ? t[k as string] : noop()),
+    set: (t, k, x) => { t[k as string] = x; return true; },
+  });
+  (document as unknown as Record<string, unknown>).createElement = () => ({ width: 64, height: 64, style: {}, getContext: () => g, toDataURL: () => '' });
+  const { AirframeVisual } = await import('../../src/aircraft/models/visual');
+  const { buildF16 } = await import('../../src/aircraft/models/f16');
+  const { SPECS } = await import('../../src/aircraft/specs');
+  const v = new AirframeVisual({ type: 'F16C', spec: SPECS.F16C, callsign: 'T', stations: [], team: 'red' } as never);
+  try {
+    buildF16(v);
+  } finally {
+    (document as unknown as Record<string, unknown>).createElement = real;
+  }
+  v.root.updateMatrixWorld(true);
+  const deep = v.paintMat!.userData.skinUniforms.seamDepth.value as number;
+  assert.ok(deep > 0 && deep < 0.003, `the seams are ${deep * 1000} mm deep`);
+  inks.delete('rgba(48,54,60,0.95)'); // (the nose door's number: a picture of its own, not in the livery)
+  const dark = [...inks].map((s) => (s.match(/[\d.]+/g) ?? []).map(Number)).filter((c) => c.length >= 3 && c[0] < 100 && c[0] + c[1] + c[2] > 60);
+  assert.ok(dark.length >= 3, 'no dark lettering seen');
+  for (const [r, , b] of dark) assert.ok(r > b * 1.08, `lettering in rgb ${r}, .., ${b} would be cut into the skin as a groove`);
+  // the scoop: nothing there shines like bare metal
+  const shiny: string[] = [];
+  v.body.traverse((o) => {
+    const m = o as THREE.Mesh, mat = m.material as THREE.MeshStandardMaterial;
+    if (!m.isMesh || !(mat.metalness > 0.6)) return;
+    for (const t of tris(v, (q) => q === m, new THREE.Box3(new THREE.Vector3(0.4, 0.12, -2.83), new THREE.Vector3(1.2, 0.2, -2.68)))) if (t) shiny.push(mat.uuid);
+  });
+  assert.equal(shiny.length, 0, 'shiny metal where the scoop is');
+});
+
+test('F-16C: nothing is open beside the block over the intake: from ahead, below and the side no line ends on the inside of a surface', async () => {
+  const v = await jet();
+  v.root.updateMatrixWorld(true);
+  const box = new THREE.Box3(new THREE.Vector3(-1.4, -0.7, -2.6), new THREE.Vector3(1.4, 0.3, -0.6)), near: THREE.Mesh[] = [];
+  v.body.traverse((o) => {
+    const m = o as THREE.Mesh, mat = m.material as THREE.Material;
+    if (!m.isMesh || !m.visible || mat.side !== THREE.FrontSide || mat.transparent) return;
+    if (!new THREE.Box3().setFromObject(m).intersectsBox(box)) return;
+    near.push(new THREE.Mesh(m.geometry, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })));
+    near[near.length - 1].matrixWorld.copy(m.matrixWorld);
+  });
+  const ray = new THREE.Raycaster(), n = new THREE.Vector3();
+  let seen = 0, open = 0, worst = '';
+  for (const s of [-1, 1]) for (const e of [[2.4, -0.12, -4.4], [1.6, -0.2, -5.5], [3, -0.9, -3.2], [3, -0.17, -2.2]]) {
+    const eye = new THREE.Vector3(s * e[0], e[1], e[2]);
+    for (let z = -1.85; z < -1.3; z += 0.04) for (let y = -0.34; y < 0; y += 0.02) {
+      ray.set(eye, new THREE.Vector3(s * 0.61, y, z).sub(eye).normalize());
+      const h = ray.intersectObjects(near, false)[0];
+      if (!h) continue;
+      seen++;
+      n.copy(h.face!.normal).transformDirection(h.object.matrixWorld);
+      if (n.dot(ray.ray.direction) > 0.001) open++, (worst = h.point.toArray().map((q) => q.toFixed(2)).join(', '));
+    }
+  }
+  assert.ok(seen > 1500, `only ${seen} lines met the jet`);
+  assert.equal(open, 0, `${open} of ${seen} lines look into the jet, e.g. at ${worst}`);
+});

@@ -1348,6 +1348,8 @@ export function buildHangarInterior(scene: THREE.Scene): HangarInterior {
   key.castShadow = q !== 'low';
   key.shadow.mapSize.set(q === 'medium' ? 1024 : 2048, q === 'medium' ? 1024 : 2048);
   key.shadow.bias = -0.0002;
+  // (without this the lamp's own shadow drew a fine checker pattern on steep skin, such as a jet's sides)
+  key.shadow.normalBias = 0.03;
   key.shadow.radius = 4;
   key.shadow.autoUpdate = false;
   key.shadow.needsUpdate = true;

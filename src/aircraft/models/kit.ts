@@ -782,6 +782,12 @@ export interface SkinParams {
    * metallic finish: no shade lift, little metalness, the near-black ones flat. 0 (default) = off.
    */
   markPaint?: number;
+  /**
+   * > 0: the depth in metres of the seams drawn in the livery (0, the default, = 6.5 mm). They are shallow then, and flatten out
+   * before they are narrower than the screen's pixels, where they would break up into light and dark specks. A pale mark leaves no
+   * groove round itself, and marks in a warm grey (more red than blue: lettering, insignia) are paint, with no depth at all.
+   */
+  seamDepth?: number;
   /** camouflage patches over the factory paint: their colour and strength (0..1) */
   camo?: { color: THREE.Color; amount: number; /** 'spine': one darker patch over the back and the inner wings (the F-16's) instead of the mottled ones */ layout?: 'spine' };
 }
@@ -809,6 +815,7 @@ uniform float customScale;  // metres per wrap tile
 uniform float brightness;
 uniform float paintLift;
 uniform float seamRel;
+uniform float seamDepth;
 uniform float markPaint;
 uniform float radomeZ;
 uniform float radomeTip;
@@ -991,6 +998,12 @@ const SKIN_FRAG = /* glsl */ `
     float lumB = dot( base * ( 1.0 - mb.a ) + mb.rgb, vec3( 0.3333 ) );
     float dark = clamp( ( lumB - lumA ) * 3.0, 0.0, 1.0 );
     if ( seamRel > 0.0 ) dark = clamp( ( lumB - lumA ) / max( lumB, 0.004 ) * seamRel, 0.0, 1.0 );
+    float seamDeep = 0.0065;
+    if ( seamDepth > 0.0 ) {
+      dark = clamp( ( min( lumB, dot( base, vec3( 0.3333 ) ) ) - lumA ) * 3.0, 0.0, 1.0 );
+      dark *= 1.0 - smoothstep( 0.04, 0.14, ( m.r - m.b ) / max( m.r, 0.002 ) ) * smoothstep( 0.1, 0.35, m.a );
+      seamDeep = seamDepth * ( 1.0 - smoothstep( 0.002, 0.006, length( fwidth( vSkin ) ) ) );
+    }
     // painted markings over a metallic finish (see markPaint)
     float markA = 0.0;
     float markFlat = 0.0;
@@ -999,7 +1012,7 @@ const SKIN_FRAG = /* glsl */ `
       markFlat = markA * ( 1.0 - smoothstep( 0.008, 0.04, dot( m.rgb / max( m.a, 0.001 ), vec3( 0.3333 ) ) ) );
       dark *= 1.0 - markA;
     }
-    skinDepth = dark * 0.0065;
+    skinDepth = dark * seamDeep;
     // weathering is kept apart from the paint colour and applied over the finished
     // livery, so it shows on jets painted all over (camouflage) as well as plain ones
     vec3 wear = vec3( 1.0 );
@@ -1220,6 +1233,7 @@ export function skinMaterial(p: SkinParams): THREE.MeshStandardMaterial {
     brightness: { value: 1 },
     paintLift: { value: p.paintLift ?? 1 },
     seamRel: { value: p.seamRel ?? 0 },
+    seamDepth: { value: p.seamDepth ?? 0 },
     markPaint: { value: p.markPaint ?? 0 },
     radomeZ: { value: p.radomeZ ?? -1e4 },
     radomeTip: { value: p.radomeTip ?? -1e4 - 1 },
@@ -1255,7 +1269,7 @@ function applySkin(mat: THREE.MeshStandardMaterial, uniforms: Record<string, THR
       .replace('#include <aomap_fragment>', '#include <aomap_fragment>\n' + SKIN_AO)
       .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + SKIN_BOUNCE);
   };
-  mat.customProgramCacheKey = () => 'skin-v17';
+  mat.customProgramCacheKey = () => 'skin-v18';
   void id;
 }
 
