@@ -7,7 +7,7 @@
 
 import * as THREE from 'three';
 import type { AirframeVisual } from './visual';
-import { P2, Livery, line, rivets, join, strip, roundBox, lathe } from './kit';
+import { stencil, P2, Livery, line, rivets, join, strip, roundBox, lathe } from './kit';
 import { blade, partMaterials } from './parts';
 
 /**
@@ -414,9 +414,33 @@ export const DETAILS: readonly Detail[] = [
   ['s', 0, 'R', [7.04, 2.88, 8.28, 2.83]],
   ['s', 0, 'L', [6.89, 1.95, 6.86, 0.35]],];
 
+/**
+ * A line of small lettering, centred. It is written eight times as large on a canvas of its own and halved three times: at a few
+ * pixels' height the browser squeezes and spaces the letters unevenly, and shrunk in one go they lose strokes.
+ */
+export function smallText(g: CanvasRenderingContext2D, text: string, x: number, y: number, px: number, color: string, angle = 0): void {
+  const l = px * text.length * 0.8 + 4, h = px * 1.6, c = Math.abs(Math.cos(angle)), s = Math.abs(Math.sin(angle));
+  const w = Math.ceil(l * c + h * s), t = Math.ceil(l * s + h * c);
+  const sheet = (k: number) => {
+    const e = document.createElement('canvas');
+    e.width = w * k;
+    e.height = t * k;
+    return { e, g: e.getContext('2d')! };
+  };
+  let a = sheet(8);
+  stencil(a.g, text, w * 4, t * 4, px * 8, color, angle);
+  for (const k of [4, 2, 1]) {
+    const b = sheet(k);
+    b.g.drawImage(a.e, 0, 0, w * k, t * k);
+    a = b;
+  }
+  g.drawImage(a.e, Math.round(x - w / 2), Math.round(y - t / 2));
+}
+
 /** Draws the painted details on the livery's top, bottom and (left, before it is copied) side canvases. */
 export function paintDetails(L: Livery): void {
-  const SEAM = 'rgba(6,7,9,0.5)', DARK = 'rgba(14,15,17,0.92)', STEN = 'rgba(40,46,53,0.8)', RIV = 'rgba(4,5,6,0.42)';
+  // (lettering and rivet heads in warm tones, which the paint shader keeps flat: see seamDepth in kit.ts)
+  const SEAM = 'rgba(6,7,9,0.5)', DARK = 'rgba(14,15,17,0.92)', STEN = 'rgba(50,46,40,0.8)', RIV = 'rgba(9,7,5,0.42)';
   for (const [canvas, side, kind, v, ex = []] of DETAILS) {
     const g = canvas === 't' ? L.gt : canvas === 'b' ? L.gb : L.gs;
     const s = canvas === 't' ? L.pt : canvas === 'b' ? L.pb : L.ps;
@@ -451,17 +475,7 @@ export function paintDetails(L: Livery): void {
         for (let i = 1; i < rows; i++) g.fillRect(bx, by + (bh * i) / rows - 0.004 * s, bw, 0.008 * s);
         line(g, [[bx, by], [bx + bw, by], [bx + bw, by + bh], [bx, by + bh]], w * 1.4, SEAM, true);
       };
-      const word = (t: string, size: number, angle: number) => {
-        g.save();
-        g.translate(x, y);
-        g.rotate(angle);
-        g.fillStyle = STEN;
-        g.font = `bold ${size * s}px "Arial Narrow", Arial, sans-serif`;
-        g.textAlign = 'center';
-        g.textBaseline = 'middle';
-        g.fillText(t, 0, 0);
-        g.restore();
-      };
+      const word = (t: string, size: number, angle: number) => smallText(g, t, x, y, size * s, STEN, angle);
       /** a light run of grime behind a cap or a latch, the way the air (or the fluid) goes */
       const streak = (len: number, ww: number, a: number) => {
         const grd = g.createLinearGradient(x, y, x, y + len * s);
@@ -513,7 +527,7 @@ export function paintDetails(L: Livery): void {
         g.fillRect(x + dx * 0.5 - 0.03 * s, Math.min(y, y1) + 0.03 * s, 0.06 * s, 0.02 * s);
       } else if (kind === 'X') {
         const len = num(1) * s, n = 3, h = 0.013 * s;
-        g.fillStyle = 'rgba(40,46,53,0.6)';
+        g.fillStyle = 'rgba(50,46,40,0.6)';
         for (let i = 0; i < n; i++) {
           // (broken up into "words")
           for (let u = 0, k = 0; u < len * (i === 0 ? 0.7 : 1); k++) {
@@ -538,7 +552,7 @@ export function paintDetails(L: Livery): void {
         const r = 0.066 * s;
         g.fillStyle = 'rgba(204,206,198,0.55)';
         g.beginPath(); g.moveTo(x - r, y - r * 0.8); g.lineTo(x + r, y - r * 0.8); g.lineTo(x, y + r * 0.9); g.closePath(); g.fill();
-        g.fillStyle = 'rgba(70,80,92,0.7)';
+        g.fillStyle = 'rgba(86,80,72,0.7)';
         for (const [k, w0] of [[-0.55, 1.1], [-0.28, 0.8], [-0.02, 0.5], [0.24, 0.26]]) g.fillRect(x - (w0 * r) / 2, y + k * r, w0 * r, r * 0.12);
       } else if (kind === 'H') {
         g.fillStyle = 'rgba(214,220,222,0.55)';

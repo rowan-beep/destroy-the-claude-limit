@@ -3,6 +3,13 @@
 Every update gets a version number and notes here. The game shows the same
 notes under **NOTES** in the menu.
 
+## v7.30.1 (2026-12-23)
+
+### Air Combat: F-15EX lettering
+
+- **Fixed: F-15EX: speckled lettering and rivets**
+  - The F-15EX's lettering, star and rescue arrow are flat paint that reads clearly, the rivets are flat dots, and the seams no longer break up into specks. RESCUE now lies along its arrow on the right side too.
+
 ## v7.30.0 (2026-12-23)
 
 ### Air Combat: Real-looking tracers

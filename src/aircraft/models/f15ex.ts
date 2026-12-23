@@ -14,7 +14,7 @@ import {
 } from './kit';
 import { intake, partMaterials, blade, probe, formationStrip } from './parts';
 import { nozzleF15EX } from './nozzles';
-import { paintDetails, buildDetails } from './f15exDetails';
+import { paintDetails, buildDetails, smallText } from './f15exDetails';
 import { gearDoor, unitRod } from './gear';
 import { buildFittings, gunPort, wallOf, LAMPS } from './f15exFittings';
 import { buildCanopyFrames, buildCockpits, type CockpitPlace } from './f15exCockpit';
@@ -970,9 +970,12 @@ function livery(team: string, withCamo = true): Livery {
   const SEAM = 'rgba(6,7,9,0.6)';
   const SEAM_L = 'rgba(6,7,9,0.38)';
   // stencils: dark grey on the light paint; codes: flat black
-  const STEN = 'rgba(44,50,57,0.85)';
+  // (a warm grey: the paint shader keeps such marks flat, see seamDepth in kit.ts. In a blue grey they were cut in as grooves)
+  const STEN = 'rgba(54,50,44,0.85)';
   const BLACK = 'rgba(12,13,15,0.97)';
   const red = 'rgba(176,44,36,0.92)';
+  /** a line of small lettering, the right way round on both sides */
+  const small = (s: string, z: number, y: number, px: number, col: string, angle = 0) => L.sideDraw(z, y, (g, x, yy) => smallText(g, s, x, yy, px, col, angle));
   const fill = (g: CanvasRenderingContext2D, pts: P2[], col: string | CanvasGradient) => {
     g.fillStyle = col;
     g.beginPath();
@@ -983,7 +986,7 @@ function livery(team: string, withCamo = true): Livery {
   const rect = (g: CanvasRenderingContext2D, a: P2, b: P2, w = 1.2, col = SEAM) => line(g, [a, [b[0], a[1]], b, [a[0], b[1]]], w, col, true);
   /** a row of screw heads round a door (canvas points) */
   const screws = (g: CanvasRenderingContext2D, a: P2, b: P2, step: number) => {
-    for (const [p, q] of [[a, [b[0], a[1]]], [[b[0], a[1]], b], [b, [a[0], b[1]]], [[a[0], b[1]], a]] as [P2, P2][]) rivets(g, p, q, step, 0.75, 'rgba(4,5,6,0.45)');
+    for (const [p, q] of [[a, [b[0], a[1]]], [[b[0], a[1]], b], [b, [a[0], b[1]]], [[a[0], b[1]], a]] as [P2, P2][]) rivets(g, p, q, step, 0.75, 'rgba(9,7,5,0.45)');
   };
   /** small stencil text: a few lines of dark grey "writing" (legible only up close, as on the jet) */
   const stencilBlock = (g: CanvasRenderingContext2D, x: number, y: number, w: number, lines: number, px: number, col = STEN) => {
@@ -1292,7 +1295,7 @@ function livery(team: string, withCamo = true): Livery {
   const lowVis = (g: CanvasRenderingContext2D, x: number, y: number, r: number) => {
     g.save();
     g.translate(x, y);
-    g.strokeStyle = 'rgba(62,70,79,0.9)';
+    g.strokeStyle = 'rgba(70,68,64,0.9)';
     g.lineWidth = Math.max(1, r * 0.07);
     g.beginPath();
     g.arc(0, 0, r * 0.94, 0, Math.PI * 2);
@@ -1311,7 +1314,7 @@ function livery(team: string, withCamo = true): Livery {
       g.lineTo(-r * 0.64, r * 0.45);
     }
     g.closePath();
-    g.fillStyle = blue ? 'rgba(62,70,79,0.9)' : 'rgba(140,46,40,0.95)';
+    g.fillStyle = blue ? 'rgba(70,68,64,0.9)' : 'rgba(140,46,40,0.95)';
     g.fill();
     g.lineWidth = Math.max(1, r * 0.05);
     g.stroke();
@@ -1327,10 +1330,10 @@ function livery(team: string, withCamo = true): Livery {
     lowVis(gb, ...B(xw, w.le + 0.5 * (w.te - w.le)), 0.42 * pb);
   }
   // the jet's data block on each intake's side, and the rescue arrow beside the canopy's external handle, both in the
-  // low-visibility blue grey the photos show (they were hatched blocks and red words that are on no F-15EX)
-  const LOW = 'rgba(92,104,118,0.85)';
+  // low-visibility grey the photos show (they were hatched blocks and red words that are on no F-15EX)
+  const LOW = 'rgba(90,88,83,0.85)';
   ['US AIR FORCE F-15EX-88-MC', blue ? 'SERIAL NO. 20-0001A' : 'SERIAL NO. 22-0315A', 'SERVICE THIS AIRCRAFT WITH GRADE', 'JP-8 FUEL. REF T.O. 42B1-1-14'].forEach((s, i) => {
-    L.sideText(s, -3.2, 0.35 - i * 0.05, (i < 2 ? 0.052 : 0.034) * ps, i < 2 ? 'rgba(92,104,118,0.7)' : 'rgba(92,104,118,0.45)');
+    small(s, -3.2, 0.35 - i * 0.05, (i < 2 ? 0.052 : 0.034) * ps, i < 2 ? 'rgba(90,88,83,0.75)' : 'rgba(90,88,83,0.6)');
   });
   L.sideDraw(-4.39, 0.085, (g, x, y) => {
     g.save();
@@ -1345,7 +1348,7 @@ function livery(team: string, withCamo = true): Livery {
     g.stroke();
     g.restore();
   });
-  L.sideText('RESCUE', -4.375, 0.095, 0.062 * ps, LOW, 'bold', -0.6);
+  small('RESCUE', -4.375, 0.095, 0.062 * ps, LOW, -0.6);
   // the canopy's own lower edge: from the windscreen's frame back under the sill, and up behind the glass's end (two side
   // photos of F-15EXs)
   for (const g of [L.gs, L.gr]) {
@@ -1355,8 +1358,8 @@ function livery(team: string, withCamo = true): Livery {
     line(g, j, 1.2, SEAM);
   }
   // probe stencils, legible only up close (as on the jet)
-  L.sideText('PITOT HEAT', -6.54, -0.33, 0.04 * ps, STEN);
-  L.sideText('AOA', -6.27, 0.055, 0.04 * ps, STEN);
+  small('PITOT HEAT', -6.54, -0.33, 0.04 * ps, STEN);
+  small('AOA', -6.27, 0.055, 0.04 * ps, STEN);
   // the refuelling receptacle's door in the left shoulder fairing, ahead of the wing's root: a black outline, square in
   // front and rounded behind, over the plain paint, and a second bar ahead of it with a line between (a photo of a real
   // F-15EX; the outline runs round the 3D model's two panels). The boom operator's numbers on both intake tops, a
@@ -1380,7 +1383,7 @@ function livery(team: string, withCamo = true): Livery {
       gt.save();
       gt.translate(...T(xn, zn));
       gt.rotate((-Math.PI / 2) * sx);
-      gt.fillStyle = 'rgba(24,27,31,0.92)';
+      gt.fillStyle = 'rgba(30,27,24,0.92)';
       gt.font = `bold ${Math.max(5, 0.1 * pt)}px Arial`;
       gt.textAlign = 'center';
       gt.textBaseline = 'middle';
@@ -1423,7 +1426,7 @@ export function buildF15EX(v: AirframeVisual): void {
   const paint = skinMaterial({
     top: new THREE.Color(F15_GREY), bottom: new THREE.Color(F15_GREY), livery: L, roughness: 0.6, metalness: 0.12,
     radomeZ: RADOME_Z, radomeTint: [0.74, 0.76, 0.78],
-    seamRel: 1.1, markPaint: 1,
+    seamRel: 1.1, markPaint: 1, seamDepth: 0.0009,
   });
   v.paintMat = paint;
   const skin = (g: THREE.BufferGeometry) => v.addMesh(stamp(g), paint);

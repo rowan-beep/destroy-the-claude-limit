@@ -1000,8 +1000,10 @@ const SKIN_FRAG = /* glsl */ `
     if ( seamRel > 0.0 ) dark = clamp( ( lumB - lumA ) / max( lumB, 0.004 ) * seamRel, 0.0, 1.0 );
     float seamDeep = 0.0065;
     if ( seamDepth > 0.0 ) {
-      dark = clamp( ( min( lumB, dot( base, vec3( 0.3333 ) ) ) - lumA ) * 3.0, 0.0, 1.0 );
-      dark *= 1.0 - smoothstep( 0.04, 0.14, ( m.r - m.b ) / max( m.r, 0.002 ) ) * smoothstep( 0.1, 0.35, m.a );
+      float paintB = min( lumB, dot( base, vec3( 0.3333 ) ) );
+      dark = clamp( ( paintB - lumA ) * 3.0, 0.0, 1.0 );
+      if ( seamRel > 0.0 ) dark = clamp( ( paintB - lumA ) / max( paintB, 0.004 ) * seamRel, 0.0, 1.0 );
+      dark *= 1.0 - smoothstep( 0.04, 0.14, ( m.r - m.b ) / max( m.r, 0.002 ) ) * smoothstep( 0.02, 0.12, m.a );
       seamDeep = seamDepth * ( 1.0 - smoothstep( 0.002, 0.006, length( fwidth( vSkin ) ) ) );
     }
     // painted markings over a metallic finish (see markPaint)
@@ -1078,7 +1080,8 @@ const SKIN_FRAG = /* glsl */ `
       float sc = ( 1.0 - smoothstep( sr * 0.8, sr * 1.2, length( vec2( ( fract( vSkin.z / 0.06 + 0.5 ) - 0.5 ) * 0.06, ( fract( sAcross / 0.06 + 0.5 ) - 0.5 ) * 0.06 ) ) ) ) * smoothstep( 0.15, 0.5, dark ) * pow( 0.003 / sr, 0.2 );
       float fast = max( max( rivA, rivB ) * 0.8 * rk, sc * skinMid ) * step( radomeZ, vSkin.z );
       // heads sit a hair proud of the paint, a little darker and duller where it is thin
-      skinDepth -= fast * 0.00045 * skinNear;
+      // (with fine seams, flat until they are several pixels across: one or two pixels wide, each was a light and a dark speck)
+      skinDepth -= fast * 0.00045 * ( seamDepth > 0.0 ? 1.0 - smoothstep( 0.0004, 0.0011, skinPx ) : skinNear );
       wear *= 1.0 - fast * 0.28;
       skinRough += fast * 0.15;
       // the paint itself: a fine "orange peel" texture that breaks up the reflections

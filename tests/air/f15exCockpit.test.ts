@@ -168,3 +168,17 @@ test("F-15EX: from the pilot's eye every key of the up-front controller shows, a
     }
   }
 });
+
+test('F-15EX: lettering and insignia are flat paint and the seams are shallow', async () => {
+  const v = await made;
+  const u = v.paintMat!.userData.skinUniforms;
+  assert.ok(u.seamDepth.value > 0 && u.seamDepth.value < 0.003, `the seams are ${u.seamDepth.value * 1000} mm deep`);
+  // (the paint shader keeps near-black codes and marks in a warm grey flat; a mark in a blue or a neutral grey is cut in as a groove)
+  const inks = new Map<string, string>();
+  for (const { t, fill } of texts) if (/^(US AIR FORCE|SERIAL|SERVICE|JP-8|RESCUE|PITOT HEAT|AOA|NO STEP|WARNING)/.test(t)) inks.set(t, fill);
+  assert.ok(inks.size >= 8, `only ${[...inks.keys()].join(', ')} seen`);
+  for (const [t, fill] of inks) {
+    const [r, , b] = (fill.match(/[\d.]+/g) ?? []).map((c) => (Number(c) / 255) ** 2.2);
+    assert.ok((r - b) / r > 0.12, `${t} in ${fill} would be cut into the skin`);
+  }
+});

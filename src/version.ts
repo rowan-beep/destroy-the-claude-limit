@@ -39,6 +39,16 @@ const note = (h: string, ...d: string[]): Note => ({ h, d });
 
 export const RELEASES: Release[] = [
   {
+    version: '7.30.1',
+    date: '2026-12-23',
+    air: {
+      title: 'F-15EX lettering',
+      notes: [
+        fixed('F-15EX: speckled lettering and rivets', 'The F-15EX\'s lettering, star and rescue arrow are flat paint that reads clearly, the rivets are flat dots, and the seams no longer break up into specks. RESCUE now lies along its arrow on the right side too.'),
+      ],
+    },
+  },
+  {
     version: '7.30.0',
     date: '2026-12-23',
     air: {
