@@ -23,6 +23,7 @@ import { TrailRenderer, Trail } from './trails';
 import { MotorPhase, PuffSpot, puffGap, puffLook, puffSpots, smokeColour, smokeDensity, trailStyle } from './missileSmoke';
 import { getSmokeTexture, getSoftDotTexture } from './textures';
 import { rand, randGauss } from '../core/rng';
+import { tracerBurn, tracerMaterial, tracerTail, tracerView } from './tracers';
 import { gunSmokePuffs, GUN_SMOKE_INTERVAL, GUN_SMOKE_LIFE } from './gunSmoke';
 import { srgb, smoothstep } from '../core/math';
 import { terrainHeight } from '../world/terrain';
@@ -30,42 +31,6 @@ import { EjectionEffects, ejectionSamples } from './ejection';
 import { JetDeathFx, jetDeathSamples } from './jetDeath';
 import { addImpact, seaHeight } from '../world/seaWaves';
 import { xraySamples } from '../aircraft/models/xray';
-
-const TRACER_VERT = /* glsl */ `
-attribute vec3 iStart;
-attribute vec3 iEnd;
-attribute vec3 iColor;
-varying vec3 vColor;
-varying float vV;
-#include <common>
-#include <logdepthbuf_pars_vertex>
-void main() {
-  vColor = iColor;
-  vV = position.y;
-  vec4 a = modelViewMatrix * vec4( iStart, 1.0 );
-  vec4 b = modelViewMatrix * vec4( iEnd, 1.0 );
-  vec3 dir = b.xyz - a.xyz;
-  vec3 side = normalize( cross( dir, vec3( 0.0, 0.0, 1.0 ) ) + 1e-6 );
-  float dist = length( mix( a.xyz, b.xyz, position.x ) );
-  float w = max( 0.22, dist * 0.0016 );
-  vec4 p = mix( a, b, position.x );
-  p.xyz += side * position.y * w;
-  gl_Position = projectionMatrix * p;
-  #include <logdepthbuf_vertex>
-}
-`;
-
-const TRACER_FRAG = /* glsl */ `
-varying vec3 vColor;
-varying float vV;
-#include <common>
-#include <logdepthbuf_pars_fragment>
-void main() {
-  #include <logdepthbuf_fragment>
-  float e = 1.0 - abs( vV );
-  gl_FragColor = vec4( vColor * e * 2.5, 1.0 );
-}
-`;
 
 interface MissileVis {
   mesh: THREE.Mesh;
@@ -165,17 +130,8 @@ export class CombatRenderer {
     this.tracerGeo.setAttribute('iStart', new THREE.InstancedBufferAttribute(this.tracerStart, 3).setUsage(THREE.DynamicDrawUsage));
     this.tracerGeo.setAttribute('iEnd', new THREE.InstancedBufferAttribute(this.tracerEnd, 3).setUsage(THREE.DynamicDrawUsage));
     this.tracerGeo.setAttribute('iColor', new THREE.InstancedBufferAttribute(this.tracerCol, 3).setUsage(THREE.DynamicDrawUsage));
-    this.tracerMesh = new THREE.Mesh(
-      this.tracerGeo,
-      new THREE.ShaderMaterial({
-        vertexShader: TRACER_VERT,
-        fragmentShader: TRACER_FRAG,
-        transparent: true,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending,
-        side: THREE.DoubleSide,
-      }),
-    );
+    this.tracerMesh = new THREE.Mesh(this.tracerGeo, tracerMaterial());
+    this.tracerMesh.onBeforeRender = tracerView;
     this.tracerMesh.frustumCulled = false;
     this.tracerMesh.renderOrder = 17;
     scene.add(this.tracerMesh);
@@ -734,12 +690,13 @@ export class CombatRenderer {
     for (let i = 0; i < b.count && n < max; i++) {
       if (!b.tracer[i]) continue;
       const x = b.px[i] - this.origin.x, y = b.py[i] - this.origin.y, z = b.pz[i] - this.origin.z;
-      // the streak trails 35 ms of flight, but never reaches back past the
-      // muzzle (a fresh round's full tail used to start behind the jet)
+      // the tail never reaches back past the muzzle (a fresh round's full tail
+      // used to start behind the jet)
       const o = b.owner[i];
       const age = ROUND_LIFE - b.life[i];
       const sp = Math.hypot(b.vx[i], b.vy[i], b.vz[i]) || 1;
-      const len = Math.min(0.035, (age * (o ? o.spec.gun.muzzleVelocity : sp)) / sp);
+      const len = tracerTail(age, o ? o.spec.gun.muzzleVelocity : sp, sp);
+      const burn = tracerBurn(b.life[i]);
       this.tracerEnd[n * 3] = x;
       this.tracerEnd[n * 3 + 1] = y;
       this.tracerEnd[n * 3 + 2] = z;
@@ -747,9 +704,9 @@ export class CombatRenderer {
       this.tracerStart[n * 3 + 1] = y - b.vy[i] * len;
       this.tracerStart[n * 3 + 2] = z - b.vz[i] * len;
       const blue = b.owner[i]?.team === 'blue';
-      this.tracerCol[n * 3] = blue ? 1.0 : 1.0;
-      this.tracerCol[n * 3 + 1] = blue ? 0.75 : 0.45;
-      this.tracerCol[n * 3 + 2] = blue ? 0.35 : 0.2;
+      this.tracerCol[n * 3] = burn;
+      this.tracerCol[n * 3 + 1] = (blue ? 0.42 : 0.16) * burn;
+      this.tracerCol[n * 3 + 2] = (blue ? 0.07 : 0.05) * burn;
       n++;
     }
     this.tracerGeo.instanceCount = n;

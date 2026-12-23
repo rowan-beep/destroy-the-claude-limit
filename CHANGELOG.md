@@ -3,6 +3,13 @@
 Every update gets a version number and notes here. The game shows the same
 notes under **NOTES** in the menu.
 
+## v7.30.0 (2026-12-23)
+
+### Air Combat: Real-looking tracers
+
+- **Improved: Cannon tracers**
+  - Cannon rounds now look like real tracers, a hot glowing point with a short fading tail, instead of flat blocks. Your side's are orange and the enemy's red, and they burn out instead of blinking off. Only the look changed: aim, speed and damage are the same.
+
 ## v7.29.1 (2026-12-23)
 
 ### Air Combat: F-16C gaps and lettering

@@ -39,6 +39,16 @@ const note = (h: string, ...d: string[]): Note => ({ h, d });
 
 export const RELEASES: Release[] = [
   {
+    version: '7.30.0',
+    date: '2026-12-23',
+    air: {
+      title: 'Real-looking tracers',
+      notes: [
+        improved('Cannon tracers', 'Cannon rounds now look like real tracers, a hot glowing point with a short fading tail, instead of flat blocks. Your side\'s are orange and the enemy\'s red, and they burn out instead of blinking off. Only the look changed: aim, speed and damage are the same.'),
+      ],
+    },
+  },
+  {
     version: '7.29.1',
     date: '2026-12-23',
     air: {

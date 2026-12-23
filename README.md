@@ -8,7 +8,7 @@ is generated procedurally at start-up.
 
 Fly real jets over several theaters: dogfights, campaigns, ranked 5v5, airstrikes, spy flights, carrier ops, aerial refuelling, airshows and online battles.
 
-Current version: **7.29.1**. Full history in [CHANGELOG.md](CHANGELOG.md).
+Current version: **7.30.0**. Full history in [CHANGELOG.md](CHANGELOG.md).
 
 ---
 
