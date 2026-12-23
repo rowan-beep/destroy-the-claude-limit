@@ -3,6 +3,13 @@
 Every update gets a version number and notes here. The game shows the same
 notes under **NOTES** in the menu.
 
+## v7.30.2 (2026-12-23)
+
+### Air Combat: F-15EX nose
+
+- **Fixed: F-15EX: dent in the nose**
+  - The top of the nose no longer sags just behind the tip, which made it look pinched to a thin point. The nose now curves one way to a small round tip.
+
 ## v7.30.1 (2026-12-23)
 
 ### Air Combat: F-15EX lettering

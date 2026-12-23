@@ -1177,3 +1177,23 @@ test("F-15EX: the body's small parts stand where the 3D model has them, and the 
   const vent = (sx: number) => meshes.filter(({ m }) => m.material !== v.paintMat).flatMap(({ q }) => q).filter((p) => p.x * sx > 0.55 && p.x * sx < 0.7 && Math.hypot(p.z + 2.587, p.y - 0.7) < 0.12).length;
   assert.ok(vent(1) > 40 && vent(-1) === 0, `round vent: right ${vent(1)}, left ${vent(-1)}`);
 });
+
+test('F-15EX: the nose bends smoothly to a small round tip, with no dip behind it', async () => {
+  const { pts } = await build();
+  // the nose's outline from the skin's own rings: above, below and to the side
+  const rings = new Map<number, { top: number; bot: number; side: number }>();
+  for (const p of pts) {
+    if (p.z > -8.4) continue;
+    const k = Math.round(p.z * 1e4) / 1e4, r = rings.get(k) ?? { top: -9, bot: 9, side: 0 };
+    rings.set(k, { top: Math.max(r.top, p.y), bot: Math.min(r.bot, p.y), side: Math.max(r.side, Math.abs(p.x)) });
+  }
+  const zs = [...rings.keys()].sort((a, b) => a - b);
+  assert.ok(zs.length > 12, `only ${zs.length} rings`);
+  for (const [name, f] of [['top', (r: { top: number }) => r.top], ['bottom', (r: { bot: number }) => -r.bot], ['side', (r: { side: number }) => r.side]] as [string, (r: { top: number; bot: number; side: number }) => number][]) {
+    // no ring lies inside the straight line between any two others
+    for (let i = 0; i < zs.length; i++) for (let j = i + 2; j < zs.length; j++) for (let k = i + 1; k < j; k++) {
+      const u = (zs[k] - zs[i]) / (zs[j] - zs[i]), chord = f(rings.get(zs[i])!) * (1 - u) + f(rings.get(zs[j])!) * u;
+      assert.ok(f(rings.get(zs[k])!) > chord - 0.0012, `${name}: a dip of ${((chord - f(rings.get(zs[k])!)) * 1000).toFixed(1)} mm at z ${zs[k]}`);
+    }
+  }
+});

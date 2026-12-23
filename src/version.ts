@@ -39,6 +39,16 @@ const note = (h: string, ...d: string[]): Note => ({ h, d });
 
 export const RELEASES: Release[] = [
   {
+    version: '7.30.2',
+    date: '2026-12-23',
+    air: {
+      title: 'F-15EX nose',
+      notes: [
+        fixed('F-15EX: dent in the nose', 'The top of the nose no longer sags just behind the tip, which made it look pinched to a thin point. The nose now curves one way to a small round tip.'),
+      ],
+    },
+  },
+  {
     version: '7.30.1',
     date: '2026-12-23',
     air: {

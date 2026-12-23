@@ -23,15 +23,9 @@ import { buildLegs15 } from './f15exGear';
 import type { GearLeg } from './visual';
 import { buildCanopy, wingPanels, finPanels, sectionsFromProfile } from './common';
 
-/** 12 points on a circle (bottom centre -> top centre, right half). */
-function circ(R: number, yc: number, sx = 1): P2[] {
-  const ang = [-90, -72, -52, -34, -16, -4, 4, 16, 34, 52, 72, 90];
-  return ang.map((a) => [R * sx * Math.cos((a * Math.PI) / 180), yc + R * Math.sin((a * Math.PI) / 180)] as P2);
-}
-
 /**
  * Radome section: a superellipse, `hw` across, `up` above and `dn` below its
- * centre `yc`, flattening (n > 2) toward the base. Same 12 angles as circ().
+ * centre `yc`, flattening (n > 2) toward the base. 12 angles, from the bottom to the top.
  */
 function oval(hw: number, yc: number, up: number, dn: number, nUp = 2, nDn = 2): P2[] {
   const ang = [-90, -72, -52, -34, -16, -4, 4, 16, 34, 52, 72, 90];
@@ -640,9 +634,16 @@ const fwd = (pts: P2[]) => spread(pts, 6, 9, 8);
 // (a section given in 15 points, aft, where the deck needs no more)
 const aft = (pts: P2[]) => split(split(pts, 8, [0.33, 0.67]), 7, [0.5]);
 const BODY = keyedProfile([
-  { z: -9.86, pts: fwd(circ(0.012, -0.255)) },
-  { z: -9.66, pts: fwd(oval(0.117, -0.25, 0.097, 0.095)) },
-  { z: -9.36, pts: fwd(oval(0.217, -0.205, 0.206, 0.212)) },
+  // (the tip: small and round, and from there the outline only ever bends inward toward it, as on the 3D model. With one
+  // section between the tip and z -9.36 the top sagged, and the nose looked pinched just behind its point)
+  { z: -9.86, pts: fwd(oval(0.006, -0.255, 0.006, 0.006)) },
+  { z: -9.852, pts: fwd(oval(0.017, -0.255, 0.0165, 0.014)) },
+  { z: -9.84, pts: fwd(oval(0.0265, -0.2545, 0.025, 0.022)) },
+  { z: -9.82, pts: fwd(oval(0.038, -0.254, 0.0365, 0.0325)) },
+  { z: -9.76, pts: fwd(oval(0.068, -0.252, 0.067, 0.061)) },
+  { z: -9.66, pts: fwd(oval(0.114, -0.247, 0.1125, 0.1045)) },
+  { z: -9.5, pts: fwd(oval(0.175, -0.227, 0.1685, 0.164)) },
+  { z: -9.36, pts: fwd(oval(0.218, -0.205, 0.206, 0.212)) },
   { z: -8.86, pts: fwd(oval(0.36, -0.157, 0.347, 0.348)) },
   { z: -8.36, pts: fwd(oval(0.462, -0.103, 0.464, 0.461)) },
   { z: -7.86, pts: fwd(oval(0.531, -0.043, 0.554, 0.559)) },
@@ -1434,7 +1435,7 @@ export function buildF15EX(v: AirframeVisual): void {
   // --- fuselage ---------------------------------------------------------------
   // (dense where the deck spreads across the trunk tops: those rings stand alone there. Mixed with the other two runs, some
   // were millimetres apart, and the slivers of skin between them shaded in hard-edged bands behind the canopy)
-  const zs = mergeStations(stations(-9.86, -7.4, 34, 0.55, 0), stations(-7.4, -2.5, 60).filter((z) => z < -2.61), stations(-2.6, -1.9, 14),
+  const zs = mergeStations([-9.8555, -9.851, -9.845, -9.838, -9.83, -9.82, -9.806], stations(-9.86, -7.4, 34, 0.55, 0), stations(-7.4, -2.5, 60).filter((z) => z < -2.61), stations(-2.6, -1.9, 14),
     stations(-2.5, AFT_END, 80).filter((z) => z > -1.89));
   // (the tip closed: an open 2 cm ring there showed as a hole)
   const body = loftProfile({ stations: zs, profile: BODY, sub: BODY_SUB, capStart: true });
