@@ -246,7 +246,7 @@ function trough(sec: (z: number) => P2[], zs: number[], floor: (z: number) => P2
  * A frame across a trough at z: a flange `depth` deep standing in from the section's walls and roof (each point moved in
  * along the mean of its two sides' inward normals), `t` thick, with its inner edge closed. The lips are left out.
  */
-function frame(sec: P2[], z: number, depth: number, t: number): THREE.BufferGeometry {
+export function frame(sec: P2[], z: number, depth: number, t: number): THREE.BufferGeometry {
   // (the whole section: up one wall, over the roof, down the other)
   const P = sec;
   const n = P.length;

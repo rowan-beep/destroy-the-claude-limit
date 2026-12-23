@@ -366,6 +366,11 @@ interface RackStyle {
   round?: number;
   /** how far a pylon may reach past the leading / trailing edge (m; not for a raked pylon) */
   over?: number;
+  /**
+   * a leading-edge flap that droops over the pylon: its hinge line's z at the jet's middle and at |x| = 1 m further out, and
+   * its droop (rad): the pylon's top is cut away ahead of the hinge so the drooped flap clears it
+   */
+  flap?: [number, number, number];
   /** a tank's / bomb's pylon */
   heavyLen?: number;
   heavyFront?: number;
@@ -436,8 +441,9 @@ const RACKS: Partial<Record<string, RackStyle>> = {
   // adapter, an empty LAU-129 under station 3's pylon, a 370 gal tank at 4): slim pylons kept under the wing,
   // a rounded nose, the LAU-129 under them; station 2's launcher almost straight under the wing.
   // Each station its own: station 2 / 8 only the short missile adapter (16S210) under the wing, station 3 / 7
-  // the weapons pylon, 4 / 6 the long tank pylons.
-  F16C: { len: 2.2, front: 0.85, heavyLen: 2.7, heavyFront: 1.25, half: 0.06, nose: 0.45, tail: 0.3, noseCut: 0.35, keel: 0.9, launcher: 'us', lauLen: [2.75, 2.55], lauAft: 0.05, lauW: 0.11, lauH: 0.12, over: 0.25, by: [{ min: 3.8, max: 4.1, s: { len: 1.5, front: 0.55, half: 0.05, nose: 0.28, tail: 0.2 } }], pylon: '#8a9095', rail: '#82898e' },
+  // the weapons pylon, 4 / 6 the long tank pylons. The leading-edge flap droops 25 degrees ahead of its hinge, so the
+  // pylons' tops are cut away under it (GUESS: how far; the real ones clear the flap too).
+  F16C: { len: 2.2, front: 0.85, heavyLen: 2.7, heavyFront: 1.25, half: 0.06, nose: 0.45, tail: 0.3, noseCut: 0.35, keel: 0.9, launcher: 'us', lauLen: [2.75, 2.55], lauAft: 0.05, lauW: 0.11, lauH: 0.12, over: 0.25, flap: [-0.8515, 0.6891, 0.44], by: [{ min: 3.8, max: 4.1, s: { len: 1.5, front: 0.55, half: 0.05, nose: 0.28, tail: 0.2, over: 0 } }], pylon: '#8a9095', rail: '#82898e' },
   // Typhoon (photo: an RAF FGR4 from the side with ASRAAMs, AMRAAMs and tanks): the outboard missile
   // launchers are long slim rails nearly flush under the wing; the wing pylons long, with a long tapering
   // nose; the AMRAAMs semi-recessed in the belly on their ejectors; the jet's light grey.
@@ -552,9 +558,13 @@ export function jetRacks(spec: AircraftSpec, loaded: Loaded[]): JetRacks {
 
   // the pylon's top line: the skin (sunk a little into it), or, for a raked pylon reaching ahead of the
   // leading edge, dropping from the edge forward and down to its nose
-  const pylonTop = (ss: RackStyle, sk: Skin, z0: number, keel: number): ((z: number) => number) => {
+  const pylonTop = (ss: RackStyle, sk: Skin, z0: number, keel: number, x: number): ((z: number) => number) => {
     const top = skinFn(sk);
     const rake = ss.rake;
+    if (ss.flap) {
+      const zh = ss.flap[0] + ss.flap[1] * (Math.abs(x) + ss.half), yh = top(zh) - 0.012, k = Math.tan(ss.flap[2]);
+      return (z) => (z >= zh + 0.02 ? top(z) + 0.03 : yh - Math.max(0, zh - z) * k);
+    }
     if (rake === undefined) return (z) => top(z) + 0.03;
     const zr = Math.max(skinSpan(sk)[0] + 0.05, z0 + 0.6);
     const yr = top(zr) + 0.03;
@@ -573,7 +583,7 @@ export function jetRacks(spec: AircraftSpec, loaded: Loaded[]): JetRacks {
         (z0 = m - 0.35), (z1 = m + 0.35);
       }
     }
-    return slab({ x, z0, z1, top: pylonTop(ss, sk, z0, keel), bot: () => keel, half: ss.half, nose: Math.min(ss.nose, (z1 - z0) * 0.35), tail: Math.min(ss.tail, (z1 - z0) * 0.3), noseCut: ss.noseCut, keel: ss.keel, round: ss.round });
+    return slab({ x, z0, z1, top: pylonTop(ss, sk, z0, keel, x), bot: () => keel, half: ss.half, nose: Math.min(ss.nose, (z1 - z0) * 0.35), tail: Math.min(ss.tail, (z1 - z0) * 0.3), noseCut: ss.noseCut, keel: ss.keel, round: ss.round });
   };
 
   // twin racks: one pylon per rack line, every loaded missile on its own shoulder launcher
@@ -780,14 +790,15 @@ const SKIN: Partial<Record<string, Record<number, Skin>>> = {
     12: { x: 4.55, z: 3.45, y: [null, 0.297, 0.291, 0.286, 0.283, 0.286, 0.294, 0.306, 0.321] },
   },
   F16C: {
-    // (1 and 9: the missiles ride on the tip launchers' outer side, with nothing above them)
-    2: { x: -3.95, z: 1.3, y: [null, null, null, null, -0.008, -0.023, -0.023, -0.014, 0.002] },
-    3: { x: -3, z: 0.6, y: [null, null, null, null, -0.007, -0.023, -0.029, -0.026, -0.018] },
-    4: { x: -2.05, z: 0.25, y: [null, null, null, -0.006, -0.023, -0.031, -0.033, -0.029, -0.021] },
-    5: { x: 0, z: 0.2, y: [-0.868, -0.863, -0.857, -0.849, -0.839, -0.828, -0.816, -0.804, -0.792] },
-    6: { x: 2.05, z: 0.25, y: [null, null, null, -0.006, -0.023, -0.031, -0.033, -0.029, -0.021] },
-    7: { x: 3, z: 0.6, y: [null, null, null, null, -0.007, -0.023, -0.029, -0.026, -0.018] },
-    8: { x: 3.95, z: 1.3, y: [null, null, null, null, -0.008, -0.023, -0.023, -0.014, 0.002] },
+    // (1 and 9: the missiles ride on the tip launchers' outer side, with nothing above them; the skin beside the
+    // warning antenna on the leading edge at 2 and 8 and beside the belly light at 5)
+    2: { x: -3.95, z: 1.45, y: [null, null, null, null, 0.012, 0.007, 0.015, 0.033, 0.052] },
+    3: { x: -3, z: 0.85, y: [null, null, null, null, 0, -0.005, -0.002, 0.008, 0.02] },
+    4: { x: -2.05, z: 0.5, y: [null, null, null, -0.007, -0.012, -0.013, -0.007, 0.001, 0.01] },
+    5: { x: 0, z: 0.45, y: [-0.89, -0.882, -0.878, -0.867, -0.857, -0.846, -0.835, -0.822, -0.816] },
+    6: { x: 2.05, z: 0.5, y: [null, null, null, -0.007, -0.012, -0.013, -0.007, 0.001, 0.01] },
+    7: { x: 3, z: 0.85, y: [null, null, null, null, 0, -0.005, -0.002, 0.008, 0.02] },
+    8: { x: 3.95, z: 1.45, y: [null, null, null, null, 0.012, 0.007, 0.015, 0.033, 0.052] },
   },
   TYPHOON: {
     1: { x: -4.85, z: 3.95, y: [null, null, -0.42, -0.426, -0.426, -0.422, -0.416, null, null] },

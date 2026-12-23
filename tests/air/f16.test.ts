@@ -51,7 +51,7 @@ test('F-16C: the published size, both sides alike, no broken points', async () =
   const r = (pts: THREE.Vector3[], k: 'x' | 'y' | 'z') => pts.reduce((a, p) => [Math.min(a[0], p[k]), Math.max(a[1], p[k])], [99, -99]);
   const tail = r(skin, 'z')[1];
   const nose = all.filter((p) => Math.abs(p.x) < 0.05 && p.z < -7.3).reduce((a, p) => Math.min(a, p.z), 0);
-  near(tail - nose, 15.03, 0.06, 'length with the pitot (49 ft 4 in)');
+  near(tail - nose, 15.06, 0.07, 'length with the pitot (49 ft 5 in)');
   const [x0, x1] = r(skin, 'x');
   near(x1 - x0, 9.45, 0.05, 'span over the launchers (31 ft)');
   near(x1 + x0, 0, 0.01, 'symmetry');
@@ -91,7 +91,7 @@ test('F-16C: the intake hangs clear of the keel, its upper lip juts forward like
     const keel = ys[ys.length - 1], roof = ys[ys.length - 2];
     assert.ok(keel - roof > 0.04 && roof < -0.2, `no air over the intake at x ${x}: ${roof.toFixed(3)} to ${keel.toFixed(3)}`);
   }
-  // the mouth's edge: far forward at the top's middle, back at the sides, its lowest point furthest back
+  // the mouth's edge: far forward at the top's middle, back at the sides, straight down from there
   const edge = (sel: (p: THREE.Vector3) => boolean) => skin.flat().filter((p) => p.z < -2.9 && p.z > -3.8 && p.y < -0.28 && sel(p)).reduce((a, p) => Math.min(a, p.z), 9);
   // (the lip is nearly a blade along the visor, blunt at the bottom)
   const thick = (x: number, z: number) => { const ys = hits(new THREE.Vector3(x, -1.5, z), new THREE.Vector3(0, 1, 0), 'y').filter((y) => y < -0.27); return ys[ys.length - 1] - ys[0]; };
@@ -99,7 +99,7 @@ test('F-16C: the intake hangs clear of the keel, its upper lip juts forward like
   const top = edge((p) => Math.abs(p.x) < 0.3 && p.y < -0.3 && p.y > -0.36), side = edge((p) => Math.abs(p.x) > 0.6 && p.y < -0.52), low = edge((p) => Math.abs(p.x) < 0.2 && p.y < -0.78);
   near(top, -3.47, 0.03, 'the upper lip');
   near(side, -3.235, 0.02, 'the side of the mouth');
-  assert.ok(low > side + 0.01 && low < side + 0.05, 'the mouth does not drop almost straight, a little aft');
+  assert.ok(Math.abs(low - side) < 0.02, `the mouth does not drop straight from its sides to its foot (${(low - side).toFixed(3)})`);
   // (the visor runs almost the whole width, not only its middle)
   near(edge((p) => Math.abs(Math.abs(p.x) - 0.6) < 0.025 && p.y > -0.36), top, 0.06, 'the upper lip near its corners');
 });
@@ -116,7 +116,7 @@ test('F-16C: the intake keeps its width back to the trunk, without a pinch or a 
   // (below the position light's blister; from 5 cm behind the lip to ahead of the main gear)
   for (const s of [-1, 1]) {
     let last = wide(-0.5, -3.1, s);
-    near(last, 0.735, 0.015, 'half width behind the lip');
+    near(last, 0.755, 0.01, 'half width behind the lip');
     for (let z = -3.0; z < -1; z += 0.05) {
       const w = wide(-0.5, z, s);
       assert.ok(Math.abs(w - last) < 0.012, `a step of ${(w - last).toFixed(3)} m at z ${z.toFixed(2)}`);
@@ -208,22 +208,22 @@ test('F-16C: the body flows into the strakes and the wing in a hollow curve, and
     }
     return best;
   };
-  // measured on an openly licensed F-16C model: z, the top at x 0.35 / 0.6 / 0.8 / 1.0, the belly's middle
+  // measured on War Thunder's F-16C Block 50 (points picked in its viewer): z, the top at x 0.35 / 0.6 / 0.8 / 1.0; the belly's
+  // middle is the mean of four side-on photographs (92-0893, 91-0395 twice, 96-0080), about 3 cm higher than the model's
   for (const [z, a, b, c, d, belly] of [
-    [-1.5, 0.72, 0.48, 0.28, 0.17, -0.88],
-    [-0.4, 0.66, 0.42, 0.27, 0.18, -0.86],
-    [0.52, 0.63, 0.42, 0.27, 0.2, -0.83],
-    [1.66, 0.6, 0.42, 0.26, 0.18, -0.79],
+    [-1.5, 0.737, 0.404, 0.208, 0.103, -0.896],
+    [-0.4, 0.678, 0.422, 0.251, 0.168, -0.88],
+    [0.52, 0.656, 0.427, 0.278, 0.201, -0.855],
+    [1.66, 0.645, 0.44, 0.309, 0.231, -0.818],
   ]) {
     for (const s of [1, -1]) {
-      near(height(0.35 * s, z, -1), a, 0.05, `top at x 0.35, z ${z}`);
-      near(height(0.6 * s, z, -1), b, 0.05, `top at x 0.6, z ${z}`);
-      near(height(0.8 * s, z, -1), c, 0.05, `top at x 0.8, z ${z}`);
-      near(height(1.0 * s, z, -1), d, 0.05, `top at x 1.0, z ${z}`);
+      near(height(0.35 * s, z, -1), a, 0.02, `top at x 0.35, z ${z}`);
+      near(height(0.6 * s, z, -1), b, 0.02, `top at x 0.6, z ${z}`);
+      near(height(0.8 * s, z, -1), c, 0.02, `top at x 0.8, z ${z}`);
+      near(height(1.0 * s, z, -1), d, 0.02, `top at x 1.0, z ${z}`);
     }
-    near(height(0.03, z, 1), belly, 0.03, `belly at z ${z}`);
-    // (the Block 50's wide trunk, behind the intake, has fuller corners than that model)
-    assert.ok(height(0.6, z, 1) > belly + (z < -1 ? 0.16 : 0.2), `the belly's corner is not round at z ${z}`);
+    near(height(0.03, z, 1), belly, 0.012, `belly at z ${z}`);
+    assert.ok(height(0.6, z, 1) > belly + 0.16, `the belly's corner is not round at z ${z}`);
   }
 });
 
@@ -234,22 +234,23 @@ test('F-16C: the wing, the tailplanes and the fin stand where they were measured
   for (const s of [1, -1]) {
     // the wing just inside its launcher: 1.2 m of chord, ending on the straight trailing edge
     const tip = range(all.filter((p) => p.x * s > 4.4 && p.x * s < 4.64 && p.z < 3.2 && Math.abs(p.y) < 0.2), 'z');
-    near(tip[1], 2.82, 0.03, 'wing trailing edge');
+    near(tip[1], 3.1, 0.02, 'wing trailing edge');
+    near(tip[0], 1.86, 0.06, 'wing leading edge just inside the launcher');
     // the tailplanes: level with the nozzle's middle at the root, sloping down 10 degrees
     const stab = all.filter((p) => p.x * s > 1.2 && p.z > 3.6 && p.y < 0.5);
-    near(range(stab, 'z')[1], 6.55, 0.03, 'tailplane trailing edge');
+    near(range(stab, 'z')[1], 6.872, 0.02, 'tailplane trailing edge');
     const root = range(stab.filter((p) => p.x * s < 1.4), 'y');
     near((root[0] + root[1]) / 2, 0.01, 0.04, 'tailplane root height');
     const end = range(stab.filter((p) => p.x * s > 2.7), 'y');
     near((end[0] + end[1]) / 2, -0.26, 0.04, 'tailplane tip height');
   }
-  near(range(all.filter((p) => p.y > 3.0), 'z')[1], 7.05, 0.05, 'fin tip');
-  // the wing is the published 4 percent thick, and the belly fins' trailing edge is upright
+  near(range(all.filter((p) => p.y > 3.0), 'z')[1], 7.15, 0.02, 'fin tip');
+  // the wing is the published 4 percent thick (and its camber), and the belly fins' trailing edge is upright
   const mid = range(all.filter((p) => Math.abs(p.x - 3) < 0.08 && p.z < 3.2 && p.z > 0.2), 'y');
-  near(mid[1] - mid[0], 0.04 * 2.45, 0.015, 'wing thickness at x 3');
+  near(mid[1] - mid[0], 0.04 * 2.5 + 0.015, 0.01, 'wing thickness at x 3');
   const fins = all.filter((p) => Math.abs(p.x) > 0.5 && Math.abs(p.x) < 0.8 && p.y < -0.84 && p.z > 2.4);
-  near(range(fins, 'z')[1], 4.0, 0.04, 'belly fin trailing edge');
-  near(range(fins, 'y')[0], -1.24, 0.04, 'belly fin tip');
+  near(range(fins, 'z')[1], 4.143, 0.02, 'belly fin trailing edge');
+  near(range(fins, 'y')[0], -1.302, 0.02, 'belly fin tip');
 });
 
 test('F-16C: the leading-edge flaps droop, the flaperons are wide at the root, the tailplanes are thin, the lamps hang on the nose door', async () => {
@@ -262,13 +263,17 @@ test('F-16C: the leading-edge flaps droop, the flaperons are wide at the root, t
     const ahead = new THREE.Vector3(0, 0, -0.3).applyAxisAngle(s.axis, 0.3);
     assert.ok(ahead.y < -0.03, 'the leading-edge flap swings up');
   }
-  for (const s of flaps.filter((f) => Math.abs(f.pivot.position.x) < 1.3)) near(2.82 - s.pivot.position.z, 0.96, 0.04, 'flaperon chord at the root');
-  const skin = tris((m) => m.material === v.paintMat).flat();
+  for (const s of flaps.filter((f) => Math.abs(f.pivot.position.x) < 1.3)) near(3.155 - s.pivot.position.z, 0.947, 0.02, 'flaperon chord at the root');
+  const skin = tris((m) => m.material === v.paintMat);
   for (const s of [1, -1]) {
-    // under the tailplane's middle: the skin's two sides about 3 cm apart
-    const ys = skin.filter((p) => Math.abs(p.x * s - 2.5) < 0.03 && p.z > 5.5 && p.z < 6.5).map((p) => p.y);
-    const t = Math.max(...ys) - Math.min(...ys);
-    assert.ok(t > 0.02 && t < 0.038, `tailplane ${(t * 100).toFixed(1)} cm thick`);
+    // near the tailplane's tip: the skin's two sides about 5 cm apart, thinning toward its edges
+    const thick = (z: number): number => {
+      const ray = new THREE.Ray(new THREE.Vector3(2.5007 * s, -2, z), new THREE.Vector3(0, 1, 0)), h = new THREE.Vector3(), ys: number[] = [];
+      for (const [a, b, c] of skin) if (ray.intersectTriangle(a, b, c, false, h) && h.y < 0.3) ys.push(h.y);
+      return Math.max(...ys) - Math.min(...ys);
+    };
+    near(thick(6.0), 0.052, 0.006, 'the tailplane\'s thickness');
+    assert.ok(thick(5.7) < 0.03, `the tailplane is ${(thick(5.7) * 100).toFixed(1)} cm thick near its front`);
   }
   const lens = partMaterials().lens;
   const legs = v.gear.filter((g) => g.rig);
@@ -277,7 +282,8 @@ test('F-16C: the leading-edge flaps droop, the flaperons are wide at the root, t
 });
 
 test('F-16C: from the side, its outline is that of a real Block 50', async () => {
-  // heights read off a square side-on photograph of 92-0893 (Wikimedia Commons), laid over the model by its nose, spine and fin
+  // (the nose and the canopy measured on War Thunder's model; laid over side-on photographs of 92-0893 and 91-366 (Wikimedia Commons) it follows both
+  // jets' outlines to about 1 cm, where the earlier numbers here ran 2 to 11 cm low)
   const { v, spec, gear, tris } = await build();
   const flames = new Set(v.flames.flatMap((f) => f.layers.map((l) => l.mesh)));
   const all = tris((m) => !gear.has(m) && !flames.has(m as never));
@@ -292,17 +298,17 @@ test('F-16C: from the side, its outline is that of a real Block 50', async () =>
     }
     return k * best;
   };
-  for (const [z, top, bottom] of [[-7.0, -0.035, -0.336], [-6.6, 0.09, -0.365], [-6.2, 0.22, -0.369], [-5.8, 0.317, -0.36]]) {
-    near(edge(z, 1), top, 0.025, `the nose's top at z ${z}`);
-    near(edge(z, -1), bottom, 0.025, `the nose's underside at z ${z}`);
+  for (const [z, top, bottom] of [[-7.0, -0.004, -0.307], [-6.6, 0.139, -0.342], [-6.2, 0.263, -0.35], [-5.8, 0.37, -0.343]]) {
+    near(edge(z, 1), top, 0.012, `the nose's top at z ${z}`);
+    near(edge(z, -1), bottom, 0.012, `the nose's underside at z ${z}`);
   }
-  for (const [z, top] of [[-4.6, 0.705], [-4.2, 0.908], [-3.8, 1.06], [-3.4, 1.14]]) near(edge(z, 1), top, 0.035, `the canopy at z ${z}`);
+  for (const [z, top] of [[-4.6, 0.816], [-4.2, 1.025], [-3.8, 1.14], [-3.4, 1.178], [-2.6, 1.125], [-2.0, 1.012]]) near(edge(z, 1), top, 0.012, `the canopy at z ${z}`);
   for (const [z, bottom] of [[-4.6, -0.3], [-4.0, -0.257]]) near(edge(z, -1), bottom, 0.025, `the keel at z ${z}`);
   // the nozzle ends 45 cm behind the rudder's foot; air shows under the fin's housing ahead of it
-  near(Math.max(...tris((m) => v.nozzleMorphs.some((n) => n.mesh === m)).flat().map((p) => p.z)), 6.53, 0.03, 'the nozzle\'s end');
+  near(Math.max(...tris((m) => v.nozzleMorphs.some((n) => n.mesh === m)).flat().map((p) => p.z)), 6.69, 0.02, 'the nozzle\'s end');
   // the strake's sharp edge runs low and level from the nose to the wing
   const skin = tris((m) => m.material === v.paintMat).flat();
-  for (const [z, y] of [[-4.26, 0], [-2.9, 0.028], [-1.5, 0.045]]) {
+  for (const [z, y] of [[-4.26, 0], [-2.9, 0.028], [-1.5, 0.013]]) {
     const near1 = skin.filter((p) => p.x > 0 && Math.abs(p.z - z) < 0.06 && p.y > -0.2), w = Math.max(...near1.map((p) => p.x));
     const at = near1.filter((p) => p.x > w - 0.02).map((p) => p.y);
     near(at.reduce((a, b) => a + b, 0) / at.length, y, 0.03, `the strake's edge at z ${z}`);
@@ -344,12 +350,12 @@ test('F-16C: the speedbrakes are hollow wedges, and their links stay on from shu
   assert.ok(sb.show!.every((o) => !o.visible), 'the insides show through the shut brake');
   for (let i = 0; i < 4; i++) {
     const p = skin(i), z = p.map((q) => q.z);
-    near(Math.max(...z), 2.82 + 3.37, 0.04, 'the trailing edge (behind the wing\'s, on a photograph from above)');
+    near(Math.max(...z), 3.155 + 3.32, 0.02, 'the trailing edge (3.32 m behind the wing\'s, on a photograph from above and on the model)');
     // thick at the root, thin at the trailing edge; shut, the two of a pair do not cut into each other
-    const rise = (q: THREE.Vector3) => (q.y - 0.085) * Math.cos(Math.PI / 18) + (Math.abs(q.x) - 0.855) * Math.sin(Math.PI / 18);
+    const rise = (q: THREE.Vector3) => (q.y - 0.041) * Math.cos(Math.PI / 18) + (Math.abs(q.x) - 0.88) * Math.sin(Math.PI / 18);
     const up = v.splitBrake!.links.flatMap((l) => l.arms).find((a) => a.petal === i)!.out.y > 0 ? 1 : -1;
     // (the lower petals carry the aft part of the long blister under the hinge: look inboard of it)
-    const root = p.filter((q) => q.z < 5.34 && (up > 0 || Math.abs(q.x) < 0.82)).map((q) => up * rise(q)), tip = p.filter((q) => q.z > 6.17).map((q) => up * rise(q));
+    const root = p.filter((q) => q.z < 5.625 && (up > 0 || Math.abs(q.x) < 0.845)).map((q) => up * rise(q)), tip = p.filter((q) => q.z > 6.455).map((q) => up * rise(q));
     near(Math.max(...root), 0.098, 0.004, 'half the depth at the root');
     assert.ok(Math.max(...tip) < 0.01, 'the trailing edge is thick');
     assert.ok(Math.min(...root, ...tip) > 0, 'the petals of a pair overlap');
@@ -379,28 +385,39 @@ test('F-16C: the speedbrakes are hollow wedges, and their links stay on from shu
 test('F-16C: ahead of the speedbrakes the shelf is a slab with a flat, upright side', async () => {
   const { v, tris } = await build();
   const body = tris((m) => m.parent === v.body && m.material === v.paintMat);
-  for (const [z, w] of [[3.05, 1.087], [3.5, 1.075], [4.0, 1.052], [4.8, 1.045]]) for (const s of [1, -1]) {
-    // the flat faces that look straight out to the side there, and how far up and down they reach
-    const side = body.filter((t) => Math.min(...t.map((q) => q.z)) <= z && Math.max(...t.map((q) => q.z)) >= z && t.every((q) => Math.abs(q.x - s * w) < 0.02)).flat().map((q) => q.y);
-    assert.ok(side.length && Math.max(...side) - Math.min(...side) > 0.18, `no upright side at ${z}`);
-    near(Math.max(...side), 0.155, 0.015, `the side's top at ${z}`);
+  const ray = new THREE.Ray(), h = new THREE.Vector3();
+  for (const z of [3.3, 3.5, 4.0, 4.4, 4.8, 5.2]) for (const s of [1, -1]) {
+    // how far out the side stands from its foot to its top edge: flat, and leaning out by no more than 3 cm
+    const out = [-0.05, 0, 0.03, 0.06, 0.09, 0.12].map((y) => {
+      ray.set(new THREE.Vector3(3 * s, y, z), new THREE.Vector3(-s, 0, 0));
+      let x = -9;
+      for (const [a, b, c] of body) if (ray.intersectTriangle(a, b, c, false, h)) x = Math.max(x, h.x * s);
+      return x;
+    });
+    out.forEach((x) => near(x, 1.076, 0.018, `the shelf's upright side at ${z}`));
+    assert.ok(out[5] - out[0] > 0 && out[5] - out[0] < 0.03, `the side leans ${(out[5] - out[0]).toFixed(3)} at ${z}`);
   }
   // the flaps run right in to it: no strip of wing is left standing between them when they come down
-  const strip = body.filter((t) => t.every((q) => q.z > 2.5 && q.z < 2.83) && t.some((q) => Math.abs(q.x) > 1.125 && Math.abs(q.x) < 3.5));
+  const strip = body.filter((t) => t.every((q) => q.z > 2.7 && q.z < 3.16) && t.some((q) => Math.abs(q.x) > 1.125 && Math.abs(q.x) < 3.5));
   assert.equal(strip.length, 0, 'a strip of fixed wing beside the flap');
 });
 
 test('F-16C: the speedbrakes keep clear of the nozzle and the tailplanes all the way open', async () => {
   const { v, tris } = await build();
   const sb = v.speedbrake!, petals = [sb, ...sb.more!];
+  // how far out along the tailplane's axle a point lies, and where the tailplane begins
+  const t = Math.PI / 18, lean = (q: THREE.Vector3) => Math.abs(q.x) * Math.cos(t) - q.y * Math.sin(t);
+  const stabs = v.surfaces.filter((s) => s.kind === 'stab').map((s) => s.pivot as THREE.Object3D);
+  const root = Math.min(...tris((m) => stabs.includes(m.parent!)).flat().map(lean));
+  near(root, 1.06, 0.03, 'the tailplane\'s root');
   for (const deg of [0, 15, 30, 45, 60]) {
     for (const p of petals) p.pivot.quaternion.setFromAxisAngle(p.axis, (deg * Math.PI) / 180);
     v.root.updateMatrixWorld(true);
     for (const p of petals) for (const q of tris((m) => m.parent === p.pivot && m.material === v.paintMat).flat()) {
-      assert.ok(Math.hypot(q.x, q.y - 0.04) > (q.z < 5.7 ? 0.625 : 0.6), `a petal touches the body or the nozzle at ${deg} degrees`);
+      assert.ok(Math.hypot(q.x, q.y - 0.01) > (q.z < 5.95 ? 0.62 : 0.6), `a petal touches the body or the nozzle at ${deg} degrees`);
       // the tailplane turns about its drooping axle, so its root stays in one leaning plane; the petals must stay inside it
-      const t = Math.PI / 18, out = (Math.abs(q.x) - 1.05) * Math.cos(t) - (q.y - 0.045) * Math.sin(t);
-      assert.ok(out < 0.004, `a petal is ${(out * 1000).toFixed(0)} mm into the tailplane at ${deg} degrees`);
+      const out = lean(q) - root;
+      assert.ok(out < 0, `a petal is ${(out * 1000).toFixed(0)} mm into the tailplane at ${deg} degrees`);
     }
   }
 });
@@ -498,12 +515,12 @@ test('F-16C: the canopy\'s tail runs out smoothly, and the fin\'s housing ends i
     assert.ok(fall > 0.0015 && fall < 0.06, `the canopy's tail falls ${(fall * 100).toFixed(1)} cm in 5 cm at z ${z.toFixed(2)}`);
     last = y;
   }
-  // the housing's end: 18 cm wide right up to near its top, its upper half 8 cm further back than the lower one
-  const skin = tris((m) => m.material === v.paintMat).flat().filter((p) => p.z > 5.9 && p.z < 6.2 && Math.abs(p.x) < 0.3 && p.y > 0.6 && p.y < 1.21);
+  // the housing's end: 11 to 12 cm wide right up to near its top, its upper half 11 cm further back than the lower one (War Thunder's model)
+  const skin = tris((m) => m.material === v.paintMat).flat().filter((p) => p.z > 6.1 && p.z < 6.4 && Math.abs(p.x) < 0.3 && p.y > 0.6 && p.y < 1.21);
   const far = (lo: number, hi: number, k: 'x' | 'z') => Math.max(...skin.filter((p) => p.y > lo && p.y < hi).map((p) => p[k]));
-  near(far(0.95, 1.21, 'z') - far(0.69, 0.86, 'z'), 0.085, 0.02, 'the step');
-  near(far(0.69, 0.86, 'x'), 0.09, 0.01, 'the lower half\'s half width');
-  near(far(1.15, 1.17, 'x'), 0.09, 0.01, 'the half width just under its top');
+  near(far(0.95, 1.21, 'z') - far(0.69, 0.86, 'z'), 0.112, 0.01, 'the step');
+  near(far(0.69, 0.86, 'x'), 0.058, 0.006, 'the lower half\'s half width');
+  near(far(1.15, 1.17, 'x'), 0.058, 0.006, 'the half width just under its top');
 });
 
 test('F-16C: dark gaps open between the nozzle\'s flaps toward their tips', async () => {
@@ -512,11 +529,11 @@ test('F-16C: dark gaps open between the nozzle\'s flaps toward their tips', asyn
   // how far the surface dips between the flaps, near their tips and at their root
   const dip = (z0: number, z1: number) => {
     let a = 9, b = 0;
-    for (let i = 0; i < p.count; i++) if (p.getZ(i) > z0 && p.getZ(i) < z1) { const r = Math.hypot(p.getX(i), p.getY(i) - 0.04); a = Math.min(a, r); b = Math.max(b, r); }
+    for (let i = 0; i < p.count; i++) if (p.getZ(i) > z0 && p.getZ(i) < z1) { const r = Math.hypot(p.getX(i), p.getY(i) - 0.01); a = Math.min(a, r); b = Math.max(b, r); }
     return b - a;
   };
-  assert.ok(dip(6.35, 6.46) > 0.03, `at the tips ${dip(6.35, 6.46).toFixed(3)}`);
-  assert.ok(dip(5.9, 5.96) < 0.03, `at the root ${dip(5.9, 5.96).toFixed(3)}`);
+  assert.ok(dip(6.52, 6.62) > 0.03, `at the tips ${dip(6.52, 6.62).toFixed(3)}`);
+  assert.ok(dip(6.06, 6.12) < 0.03, `at the root ${dip(6.06, 6.12).toFixed(3)}`);
 });
 
 test('F-16C: the F-15EX\'s nozzle (the same F110): no daylight through it from behind, shut or open', async () => {
@@ -551,10 +568,10 @@ test('F-16C: the F-15EX\'s nozzle (the same F110): no daylight through it from b
       }
     });
     // the rim: straight in from behind, all the way round, from just inside it to 3 cm in, past the tiles' ends
-    const rim = Math.max(...noz.filter((p) => p.z > 6.5).map((p) => Math.hypot(p.x, p.y - 0.04)));
+    const rim = Math.max(...noz.filter((p) => p.z > 6.5).map((p) => Math.hypot(p.x, p.y - 0.01)));
     for (let a = 0.011; a < Math.PI * 2; a += 0.05)
       for (let r = rim - 0.03; r < rim - 0.008; r += 0.002) {
-        ray.set(new THREE.Vector3(Math.cos(a) * r, 0.04 + Math.sin(a) * r, 8), new THREE.Vector3(0, 0, -1));
+        ray.set(new THREE.Vector3(Math.cos(a) * r, 0.01 + Math.sin(a) * r, 8), new THREE.Vector3(0, 0, -1));
         assert.ok(tri.some(([p, q, s]) => ray.intersectTriangle(p, q, s, false, h)), `daylight ${open ? 'open' : 'shut'} at ${a.toFixed(2)} rad, ${((rim - r) * 100).toFixed(1)} cm in from the rim`);
       }
   }
@@ -632,10 +649,10 @@ test('F-16C: a thin wedge stands between the belly and the intake, with daylight
   };
   assert.ok(wall(-3.32) < 0, 'something plugs the gap ahead of the wedge');
   assert.ok(wall(-3.27) < 0.03, `the wedge starts blunt (${wall(-3.27).toFixed(2)})`);
-  near(wall(-2.6), 0.2, 0.03, 'the wedge half way');
-  near(wall(-2.1), 0.36, 0.03, 'the wedge near its back');
-  assert.ok(wall(-1.84) < 0.5, 'the body begins too far forward');
-  near(wall(-1.76), 0.7, 0.04, 'the body behind its step');
+  near(wall(-2.6), 0.18, 0.02, 'the wedge half way');
+  near(wall(-2.1), 0.4, 0.02, 'the wedge near its back');
+  assert.ok(wall(-1.84) < 0.52, 'the body begins too far forward');
+  near(wall(-1.76), 0.6, 0.03, 'the body behind its step');
 });
 
 test("F-16C: the doors' actuators and hinges, as on the model, stay on the door and the bay and clear of the wheels", async () => {
@@ -661,11 +678,11 @@ test("F-16C: the doors' actuators and hinges, as on the model, stay on the door 
   assert.equal(doors.filter((d) => d.pivot.position.z > 0).length, 2, 'two on the main doors');
   // the main doors' hinge tubes: down their whole hinge edge, along z
   for (const d of doors.filter((g) => g.pivot.position.z > 0)) {
-    const dark = d.pivot.children.find((c) => ((c as THREE.Mesh).material as THREE.MeshStandardMaterial)?.color?.getHex() === 0x3a3d3f) as THREE.Mesh;
+    const dark = d.pivot.children.find((c) => c.name === 'door-hinge') as THREE.Mesh;
     assert.ok(dark, 'a hinge on the main door');
     dark.geometry.computeBoundingBox();
     const b = dark.geometry.boundingBox!;
-    assert.ok(b.max.z - b.min.z > 1.5 && b.max.x - b.min.x < 0.08 && Math.abs(b.max.x + b.min.x) < 0.06, 'the hinge runs down the door\'s hinge line');
+    assert.ok(b.max.z - b.min.z > 1.5 && b.max.x - b.min.x < 0.1 && Math.abs(b.max.x + b.min.x) < 0.06, 'the hinge runs down the door\'s hinge line');
   }
   const W = (o: THREE.Object3D, p: THREE.Vector3) => v.body.worldToLocal(o.localToWorld(p.clone()));
   const wheels = v.gear.filter((g) => g.rig).flatMap((g) => g.rig!.wheels.map((w) => ({ w, R: g.rig!.wheelR })));

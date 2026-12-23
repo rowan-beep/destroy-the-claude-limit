@@ -36,7 +36,7 @@ export const BOW_W = 0.065;
 type P3 = [number, number, number];
 
 /** flat facets between cross sections (z, and points from the middle outward and down); mirrored, closed at both ends */
-function faceted(secs: { z: number; pts: [number, number][] }[]): THREE.BufferGeometry {
+export function faceted(secs: { z: number; pts: [number, number][] }[]): THREE.BufferGeometry {
   const pos: number[] = [];
   const quad = (a: P3, b: P3, c: P3, d: P3) => pos.push(...a, ...b, ...c, ...a, ...c, ...d);
   const ring = (s: (typeof secs)[number]): P3[] => [...s.pts.slice().reverse().map(([x, y]): P3 => [-x, y, s.z]), ...s.pts.filter(([x]) => x > 0).map(([x, y]): P3 => [x, y, s.z])];
@@ -59,7 +59,7 @@ function faceted(secs: { z: number; pts: [number, number][] }[]): THREE.BufferGe
 }
 
 /** a square bar from a to b */
-function bar(a: P3, b: P3, w: number, t: number): THREE.BufferGeometry {
+export function bar(a: P3, b: P3, w: number, t: number): THREE.BufferGeometry {
   const A = new THREE.Vector3(...a), d = new THREE.Vector3(...b).sub(A), l = d.length();
   const g = new THREE.BoxGeometry(t, l + w * 0.7, w);
   // (its broad side stays level across the jet)

@@ -783,7 +783,7 @@ export interface SkinParams {
    */
   markPaint?: number;
   /** camouflage patches over the factory paint: their colour and strength (0..1) */
-  camo?: { color: THREE.Color; amount: number };
+  camo?: { color: THREE.Color; amount: number; /** 'spine': one darker patch over the back and the inner wings (the F-16's) instead of the mottled ones */ layout?: 'spine' };
 }
 
 const SKIN_VERT_PARS = /* glsl */ `
@@ -819,6 +819,7 @@ uniform vec3 aoMin;
 uniform vec3 aoSize;
 uniform float aoOn;
 uniform vec4 camo;        // the factory scheme's camouflage patches: colour, strength (0 = none)
+uniform float camoSpine;  // 1 = the F-16's single patch over the back (spineMask) instead of the mottled ones
 varying vec3 vSkin;
 varying vec3 vSkinN;
 // value noise for paint mottling (airframe coordinates, metres)
@@ -842,6 +843,20 @@ float camoMask( vec3 p ) {
   float w = 0.012 + fwidth( n ) * 0.8;
   return smoothstep( 0.535 - w, 0.535 + w, n );
 }
+// the F-16's darker back (1 = dark): from a curved, soft edge just behind the canopy's hoop back to the nozzle, down to the
+// strakes and out over the inner wings; the nose, the fin with its housing, the wingtips and the tailplanes stay paler
+float spineMask( vec3 p, float ny ) {
+  float ax = abs( p.x ), wob = ( skinNoise( p * 1.7 + 4.0 ) - 0.5 ) * 0.22, w = 0.035;
+  float dy = p.y - 0.42;
+  float front = p.z + 3.24 - dy * dy * ( dy > 0.0 ? 4.9 : 1.8 ) - wob * 0.3;
+  float wing = 2.95 - 0.32 * ( p.z - 0.3 ) + 0.16 * sin( p.z * 2.6 + 0.8 );
+  float shelf = 0.66 + 1.25 * ( 1.0 - smoothstep( 3.1, 4.5, p.z ) );
+  float side = min( wing, p.z > 3.1 ? shelf : 9.0 ) + wob - ax;
+  float fin = p.z > 1.3 && ax < 0.2 ? 0.744 - 0.07 * smoothstep( 3.0, 5.3, p.z ) - p.y : 1.0;
+  float m = smoothstep( -w, w, front ) * smoothstep( -w, w, side ) * smoothstep( -0.004, 0.004, fin );
+  m *= 1.0 - smoothstep( 0.97, 1.0, ax ) * smoothstep( 1.8, 2.2, p.z ) * ( 1.0 - smoothstep( 0.25, 0.6, ny ) ); // (the shelves' upright sides stay pale)
+  return m * smoothstep( -0.35, -0.15, ny ) * smoothstep( -0.09, -0.05, p.y );
+}
 `;
 const SKIN_FRAG = /* glsl */ `
   vec3 skinGlow = vec3( 0.0 );
@@ -857,6 +872,13 @@ const SKIN_FRAG = /* glsl */ `
     o += texture( aoTex, ( vSkin + an * 2.8 - aoMin ) / aoSize ).r * 0.35;
     skinAO = clamp( 1.0 - o * 0.42, 0.3, 1.0 );
     skinAO = skinAO * skinAO * ( 3.0 - 2.0 * skinAO );
+    // (the F-16's flat shelves: the coarse volume takes the wing's root for a wall beside their upright sides)
+    if ( camoSpine > 0.5 ) {
+      float sx = abs( vSkin.x );
+      skinAO = max( skinAO, 0.85 * smoothstep( 0.6, 0.85, abs( an.x ) ) * smoothstep( 0.95, 1.0, sx ) * ( 1.0 - smoothstep( 1.15, 1.25, sx ) ) * smoothstep( 1.8, 2.2, vSkin.z ) * ( 1.0 - smoothstep( 4.7, 5.0, vSkin.z ) ) );
+      // (and the blisters under them, close beside the engine)
+      skinAO = max( skinAO, 0.6 * smoothstep( 0.78, 0.86, sx ) * ( 1.0 - smoothstep( 0.97, 1.03, sx ) ) * smoothstep( 4.95, 5.1, vSkin.z ) * ( 1.0 - smoothstep( 5.65, 5.8, vSkin.z ) ) * ( 1.0 - smoothstep( -0.1, -0.06, vSkin.y ) ) );
+    }
   }
   // engraved seam depth (m) and paint roughness offset, used by the lighting stages
   float skinDepth = 0.0;
@@ -889,7 +911,7 @@ const SKIN_FRAG = /* glsl */ `
     }
     float up = smoothstep( -0.45, 0.35, sn.y );
     vec3 base = mix( paintBot, paintTop, up );
-    if ( camo.a > 0.0 ) base = mix( base, camo.rgb * mix( 0.92, 1.0, up ), camoMask( vSkin ) * camo.a );
+    if ( camo.a > 0.0 ) base = mix( base, camo.rgb * mix( 0.92, 1.0, up ), ( camoSpine > 0.5 ? spineMask( vSkin, sn.y ) : camoMask( vSkin ) ) * camo.a );
     if ( customMode > 0.5 ) {
       float shade = mix( 0.86, 1.0, up );
       base = customA * shade;
@@ -1207,6 +1229,7 @@ export function skinMaterial(p: SkinParams): THREE.MeshStandardMaterial {
     aoMin: { value: new THREE.Vector3() },
     aoSize: { value: new THREE.Vector3(1, 1, 1) },
     aoOn: { value: 0 },
+    camoSpine: { value: p.camo?.layout === 'spine' ? 1 : 0 },
     camo: { value: p.camo ? new THREE.Vector4(p.camo.color.r, p.camo.color.g, p.camo.color.b, p.camo.amount) : new THREE.Vector4(0, 0, 0, 0) },
   };
   const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: p.roughness ?? 0.58, metalness: p.metalness ?? 0.22 });

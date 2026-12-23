@@ -19,6 +19,7 @@ import { Section, sectionAt, sectionArch, sectionHalfWidthAt, sectionPoint, loft
 import { consoleTexture, panelTexture, keypadTexture, stripeTexture, legendTexture, cushionTexture, canopyScratchTexture, PanelControl } from './cockpitTextures';
 import { osbPosition } from '../../avionics/draw';
 import { EAGLE_UFC, eagleHudFrame, eagleKeyTexture, eagleSideKeys, eagleUfc } from './f15exPanel';
+import { COAMING, PEDESTAL, viperCoaming, viperHud, viperIcp, viperKeyTexture, viperPedestal } from './f16Panel';
 import { clamp, lerp } from '../../core/math';
 
 export interface CockpitSlot {
@@ -465,13 +466,22 @@ export class Cockpit {
       s.moveTo(-W, -H * 0.42);
       s.bezierCurveTo(-W, -H * 0.06, -W * 0.56, 0, 0, 0);
       s.bezierCurveTo(W * 0.56, 0, W, -H * 0.06, W, -H * 0.42);
+    } else if (L.viper) {
+      // the F-16's: sloping shoulders under the coaming, and a tunnel for each leg either side of the pedestal
+      const [, [a, b], [c, d]] = COAMING, at = (x: number) => -(b + ((x - a) * (d - b)) / (c - a)) - 0.004;
+      s.moveTo(-W, at(W));
+      s.lineTo(-a, -b);
+      s.lineTo(a, -b);
+      s.lineTo(W, at(W));
     } else {
       s.moveTo(-W, 0);
       s.lineTo(W, 0);
     }
     s.lineTo(W, -H + 0.05);
     s.lineTo(W - 0.05, -H);
-    if (notchH > 0) {
+    if (L.viper) {
+      for (const [x, y] of [[0.255, H], [0.245, 0.268], [0.1, 0.268], [0.095, H], [-0.095, H], [-0.1, 0.268], [-0.245, 0.268], [-0.255, H]]) s.lineTo(x, -y);
+    } else if (notchH > 0) {
       s.lineTo(notchW, -H);
       s.lineTo(notchW - 0.03, -H + notchH);
       s.lineTo(-notchW + 0.03, -H + notchH);
@@ -493,6 +503,12 @@ export class Cockpit {
     g.translate(0, 0, -0.056);
     // shape y runs up the panel: map (x, y, z) -> right, up-along-panel, normal
     this.addStatic(this.toPanel(g, 0, 0, 0), M.panel);
+    if (L.viper) {
+      // (the leg tunnels stay open; the outer panels run on into the consoles)
+      const z0 = this.panelPoint(0, H).z - 0.05, z1 = this.eye.z - 0.375;
+      for (const s of [-1, 1]) this.addStatic(new THREE.BoxGeometry(W - 0.19, 0.3, z1 - z0).translate((s * (W + 0.19)) / 2, this.consoleY - 0.151, (z0 + z1) / 2), M.panelPlain);
+      return;
+    }
     // lower sub-panel / knee well box closes the gap under the panel
     const kw = new THREE.BoxGeometry(2 * W, 0.3, 0.3);
     const p = this.panelPoint(0, H, -0.18);
@@ -550,6 +566,7 @@ export class Cockpit {
       for (let x = -W + 0.035; x < W - 0.03; x += 0.044) {
         n++;
         const h = Math.abs(Math.sin(n * 12.9898 + L.label.length * 78.233) * 43758.5453) % 1;
+        if (L.viper && (Math.abs(x) < 0.3 || y < 0.19)) continue; // (its switches are on the outer panels only)
         if (h < 0.35) continue;
         if (!clear(x, y)) continue;
         if (notch > 0 && Math.abs(x) < 0.15 && y > H - notch - 0.02) continue; // the knee notch
@@ -610,6 +627,11 @@ export class Cockpit {
     const L = this.layout;
     const eye = this.eye;
     const gy = eye.y - L.glareDrop;
+    if (L.viper) {
+      const can = this.v.canopySections;
+      for (const g of viperCoaming(gy, eye.z - L.panelDist, L.glareLip, (z) => (can.length ? sectionAt(can, z).w : 0.4))) this.addStatic(g, M.glare);
+      return;
+    }
     const zl = eye.z - L.panelDist + L.glareLip;
     const zf = eye.z - L.panelDist - 0.3;
     // side profile (z, y): rounded lip toward the pilot, top sloping down
@@ -652,6 +674,18 @@ export class Cockpit {
     const gy = eye.y - L.glareDrop;
     const z = eye.z - h.dist;
     const look = L.hudLook ?? 'std';
+    if (L.viper) {
+      // (its rounded top stands a little over the HUD's own square of light, so the heading's numbers stay on the glass)
+      const yt = h.top + 0.014;
+      const V = viperHud(h.halfW, eye.y + h.bottom, eye.y + yt, gy, z, M);
+      for (const [g, m] of V.parts) this.addStatic(g, m);
+      const gl = new THREE.Mesh(new THREE.ShapeGeometry(V.glass, 12), M.hudGlass);
+      gl.position.set(0, eye.y + (h.bottom + yt) / 2, z);
+      gl.rotation.x = 0.1; // (its top leans back toward the pilot)
+      gl.renderOrder = 10;
+      this.root.add(gl);
+      return;
+    }
     const heavy = look === 'heavy';
     // projector housing on the glare shield (the low-profile HUD's is slim; a Russian one a big box)
     const bw = h.halfW * (look === 'lphud' ? 1.0 : heavy ? 1.5 : 1.25);
@@ -722,13 +756,20 @@ export class Cockpit {
   }
 
   private buildDisplays(M: ReturnType<Cockpit['makeMaterials']>): void {
+    if (this.layout.viper) {
+      const map = viperKeyTexture();
+      this.textures.push(map);
+      const keys = this.mat(new THREE.MeshStandardMaterial({ map, roughness: 0.65, metalness: 0.1 }));
+      for (const [g, m] of viperIcp({ ...M, keys })) this.addStatic(this.toPanel(g, 0, 0.026, PEDESTAL.out + 0.018), m);
+      for (const [g, m] of viperPedestal({ bezel: M.panelPlain, metal: M.bezel })) this.addStatic(this.toPanel(g, 0, 0, 0), m);
+    }
     this.layout.displays.forEach((mount, index) => {
       const margin = mount.bezel === 'osb' ? 0.03 : mount.bezel === 'touch' ? 0.014 : mount.bezel === 'hood' ? 0.016 : 0.008;
       const bw = mount.sw + 2 * margin, bh = mount.sh + 2 * margin;
       const yaw = mount.yaw ?? 0;
       // a display on the glare shield (an up-front controller standing under the HUD) or on the panel
-      const xf = (g: THREE.BufferGeometry, px: number, py: number, off: number, yw = 0) => (mount.onGlare ? this.toGlare(g, px, py, off, yw) : this.toPanel(g, px, py, off, yw));
-      const pl = (o: THREE.Object3D, px: number, py: number, off: number, yw = 0) => (mount.onGlare ? this.placeOnGlare(o, px, py, off, yw) : this.placeOnPanel(o, px, py, off, yw));
+      const xf = (g: THREE.BufferGeometry, px: number, py: number, off: number, yw = 0) => (mount.onGlare ? this.toGlare(g, px, py, off, yw) : this.toPanel(g, px, py, off + (mount.raise ?? 0), yw));
+      const pl = (o: THREE.Object3D, px: number, py: number, off: number, yw = 0) => (mount.onGlare ? this.placeOnGlare(o, px, py, off, yw) : this.placeOnPanel(o, px, py, off + (mount.raise ?? 0), yw));
       if (mount.onGlare) {
         // the box it lives in, standing on the glare shield
         // (the keypads either side only on a UFC centred under the HUD: one beside it, like the Su-35's
@@ -812,7 +853,7 @@ export class Cockpit {
         this.textures.push(map);
         const keys = this.mat(new THREE.MeshStandardMaterial({ map, roughness: 0.65, metalness: 0.1 }));
         for (const [g, m] of eagleUfc({ bezel: M.bezel, metal: M.metal, white: M.white, keys })) this.addStatic(xf(g, mount.px, mount.py, 0, yaw), m);
-      } else if (mount.def.kind === 'ufc' && !(mount.onGlare && mount.px !== 0)) {
+      } else if (mount.def.kind === 'ufc' && !this.layout.viper && !(mount.onGlare && mount.px !== 0)) {
         // keypad plate beside the scratchpad
         const kp = new THREE.PlaneGeometry(0.075, mount.sh + 0.03);
         kp.translate(mount.sw / 2 + margin + 0.04, 0, 0.0215);
@@ -842,6 +883,7 @@ export class Cockpit {
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.01), mat);
     const gy = eye.y - L.glareDrop;
     mesh.position.set(x, gy - 0.042, eye.z - L.panelDist + L.glareLip + 0.017);
+    if (L.viper) this.placeOnPanel(mesh, x, 0.024, 0.008);
     this.root.add(mesh);
     const l = { mesh, mat };
     this.lamps[name] = l;
@@ -873,6 +915,12 @@ export class Cockpit {
       this.addStatic(hous, M.dark);
     }
     const ru = L.lang === 'ru';
+    if (L.viper) {
+      // (on the panel's top edge under the coaming, over the standby horizon and over the data display)
+      this.lamp('caution', 'MASTER\nCAUTION', '#ffb21a', -0.15, 0.044, 0.02);
+      this.lamp('fireL', 'ENG\nFIRE', '#ff3322', 0.15, 0.044, 0.02);
+      return;
+    }
     this.lamp('caution', ru ? 'ВНИМАНИЕ' : 'MASTER\nCAUTION', '#ffb21a', -L.panelHalfWidth + 0.1, 0.052, 0.03);
     const twin = this.v.ac.spec.engines > 1;
     this.lamp('fireL', ru ? (twin ? 'ПОЖАР\nЛЕВ' : 'ПОЖАР') : twin ? 'L\nFIRE' : 'FIRE', '#ff3322', -L.hud.halfW - 0.06, 0.04, 0.028);

@@ -8,8 +8,8 @@
 //                    display left, caution panel right.
 //  F/A-18E/F Blk II  two 5x5 in DDIs, the up-front controller display,
 //                    an 8x8 in centre MFD, engine/fuel display, standby.
-//  F-16C Block 50    two 4x4 in colour MFDs either side of the ICP and its
-//                    DED, standby instruments between them, ACES II seat
+//  F-16C Block 50    two 4x4 in colour MFDs either side of the ICP, its DED
+//                    top right, round instruments on the pedestal, ACES II seat
 //                    tilted back 30 degrees.
 //  Typhoon           three 6.25 in colour MHDDs, dedicated warning panel
 //                    to the right, get-u-home standby display to the left.
@@ -27,6 +27,7 @@
 
 import type { AircraftType } from '../specs';
 import type { DisplayDef } from '../../avionics/avionics';
+import { PEDESTAL } from './f16Panel';
 
 /** 'hood': a deep box standing out round the screen (the Rafale's head-level display) */
 export type BezelKind = 'osb' | 'touch' | 'plain' | 'hood';
@@ -42,6 +43,8 @@ export interface DisplayMount {
   bezel: BezelKind;
   /** extra rotation about the vertical axis (angled toward the pilot) */
   yaw?: number;
+  /** how far it stands out of the panel (m; the instruments on the F-16's pedestal) */
+  raise?: number;
   /** mount on the glare-shield face instead of the panel */
   onGlare?: boolean;
 }
@@ -88,6 +91,8 @@ export interface CockpitLayout {
   hudLook?: 'std' | 'lphud' | 'round' | 'heavy';
   /** the F-15EX's own fittings (f15exPanel.ts): the HUD's frame, the up-front controller's face, keys beside the display */
   eagle?: boolean;
+  /** the F-16C's own fittings (f16Panel.ts): the coaming, the HUD's plates, the keypad and the pedestal */
+  viper?: boolean;
   /** the panel's outline: the usual one with the knee notch, or the X-15's arched top */
   panelShape?: 'std' | 'arch';
   /** language of the lit legends (master caution, fire) */
@@ -444,21 +449,21 @@ export const COCKPIT_LAYOUTS: Record<AircraftType, CockpitLayout> = {
       { def: { id: 'cau', kind: 'dwp', w: 256, h: 384, hz: 4 }, px: 0.34, py: 0.12, sw: 0.055, sh: 0.085, bezel: 'plain' },
     ],
   },
-  // From the photos (an F-16C Block 50 cockpit from above at a show): a narrow centre column -- the
-  // HUD on top, the ICP keypad and its DED under it on the glare shield, then the round standby
-  // instruments (airspeed, attitude, altimeter, the HSI) stacked down toward the knees -- with the two
-  // 4x4 in MFDs set in angled side panels left and right of it. No centre stick: the side-stick on the
-  // right console and the throttle on the left; the ACES II seat tilted back 30 degrees; grey tub.
+  // As War Thunder's F-16C Block 50 shows it from the pilot's own eye (the 3D model the player named): the keypad (ICP) right
+  // under the HUD, below it a pedestal between the knees with the airspeed, altitude, attitude and compass; a 4x4 in MFD either
+  // side high under the coaming, the data display (DED) over the right one, the caution lights on the right outer panel. No centre
+  // stick: the side-stick on the right console and the throttle on the left; the ACES II seat tilted back 30 degrees; grey tub.
   F16C: {
-    panelDist: 0.58,
-    panelDrop: 0.25,
-    panelTilt: 0.3,
+    panelDist: 0.575,
+    panelDrop: 0.125,
+    panelTilt: 0.2,
     panelHalfWidth: 0.37,
-    panelHeight: 0.36,
-    glareDrop: 0.19,
-    glareLip: 0.07,
-    hud: { dist: 0.52, halfW: 0.095, top: 0.06, bottom: -0.15, style: 'single' },
-    consoleDrop: 0.46,
+    panelHeight: 0.38,
+    glareDrop: 0.115,
+    glareLip: 0.03,
+    hud: { dist: 0.55, halfW: 0.095, top: 0.07, bottom: -0.114, style: 'single' },
+    viper: true,
+    consoleDrop: 0.5,
     tub: 0x585d62,
     panel: 0x2b2e32,
     console: 0x2a2d30,
@@ -474,32 +479,32 @@ export const COCKPIT_LAYOUTS: Record<AircraftType, CockpitLayout> = {
     displays: [
       {
         def: { id: 'mfd-l', kind: 'mfd', w: CANVAS_MFD, h: CANVAS_MFD, hz: 8, portals: [{ x: 0, y: 0, w: CANVAS_MFD, h: CANVAS_MFD, page: 'RDR' }], slots: [0] },
-        px: -0.205,
-        py: 0.17,
+        px: -0.2,
+        py: 0.181,
         sw: 0.11,
         sh: 0.11,
         bezel: 'osb',
-        yaw: 0.22,
+        yaw: 0.06,
       },
       {
         def: { id: 'mfd-r', kind: 'mfd', w: CANVAS_MFD, h: CANVAS_MFD, hz: 8, portals: [{ x: 0, y: 0, w: CANVAS_MFD, h: CANVAS_MFD, page: 'TSD' }], slots: [1] },
-        px: 0.205,
-        py: 0.17,
+        px: 0.2,
+        py: 0.181,
         sw: 0.11,
         sh: 0.11,
         bezel: 'osb',
-        yaw: -0.22,
+        yaw: -0.06,
       },
-      // the ICP with the DED in it, on the glare shield right under the HUD
-      { def: { id: 'ded', kind: 'ufc', w: 512, h: 160, hz: 4 }, px: 0, py: 0.0, sw: 0.085, sh: 0.03, bezel: 'plain', onGlare: true },
-      // the centre column's round standby instruments
-      { def: { id: 'kias', kind: 'gauge', gauge: 'kias', w: 256, h: 256, hz: 12 }, px: -0.08, py: 0.075, sw: 0.058, sh: 0.058, bezel: 'plain' },
-      { def: { id: 'adi', kind: 'gauge', gauge: 'adi', w: 256, h: 256, hz: 20 }, px: 0, py: 0.08, sw: 0.068, sh: 0.068, bezel: 'plain' },
-      { def: { id: 'alt', kind: 'gauge', gauge: 'alt', w: 256, h: 256, hz: 12 }, px: 0.08, py: 0.075, sw: 0.058, sh: 0.058, bezel: 'plain' },
-      { def: { id: 'hsi', kind: 'gauge', gauge: 'hdg', w: 256, h: 256, hz: 12 }, px: 0, py: 0.18, sw: 0.075, sh: 0.075, bezel: 'plain' },
-      { def: { id: 'vvi', kind: 'gauge', gauge: 'vvi', w: 256, h: 256, hz: 12 }, px: 0.083, py: 0.18, sw: 0.05, sh: 0.05, bezel: 'plain' },
-      { def: { id: 'stby', kind: 'standby', w: 256, h: 256, hz: 15 }, px: -0.083, py: 0.18, sw: 0.05, sh: 0.05, bezel: 'plain' },
-      { def: { id: 'cwp', kind: 'dwp', w: 256, h: 512, hz: 4 }, px: 0.33, py: 0.17, sw: 0.055, sh: 0.11, bezel: 'plain' },
+      // the data display, top right; the keypad under the HUD is a fitting of its own
+      { def: { id: 'ded', kind: 'ufc', w: 512, h: 160, hz: 4 }, px: 0.15, py: 0.063, sw: 0.088, sh: 0.028, bezel: 'plain' },
+      { def: { id: 'stby', kind: 'standby', w: 256, h: 256, hz: 15 }, px: -0.15, py: 0.061, sw: 0.036, sh: 0.036, bezel: 'plain' },
+      // on the pedestal: airspeed and altitude, the attitude ball, the compass
+      { def: { id: 'kias', kind: 'gauge', gauge: 'kias', w: 256, h: 256, hz: 12 }, px: -0.044, py: 0.134, sw: 0.064, sh: 0.064, bezel: 'plain', raise: PEDESTAL.out },
+      { def: { id: 'alt', kind: 'gauge', gauge: 'alt', w: 256, h: 256, hz: 12 }, px: 0.044, py: 0.134, sw: 0.064, sh: 0.064, bezel: 'plain', raise: PEDESTAL.out },
+      { def: { id: 'adi', kind: 'gauge', gauge: 'adi', w: 256, h: 256, hz: 20 }, px: 0, py: 0.215, sw: 0.066, sh: 0.066, bezel: 'plain', raise: PEDESTAL.out },
+      { def: { id: 'hsi', kind: 'gauge', gauge: 'hdg', w: 256, h: 256, hz: 12 }, px: 0, py: 0.298, sw: 0.066, sh: 0.066, bezel: 'plain', raise: PEDESTAL.out },
+      { def: { id: 'vvi', kind: 'gauge', gauge: 'vvi', w: 256, h: 256, hz: 12 }, px: 0.33, py: 0.335, sw: 0.044, sh: 0.044, bezel: 'plain' },
+      { def: { id: 'cwp', kind: 'dwp', w: 256, h: 512, hz: 4 }, px: 0.33, py: 0.24, sw: 0.055, sh: 0.11, bezel: 'plain' },
     ],
   },
   // From the photos (an RAF Typhoon's instrument panel and HUD; the Ninetalis cockpit set): a big ROUND

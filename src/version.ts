@@ -39,6 +39,18 @@ const note = (h: string, ...d: string[]): Note => ({ h, d });
 
 export const RELEASES: Release[] = [
   {
+    version: '7.29.0',
+    date: '2026-12-23',
+    air: {
+      title: 'The F-16C remade',
+      notes: [
+        improved('F-16C: body, canopy and gear', 'The F-16C is rebuilt much closer to the real jet: new cross-sections for the body and canopy, a smooth intake duct with the whole fan in sight and a thinner lip, wings and tail moved to their true places, and all-new landing gear, doors and bays that move as on the real jet.'),
+        improved('F-16C: cockpit', 'A new cockpit inside and out: a keypad with readable keys under the HUD, a pedestal of backup instruments between the knees, two displays under a sloping coaming, a wide HUD glass, and an ACES II seat. The view sits a little higher.'),
+        improved('F-16C: paint and details', 'Two greys on top, new probes, antennas, scoops and warning labels. The green formation light strips and the red intake bar are gone, as the real jet has neither.'),
+      ],
+    },
+  },
+  {
     version: '7.28.0',
     date: '2026-12-22',
     air: {

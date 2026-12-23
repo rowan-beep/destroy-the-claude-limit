@@ -1345,7 +1345,8 @@ const X15: AircraftSpec = {
 // ---------------------------------------------------------------------------
 // General Dynamics / Lockheed Martin F-16C Fighting Falcon (Block 50, F110-GE-129)
 // ---------------------------------------------------------------------------
-const F16_RZ = 0.6;
+// (3 and 7 hang 10 cm down, so the missile's launcher clears the leading-edge flap drooped its full 25 degrees)
+const F16_RZ = 0.85;
 
 const F16: AircraftSpec = {
   type: 'F16C',
@@ -1414,15 +1415,15 @@ const F16: AircraftSpec = {
     port: [-0.73, 0.25, -2.66],
   },
   stations: [
-    { id: 1, label: 'LWT', pos: [-4.69, -0.03, 1.85], attachX: -4.835, allowed: [AIM120, AIM9], mount: 'rail' },
-    { id: 2, label: 'LW OB', pos: [-3.95, -0.3, 1.3], allowed: [AIM120, AIM9], mount: 'pylon', hang: -0.04, attach: 0.17 },
-    { id: 3, label: 'LW MID', pos: [-3.0, -0.35, F16_RZ], allowed: [AIM120, AIM9, GBU31, GBU32], mount: 'pylon', hang: -0.045 },
-    { id: 4, label: 'LW IB', pos: [-2.05, -0.38, 0.25], allowed: [TANK, GBU31, GBU32], mount: 'pylon', hang: -0.05 },
-    { id: 5, label: 'CL', pos: [0, -1.33, 0.2], allowed: [TANK], mount: 'pylon' },
-    { id: 6, label: 'RW IB', pos: [2.05, -0.38, 0.25], allowed: [TANK, GBU31, GBU32], mount: 'pylon', hang: -0.05 },
-    { id: 7, label: 'RW MID', pos: [3.0, -0.35, F16_RZ], allowed: [AIM120, AIM9, GBU31, GBU32], mount: 'pylon', hang: -0.045 },
-    { id: 8, label: 'RW OB', pos: [3.95, -0.3, 1.3], allowed: [AIM120, AIM9], mount: 'pylon', hang: -0.04, attach: 0.17 },
-    { id: 9, label: 'RWT', pos: [4.69, -0.03, 1.85], attachX: 4.835, allowed: [AIM120, AIM9], mount: 'rail' },
+    { id: 1, label: 'LWT', pos: [-4.69, -0.03, 1.75], attachX: -4.835, allowed: [AIM120, AIM9], mount: 'rail' },
+    { id: 2, label: 'LW OB', pos: [-3.95, -0.3, 1.45], allowed: [AIM120, AIM9], mount: 'pylon', hang: -0.04, attach: 0.17 },
+    { id: 3, label: 'LW MID', pos: [-3.0, -0.35, F16_RZ], allowed: [AIM120, AIM9, GBU31, GBU32], mount: 'pylon', hang: -0.1 },
+    { id: 4, label: 'LW IB', pos: [-2.05, -0.38, 0.5], allowed: [TANK, GBU31, GBU32], mount: 'pylon', hang: -0.05 },
+    { id: 5, label: 'CL', pos: [0, -1.33, 0.45], allowed: [TANK], mount: 'pylon' },
+    { id: 6, label: 'RW IB', pos: [2.05, -0.38, 0.5], allowed: [TANK, GBU31, GBU32], mount: 'pylon', hang: -0.05 },
+    { id: 7, label: 'RW MID', pos: [3.0, -0.35, F16_RZ], allowed: [AIM120, AIM9, GBU31, GBU32], mount: 'pylon', hang: -0.1 },
+    { id: 8, label: 'RW OB', pos: [3.95, -0.3, 1.45], allowed: [AIM120, AIM9], mount: 'pylon', hang: -0.04, attach: 0.17 },
+    { id: 9, label: 'RWT', pos: [4.69, -0.03, 1.75], attachX: 4.835, allowed: [AIM120, AIM9], mount: 'rail' },
   ],
   loadouts: [
     {
@@ -1459,7 +1460,7 @@ const F16: AircraftSpec = {
   flares: 60,
   rcs: 1.2,
   irSignature: 0.85,
-  gear: { nose: -2.64, main: 1.34, track: 1.18, height: 1.86 },
+  gear: { nose: -2.59, main: 1.41, track: 1.18, height: 1.86 },
   hitRadius: 4.3,
   paint: { top: '#80868c', bottom: '#90969b', accent: '#5a6066' },
   tank: { fuel: 1124, mass: 150, dropWhenEmpty: false },

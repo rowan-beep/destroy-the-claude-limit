@@ -12,11 +12,11 @@ import { P2, loftProfile, stations, mergeStations, join, stamp, strip, lathe, ro
 // Everything below is built for the right-hand pair in its own frame: x outboard, y up, z aft of the hinge,
 // the plane between the petals at y 0. Then it is tilted like the tailplane beside it and put in place.
 const TILT = (10 * Math.PI) / 180;
-// (how far back: the trailing edge 3.37 m behind the wing's, ruled on a photograph taken from straight above, "Indonesian Air
-// Force F-16AM, 30 Years Peace Bimasena I, Top view", Wikimedia Commons; War Thunder's model agrees within 3 cm)
-const AT = new THREE.Vector3(0.855, 0.085, 5.24);
+// (how far back: the trailing edge 3.32 m behind the wing's, as ruled on a photograph taken from straight above, "Indonesian Air
+// Force F-16AM, 30 Years Peace Bimasena I, Top view", Wikimedia Commons, to within 5 cm, and as on War Thunder's model)
+const AT = new THREE.Vector3(0.88, 0.041, 5.53);
 /** half the petals' width */
-const W = 0.19;
+const W = 0.18;
 /** the petals' front and back ends, aft of the hinge */
 const FRONT = 0.064, BACK = 0.945;
 /** the hinge line's height off the middle */
@@ -60,7 +60,7 @@ function shell(): THREE.BufferGeometry {
   return flat(loftProfile({
     stations: mergeStations(stations(FRONT, BACK, 10), [0.09]),
     profile: (z) => {
-      const h = face(z), t = Math.min(0.006, h * 0.35), ro = Math.min(0.012, h * 0.4), ri = Math.min(0.036, h * 0.55), b = 0.002;
+      const h = face(z), t = Math.min(0.006, h * 0.35), ro = Math.min(0.005, h * 0.4), ri = Math.min(0.036, h * 0.55), b = 0.002;
       const out: P2[] = [[W, b], [W, h - ro], [W - ro * 0.3, h - ro * 0.3], [W - ro, h], [-W + ri, h], [-W + ri * 0.5, h - ri * 0.134], [-W + ri * 0.134, h - ri * 0.5], [-W, h - ri], [-W, b]];
       const back: P2[] = [[-W + t, b], [-W + t, h - ri], [-W + ri * 0.134 + t * 0.87, h - ri * 0.5 - t * 0.3], [-W + ri * 0.5 + t * 0.3, h - ri * 0.134 - t * 0.87], [-W + ri, h - t], [W - ro, h - t], [W - ro * 0.3 - t * 0.7, h - ro * 0.3 - t * 0.7], [W - t, h - ro], [W - t, b]];
       return [...out, ...back];
@@ -77,7 +77,7 @@ function blister(z0: number, z1: number): THREE.BufferGeometry {
     stations: stations(Math.max(z0, A + 0.002), Math.min(z1, B - 0.002), 9),
     profile: (z) => {
       const u = (2 * z - A - B) / (B - A), r = Math.sqrt(Math.max(0, 1 - u * u)), h = z > FRONT ? face(z) : 0.092;
-      return Array.from({ length: 14 }, (_, i) => { const a = (i / 14) * Math.PI * 2; return [0.062 + Math.cos(a) * 0.072 * r, h - 0.012 + Math.sin(a) * 0.058 * r] as P2; });
+      return Array.from({ length: 18 }, (_, i) => { const a = (i / 18) * Math.PI * 2; return [0.062 + Math.cos(a) * 0.072 * r, h - 0.012 + Math.sin(a) * 0.108 * r] as P2; });
     },
     sub: 1, full: true, capStart: true, capEnd: true,
   });
@@ -189,12 +189,14 @@ export function buildBrakes16(v: AirframeVisual, paint: THREE.Material, inner: T
       return s > 0 ? r : reflect(r, -1, 1);
     };
     const pos = (x: number, y: number, z: number): THREE.Vector3 => new THREE.Vector3(x, y, z).applyAxisAngle(new THREE.Vector3(0, 0, 1), -TILT).add(AT).multiply(new THREE.Vector3(s, 1, 1));
-    // the root: the shelf thickens to the petals' own depth, and ends in a hollow rim
+    // the root: it carries the shelf straight on (flush with its cut end) down to the petals' own depth, and ends in a hollow rim
     const root = loftProfile({
-      stations: mergeStations(stations(-0.24, FRONT - 0.0004, 5), [-0.205, -0.17, 0.0]),
+      stations: mergeStations(stations(-0.21, FRONT - 0.0004, 7), [-0.0002]),
       profile: (z) => {
-        const h = 0.084 + 0.013 * sstep(-0.24, -0.17, z), w = W - 0.002;
-        return [[-w, -h + 0.02], [-w + 0.02, -h], [w - 0.012, -h], [w, -h + 0.012], [w, h - 0.012], [w - 0.012, h], [-w + 0.02, h], [-w, h - 0.02]] as P2[];
+        const k = sstep(-0.21, 0.02, z), h = 0.097, w = W - 0.002, m = (a: number, b: number) => a + (b - a) * k;
+        // (the shelf's corners as they lie in this tilted frame, then the petals')
+        const il = -w, ol = m(0.2, w), oh = m(0.188, w), lo = m(-0.112, -h), li = m(-0.13, -h), hi = m(0.1105, h);
+        return [[il, li + 0.02], [il + 0.02, li], [ol - 0.005, lo], [ol, lo + 0.005], [oh, hi - 0.005], [oh - 0.005, hi], [il + 0.03, hi], [il, hi - 0.03]] as P2[];
       },
       sub: 1, full: true, capStart: true, capEnd: true,
     });
