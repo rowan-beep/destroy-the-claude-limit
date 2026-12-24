@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { AirframeVisual } from './visual';
 import { addPilot } from './pilot';
-import { P3, WingStation, loftProfile, stations, mergeStations, wing, mirror, join, stamp, lathe, ring, Livery, skinMaterial, curve, colorize, finMatrix, strip, skinRings } from './kit';
+import { P2, P3, WingStation, loftProfile, stations, mergeStations, wing, mirror, join, stamp, lathe, ring, Livery, skinMaterial, curve, colorize, finMatrix, strip, skinRings } from './kit';
 import { partMaterials, acrylic } from './parts';
 import { nozzleFA18 } from './nozzles';
 import { buildCanopy, buildGearSet, wingPanels, finPanels, sectionsFromProfile } from './common';
@@ -94,6 +94,22 @@ export function buildFA18(v: AirframeVisual): void {
     const s = new THREE.Shape();
     bodyRing(LEX_END).forEach(([x, y], i) => (i ? s.lineTo(x, y) : s.moveTo(x, y)));
     skin(strip(new THREE.ShapeGeometry(s).translate(0, 0, LEX_END)));
+  }
+  // (the body behind the intakes starts lower and wider than the one ahead of it: its open front, between the body, the intake's wall and
+  // the wedge, is walled up, or the sky shows through it from ahead)
+  {
+    const low = bodyRing(JOIN_Z).filter(([x, y]) => x >= 0 && x < 0.365 && y < -0.45).sort((a, b) => a[0] - b[0] || b[1] - a[1]);
+    const s = new THREE.Shape([...low, [0.4, -0.72], [0.44, -0.42], [0, -0.42]].map(([x, y]) => new THREE.Vector2(x, y)));
+    const wall = strip(new THREE.ShapeGeometry(s).rotateY(Math.PI).translate(0, 0, JOIN_Z + 0.002));
+    // (and a flange 3 cm deep behind the joint with the intake's skin, whose outline differs by a few millimetres)
+    const seam = bodyRing(JOIN_Z).filter(([x, y]) => (x > 0.33 && y < -0.5) || (x > 1.03 && y < 0.21)).map(([x, y]): P2 => [x, y]), pos: number[] = [];
+    seam.sort((a, b) => Math.atan2(a[1] + 0.25, a[0] - 0.72) - Math.atan2(b[1] + 0.25, b[0] - 0.72));
+    const inner = seam.map(([x, y]): P2 => { const l = Math.hypot(x - 0.72, y + 0.25); return [x - ((x - 0.72) / l) * 0.03, y - ((y + 0.25) / l) * 0.03]; });
+    const z = JOIN_Z + 0.001;
+    for (let i = 0; i + 1 < seam.length; i++) for (const [x, y] of [seam[i], inner[i], seam[i + 1], seam[i + 1], inner[i], inner[i + 1]]) pos.push(x, y, z);
+    const flange = strip(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)));
+    flange.computeVertexNormals();
+    skin(join([wall, mirror(wall), flange, mirror(flange)]));
   }
   v.fuselageSections = sectionsFromProfile(BODY, -9.0, 7.4, 40);
 

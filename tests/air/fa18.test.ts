@@ -102,7 +102,7 @@ test('F/A-18E: the body has the section it was measured with', async () => {
 });
 
 test('F/A-18E: no looking through the jet: not at the intakes, the tail, or the shut belly', async () => {
-  const j = await jet();
+  const j = await jet(), shape = await import('../../src/aircraft/models/fa18Shape');
   pose(j, { gearPos: 0 });
   const T = tris(j.v, solid);
   for (const s of [1, -1]) {
@@ -114,6 +114,16 @@ test('F/A-18E: no looking through the jet: not at the intakes, the tail, or the 
     // up the nozzles
     for (const [x, y] of [[0, 0], [0.15, 0.1], [-0.2, 0.05], [0, -0.22]]) assert.ok(hit(T, [(0.472 + x) * s, 0.099 + y, 12], [(0.472 + x * 0.7) * s, 0.099 + y * 0.7, 3]) < 9, `daylight up a nozzle at ${x}, ${y}`);
   }
+  // from ahead, low between each intake and the body: the front of the wider body behind them is walled up
+  const behind = shape.bodyRing(shape.JOIN_Z + 0.01);
+  const within = (x: number, y: number): boolean => behind.reduce((odd, [ax, ay], i) => { const [bx, by] = behind[(i + 1) % behind.length]; return (ay > y) !== (by > y) && x < ax + ((y - ay) / (by - ay)) * (bx - ax) ? !odd : odd; }, false);
+  let rays = 0;
+  for (const s of [1, -1]) for (let x = 0.1; x < 0.44; x += 0.01) for (let y = -0.7; y < -0.46; y += 0.01) {
+    if (![[0, 0], [0.008, 0], [-0.008, 0], [0, 0.008], [0, -0.008]].every(([a, b]) => within(x + a, y + b))) continue; // (under the belly: open air)
+    rays++;
+    assert.ok(hit(T, [x * s, y, -2.5], [x * s, y, 5]) < shape.JOIN_Z + 2.5 + 0.01, `daylight between intake and body at ${(x * s).toFixed(2)}, ${y.toFixed(2)}`);
+  }
+  assert.ok(rays > 100, `only ${rays} looks`);
   // between the engines
   for (const y of [-0.1, 0.05, 0.2]) assert.ok(hit(T, [0, y, 12], [0, y, 0]) < 4.8, `daylight between the engines at ${y}`);
   // the belly with the doors shut: from below, over the bays, the first thing is the skin

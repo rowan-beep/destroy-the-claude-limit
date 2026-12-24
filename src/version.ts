@@ -39,6 +39,16 @@ const note = (h: string, ...d: string[]): Note => ({ h, d });
 
 export const RELEASES: Release[] = [
   {
+    version: '7.31.1',
+    date: '2026-12-24',
+    air: {
+      title: 'Super Hornet see-through gaps',
+      notes: [
+        fixed('F/A-18E: see-through gaps', 'Sky no longer shows through between each intake and the body when seen from ahead, and the slits at the joint behind the intakes and along the engine recesses are closed.'),
+      ],
+    },
+  },
+  {
     version: '7.31.0',
     date: '2026-12-24',
     air: {

@@ -3,6 +3,13 @@
 Every update gets a version number and notes here. The game shows the same
 notes under **NOTES** in the menu.
 
+## v7.31.1 (2026-12-24)
+
+### Air Combat: Super Hornet see-through gaps
+
+- **Fixed: F/A-18E: see-through gaps**
+  - Sky no longer shows through between each intake and the body when seen from ahead, and the slits at the joint behind the intakes and along the engine recesses are closed.
+
 ## v7.31.0 (2026-12-24)
 
 ### Air Combat: The Super Hornet rebuilt

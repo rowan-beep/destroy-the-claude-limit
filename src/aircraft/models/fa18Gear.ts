@@ -546,6 +546,10 @@ function recess(v: AirframeVisual, paint: THREE.Material, s: number, mat: THREE.
     const a = zs[i], b = zs[i + 1], fa = X(floor(a)), fb = X(floor(b));
     quad(V(fa, low(a) - 0.002, a), V(fb, low(b) - 0.002, b), V(fb, top(b), b), V(fa, top(a), a), a < 2.13 ? 0.34 : a < 2.42 ? 0.26 : a < 2.52 ? 0.36 : 0.85);
     quad(V(X(1.05), low(a), a), V(X(1.05), low(b), b), V(X(x0 + 0.003), low(b), b), V(X(x0 + 0.003), low(a), a), 0.7);
+    // (a lip closes the hair's breadth between this ledge and the skin's cut edge)
+    const lip = [V(X(x0 + 0.0005), low(a) - 0.004, a), V(X(x0 + 0.0005), low(b) - 0.004, b), V(X(x0 + 0.0005), low(b) + 0.001, b), V(X(x0 + 0.0005), low(a) + 0.001, a)] as const;
+    quad(lip[0], lip[1], lip[2], lip[3], 0.7);
+    quad(lip[3], lip[2], lip[1], lip[0], 0.7);
   }
   for (let i = 0; i < 6; i++) {
     const a = z0 + ((z1 - z0) * i) / 6, b = z0 + ((z1 - z0) * (i + 1)) / 6;
