@@ -431,12 +431,12 @@ const RACKS: Partial<Record<string, RackStyle>> = {
     len: 3.5, front: 1.25, half: 0.075, nose: 0.55, tail: 0.25, noseCut: 0.15, keel: 0.92, below: 0.27, launcher: 'us', lauLen: [2.9, 2.9], lauAft: 0.05, lauW: 0.11, lauH: 0.1, dome: true, adapter: 'adu552', pylon: '#6e757b', rail: '#646b71',
     by: [{ min: 4.2, s: { len: 1.9, front: 0.45, nose: 0.28, noseCut: 0, tail: 0.18, half: 0.07, below: 0.17 } }],
   },
-  // F/A-18E/F (photos: a RAAF Rhino from below, a VX-9 jet's pylon and LAU-127 from the side): the SUU-79
+  // F/A-18E (photos: a RAAF Rhino from below, a VX-9 jet's pylon and LAU-127 from the side): the SUU-79
   // pylons, deep, reaching well ahead of the leading edge with the front edge raked forward and down to a
   // low nose; the LAU-127 along the keel with its pointed fairing; the AIM-9X under the wingtip's own rail;
-  // the AMRAAMs on the nacelles' LAU-116s; light grey. The mid pylons' two AMRAAMs hang on a LAU-115 beam under
-  // the pylon, close together (the photo of a Hornet with ten AMRAAMs, Wikimedia).
-  FA18EF: { len: 3.4, front: 1.3, heavyLen: 3.6, heavyFront: 1.6, half: 0.11, nose: 0.3, tail: 0.3, noseCut: 0.5, keel: 0.9, below: 0.2, launcher: 'us', lauLen: [2.95, 2.7], lauAft: 0.1, lauW: 0.13, lauH: 0.14, rake: 0.3, adapter: 'lau115', pylon: '#9aa0a4', rail: '#8d9498' },
+  // the AMRAAMs on the nacelles' LAU-116s; light grey. One store to a pylon, three pylons a side (the photo of a VFA-115
+  // jet from ahead, Wikimedia); their tops are cut away under the leading-edge flap that droops ahead of its hinge.
+  FA18EF: { flap: [-0.01, 0.375, 0.36], len: 3.4, front: 1.3, heavyLen: 3.6, heavyFront: 1.6, half: 0.066, nose: 0.3, tail: 0.3, noseCut: 0.5, keel: 0.9, below: 0.2, launcher: 'us', lauLen: [2.95, 2.7], lauAft: 0.1, lauW: 0.11, lauH: 0.11, rake: 0.3, pylon: '#9aa0a4', rail: '#8d9498' },
   // F-16C (photos: a Ukrainian jet's wing from the front, AIM-120 on the tip, AIM-9X at station 2 on its short
   // adapter, an empty LAU-129 under station 3's pylon, a 370 gal tank at 4): slim pylons kept under the wing,
   // a rounded nose, the LAU-129 under them; station 2's launcher almost straight under the wing.
@@ -768,15 +768,16 @@ export function jetRacks(spec: AircraftSpec, loaded: Loaded[]): JetRacks {
 // the station's z. null: nothing above there (ahead of a leading edge, past a trailing edge).
 const SKIN: Partial<Record<string, Record<number, Skin>>> = {
   FA18EF: {
-    1: { x: -6.46, z: 2.4, y: [null, -0.008, -0.008, -0.008, -0.008, -0.008, -0.008, -0.008, -0.008] },
-    2: { x: -5.3, z: 1.7, y: [null, null, null, null, null, 0.138, 0.133, 0.131, 0.134] },
-    3: { x: -3.9, z: 1.3, y: [null, null, null, null, 0.221, 0.208, 0.202, 0.2, 0.201] },
-    5: { x: -1.04, z: 0.7, y: [null, null, null, -0.584, -0.609, -0.672, -0.721, -0.754, -0.752] },
-    6: { x: 0, z: 0.6, y: [-0.45, -0.45, -0.45, -0.453, -0.463, -0.475, -0.492, -0.543, -0.6] },
-    7: { x: 1.04, z: 0.7, y: [null, null, null, -0.584, -0.609, -0.672, -0.721, -0.754, -0.752] },
-    8: { x: 3.9, z: 1.3, y: [null, null, null, null, 0.221, 0.208, 0.202, 0.2, 0.201] },
-    10: { x: 5.3, z: 1.7, y: [null, null, null, null, null, 0.138, 0.133, 0.131, 0.134] },
-    11: { x: 6.46, z: 2.4, y: [null, -0.008, -0.008, -0.008, -0.008, -0.008, -0.008, -0.008, -0.008] },
+    2: { x: -4.3, z: 2, y: [null, null, 0.239, 0.226, 0.211, 0.211, 0.223, 0.241, 0.263] },
+    3: { x: -3.45, z: 1.6, y: [null, null, 0.255, 0.233, 0.216, 0.212, 0.22, 0.235, 0.255] },
+    4: { x: -2.3, z: 1.25, y: [null, 0.292, 0.262, 0.239, 0.226, 0.224, 0.231, 0.244, 0.261] },
+    // (5 and 7: the trunk's lower corner beside the missile, where its launcher's foot sits)
+    5: { x: -1.26, z: 2.2, y: [-0.66, -0.66, -0.66, -0.66, -0.66, -0.66, -0.66, -0.66, -0.66] },
+    6: { x: 0, z: 0.6, y: [-0.492, -0.494, -0.503, -0.527, -0.562, -0.589, -0.603, -0.625, -0.641] },
+    7: { x: 1.26, z: 2.2, y: [-0.66, -0.66, -0.66, -0.66, -0.66, -0.66, -0.66, -0.66, -0.66] },
+    8: { x: 2.3, z: 1.25, y: [null, 0.292, 0.262, 0.239, 0.226, 0.224, 0.231, 0.244, 0.261] },
+    9: { x: 3.45, z: 1.6, y: [null, null, 0.255, 0.233, 0.216, 0.212, 0.22, 0.235, 0.255] },
+    10: { x: 4.3, z: 2, y: [null, null, 0.239, 0.226, 0.211, 0.211, 0.223, 0.241, 0.263] },
   },
   F15EX: {
     1: { x: -4.55, z: 3.45, y: [null, 0.297, 0.291, 0.286, 0.283, 0.286, 0.294, 0.306, 0.321] },

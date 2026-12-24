@@ -788,6 +788,8 @@ export interface SkinParams {
    * groove round itself, and marks in a warm grey (more red than blue: lettering, insignia) are paint, with no depth at all.
    */
   seamDepth?: number;
+  /** upright sides standing over the wing's root, kept out of the coarse occlusion volume's shade: from z to z, above y, how light (0..1) */
+  openSide?: [number, number, number, number];
   /** camouflage patches over the factory paint: their colour and strength (0..1) */
   camo?: { color: THREE.Color; amount: number; /** 'spine': one darker patch over the back and the inner wings (the F-16's) instead of the mottled ones */ layout?: 'spine' };
 }
@@ -827,6 +829,7 @@ uniform vec3 aoSize;
 uniform float aoOn;
 uniform vec4 camo;        // the factory scheme's camouflage patches: colour, strength (0 = none)
 uniform float camoSpine;  // 1 = the F-16's single patch over the back (spineMask) instead of the mottled ones
+uniform vec4 aoOpen;     // upright sides kept light: z from, z to, y above, how light (0 = off)
 varying vec3 vSkin;
 varying vec3 vSkinN;
 // value noise for paint mottling (airframe coordinates, metres)
@@ -879,6 +882,8 @@ const SKIN_FRAG = /* glsl */ `
     o += texture( aoTex, ( vSkin + an * 2.8 - aoMin ) / aoSize ).r * 0.35;
     skinAO = clamp( 1.0 - o * 0.42, 0.3, 1.0 );
     skinAO = skinAO * skinAO * ( 3.0 - 2.0 * skinAO );
+    // (upright sides that stand over the wing's root: the coarse volume takes the wing below them for a wall beside them)
+    if ( aoOpen.w > 0.0 ) skinAO = max( skinAO, aoOpen.w * smoothstep( 0.6, 0.85, abs( an.x ) ) * smoothstep( aoOpen.z, aoOpen.z + 0.1, vSkin.y ) * smoothstep( aoOpen.x, aoOpen.x + 0.5, vSkin.z ) * ( 1.0 - smoothstep( aoOpen.y - 0.4, aoOpen.y, vSkin.z ) ) );
     // (the F-16's flat shelves: the coarse volume takes the wing's root for a wall beside their upright sides)
     if ( camoSpine > 0.5 ) {
       float sx = abs( vSkin.x );
@@ -1246,6 +1251,7 @@ export function skinMaterial(p: SkinParams): THREE.MeshStandardMaterial {
     aoMin: { value: new THREE.Vector3() },
     aoSize: { value: new THREE.Vector3(1, 1, 1) },
     aoOn: { value: 0 },
+    aoOpen: { value: new THREE.Vector4(...(p.openSide ?? [0, 0, 0, 0])) },
     camoSpine: { value: p.camo?.layout === 'spine' ? 1 : 0 },
     camo: { value: p.camo ? new THREE.Vector4(p.camo.color.r, p.camo.color.g, p.camo.color.b, p.camo.amount) : new THREE.Vector4(0, 0, 0, 0) },
   };

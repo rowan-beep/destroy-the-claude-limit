@@ -19,6 +19,7 @@ import { Section, sectionAt, sectionArch, sectionHalfWidthAt, sectionPoint, loft
 import { consoleTexture, panelTexture, keypadTexture, stripeTexture, legendTexture, cushionTexture, canopyScratchTexture, PanelControl } from './cockpitTextures';
 import { osbPosition } from '../../avionics/draw';
 import { EAGLE_UFC, eagleHudFrame, eagleKeyTexture, eagleSideKeys, eagleUfc } from './f15exPanel';
+import { PLATE, rhinoHandle, rhinoHood, rhinoHud, rhinoKnobs } from './fa18Panel';
 import { COAMING, PEDESTAL, viperCoaming, viperHud, viperIcp, viperKeyTexture, viperPedestal } from './f16Panel';
 import { clamp, lerp } from '../../core/math';
 
@@ -473,6 +474,10 @@ export class Cockpit {
       s.lineTo(-a, -b);
       s.lineTo(a, -b);
       s.lineTo(W, at(W));
+    } else if (L.rhino) {
+      // the F/A-18's: rounded shoulders under the glareshield
+      s.moveTo(-W, -0.16);
+      for (const [x, y] of [[-W * 0.93, 0.085], [-W * 0.72, 0.022], [-W * 0.5, 0], [W * 0.5, 0], [W * 0.72, 0.022], [W * 0.93, 0.085], [W, 0.16]]) s.lineTo(x, -y);
     } else {
       s.moveTo(-W, 0);
       s.lineTo(W, 0);
@@ -632,6 +637,13 @@ export class Cockpit {
       for (const g of viperCoaming(gy, eye.z - L.panelDist, L.glareLip, (z) => (can.length ? sectionAt(can, z).w : 0.4))) this.addStatic(g, M.glare);
       return;
     }
+    if (L.rhino) {
+      const can = this.v.canopySections, V = (x: number, y: number, z: number) => new THREE.Vector3(x, eye.y + y, eye.z + z);
+      for (const g of rhinoHood(gy, eye.z - L.panelDist, L.glareLip, (z) => (can.length ? sectionAt(can, z).w : 0.4))) this.addStatic(g, M.glare);
+      const yellow = this.mat(std(0xb98a1c, 0.6, 0.05));
+      for (const [g, m] of rhinoHandle(V(-0.333, -0.3, -0.45), V(-0.327, -0.44, -0.38), { yellow, dark: M.dark })) this.addStatic(g, m);
+      return;
+    }
     const zl = eye.z - L.panelDist + L.glareLip;
     const zf = eye.z - L.panelDist - 0.3;
     // side profile (z, y): rounded lip toward the pilot, top sloping down
@@ -682,6 +694,16 @@ export class Cockpit {
       const gl = new THREE.Mesh(new THREE.ShapeGeometry(V.glass, 12), M.hudGlass);
       gl.position.set(0, eye.y + (h.bottom + yt) / 2, z);
       gl.rotation.x = 0.1; // (its top leans back toward the pilot)
+      gl.renderOrder = 10;
+      this.root.add(gl);
+      return;
+    }
+    if (L.rhino) {
+      const lens = this.mat(std(0x8f8a3c, 0.25, 0.1)), yb = eye.y + h.bottom, yt = eye.y + h.top;
+      for (const [g, m] of rhinoHud(h.halfW, yb, yt, gy, z, { ...M, lens })) this.addStatic(g, m);
+      const gl = new THREE.Mesh(new THREE.PlaneGeometry(2 * h.halfW, yt - yb), M.hudGlass);
+      gl.position.set(0, (yb + yt) / 2, z);
+      gl.rotation.x = 0.08; // (its top leans back toward the pilot)
       gl.renderOrder = 10;
       this.root.add(gl);
       return;
@@ -853,6 +875,9 @@ export class Cockpit {
         this.textures.push(map);
         const keys = this.mat(new THREE.MeshStandardMaterial({ map, roughness: 0.65, metalness: 0.1 }));
         for (const [g, m] of eagleUfc({ bezel: M.bezel, metal: M.metal, white: M.white, keys })) this.addStatic(xf(g, mount.px, mount.py, 0, yaw), m);
+      } else if (this.layout.rhino && mount.def.kind === 'ufc') {
+        for (const [g, m] of rhinoKnobs(M)) this.addStatic(xf(g, mount.px, mount.py, 0, yaw), m);
+        this.addStatic(this.toPanel(new THREE.BoxGeometry(bw + 0.04, bh + 0.036, 0.03), mount.px, mount.py + 0.012, 0.0165), M.panelPlain);
       } else if (mount.def.kind === 'ufc' && !this.layout.viper && !(mount.onGlare && mount.px !== 0)) {
         // keypad plate beside the scratchpad
         const kp = new THREE.PlaneGeometry(0.075, mount.sh + 0.03);
@@ -919,6 +944,14 @@ export class Cockpit {
       // (on the panel's top edge under the coaming, over the standby horizon and over the data display)
       this.lamp('caution', 'MASTER\nCAUTION', '#ffb21a', -0.15, 0.044, 0.02);
       this.lamp('fireL', 'ENG\nFIRE', '#ff3322', 0.15, 0.044, 0.02);
+      return;
+    }
+    if (L.rhino) {
+      // (on the plate at the glareshield's end, over the touch keypad)
+      for (const [n, t, c, x] of [['fireL', 'L\nFIRE', '#ff3322', -0.07], ['caution', 'MASTER\nCAUTION', '#ffb21a', 0], ['fireR', 'R\nFIRE', '#ff3322', 0.07]] as const) {
+        const l = this.lamp(n, t, c, x, 0.05, 0.03);
+        l.mesh.position.set(x, eye.y - L.glareDrop - PLATE.h / 2 + 0.002, eye.z - L.panelDist + L.glareLip + 0.0055);
+      }
       return;
     }
     this.lamp('caution', ru ? 'ВНИМАНИЕ' : 'MASTER\nCAUTION', '#ffb21a', -L.panelHalfWidth + 0.1, 0.052, 0.03);

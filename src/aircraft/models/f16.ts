@@ -212,7 +212,7 @@ function livery(team: string): Livery {
 }
 
 /** The low-visibility insignia: the coalition's star (or triangle) in a ring, one dark grey. */
-function lowVis(g: CanvasRenderingContext2D, team: string, x: number, y: number, r: number): void {
+export function lowVis(g: CanvasRenderingContext2D, team: string, x: number, y: number, r: number): void {
   const blue = team === 'blue', ink = 'rgba(69,66,61,0.9)';
   g.save();
   g.translate(x, y);

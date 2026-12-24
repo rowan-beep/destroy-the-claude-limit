@@ -115,6 +115,8 @@ export interface GearLeg {
   rig?: LegRig;
   /** a door made of the skin itself: built shut (retractDeg turns it from open), and in sight once it is shut */
   flush?: boolean;
+  /** with `flush`: a plate that lies along the leg's drag brace, from its own pivot forward to the point `at` of `leg` (its pivot's frame) */
+  along?: { leg: GearLeg; at: THREE.Vector3 };
   /** a wheel that turns as its leg folds, from `from` (0..1) of the swing on: `o` (the axle's end of the leg) about `axis` by `angle` (rad); without `o`, the leg's `twist` is what waits; `hide` goes out of sight for the last of it (what would come up through the bay's roof) */
   turn?: { o: THREE.Object3D | null; axis: THREE.Vector3; angle: number; from: number; hide?: THREE.Object3D };
 }
@@ -162,6 +164,10 @@ export interface Nozzle {
   area?: [number, number];
   /** how fast the petals swing at most (full swings a second, default 1.1) */
   swing?: number;
+  /** how fast they gather way and stop (full swings a second, a second): heavy plates on a hydraulic ring. Off unless given */
+  servo?: number;
+  /** the flame fades in at its root (no hard ring of light inside a nozzle you can see deep into) */
+  softRoot?: boolean;
 }
 
 // Afterburner plume: three nested, shaped layers per engine, all additive and
@@ -199,6 +205,7 @@ uniform float dry;
 uniform float time;
 uniform float layer;
 uniform float thin;
+uniform float softRoot;
 uniform vec3 cHot;
 uniform vec3 cMid;
 uniform vec3 cTail;
@@ -261,6 +268,7 @@ void main() {
   }
   // no hard spike where a layer closes to its tip
   e *= soft * ( 1.0 - smoothstep( 0.72, 1.0, along ) );
+  if ( softRoot > 0.5 ) e *= smoothstep( 0.0, 0.07, along );
   gl_FragColor = vec4( e, 1.0 );
 }
 `;
@@ -326,6 +334,8 @@ export class AirframeVisual {
   nozzleMorphs: { mesh: THREE.Mesh; i: number }[] = [];
   /** nozzle position per nozzle, 0 closed .. 1 open (-1: not set yet) */
   private nozzleOpen: number[] = [];
+  /** how fast each is swinging (nozzles with a `servo`) */
+  private nozzleVel: number[] = [];
   /** weapons-bay doors (F-22): hinged panels that follow the aircraft's bay door positions */
   bayDoors: { pivot: THREE.Object3D; axis: THREE.Vector3; bay: WeaponBay; maxDeg: number }[] = [];
   /** the dark bay interiors, shown only while their doors are open */
@@ -511,7 +521,7 @@ export class AirframeVisual {
         const mat = new THREE.ShaderMaterial({
           vertexShader: FLAME_VERT,
           fragmentShader: FLAME_FRAG,
-          uniforms: { intensity: { value: 0 }, dry: { value: 0 }, time: { value: 0 }, layer: { value: k }, thin: { value: 0 }, ...colors() },
+          uniforms: { intensity: { value: 0 }, dry: { value: 0 }, time: { value: 0 }, layer: { value: k }, thin: { value: 0 }, softRoot: { value: n.softRoot ? 1 : 0 }, ...colors() },
           transparent: true,
           depthWrite: false,
           blending: THREE.AdditiveBlending,
@@ -698,6 +708,7 @@ export class AirframeVisual {
       rigid.add(r.lower);
       if (r.turner) rigid.add(r.turner);
       if (r.steer) rigid.add(r.steer);
+      if (r.arm) rigid.add(r.arm.o).add(r.arm.tip.o);
       for (const w of r.wheels) rigid.add(w);
     }
     if (this.speedbrake) {
@@ -713,6 +724,8 @@ export class AirframeVisual {
     for (const g of this.gear) {
       g.hideWhenUp.forEach((o) => keep.add(o));
       if (g.rig?.links) keep.add(g.rig.links.upper).add(g.rig.links.lower);
+      if (g.rig?.links?.end) keep.add(g.rig.links.end.o);
+      if (g.rig?.arm) keep.add(g.rig.arm.shock.m1).add(g.rig.arm.shock.m2);
     }
     for (const r of this.pilots) rigFrames(r).forEach((o) => rigid.add(o));
     for (const n of this.nozzleMorphs) keep.add(n.mesh);
@@ -989,15 +1002,17 @@ export class AirframeVisual {
         lower: M(r.lower),
         ...(r.turner && { turner: M(r.turner) }),
         ...(r.locks && { locks: r.locks.map((l) => ({ ...l, m1: M(l.m1), m2: M(l.m2) })) }),
+        ...(r.arm && { arm: { ...r.arm, o: M(r.arm.o), tip: { ...r.arm.tip, o: M(r.arm.tip.o) }, shock: { ...r.arm.shock, m1: M(r.arm.shock.m1), m2: M(r.arm.shock.m2) } } }),
         steer: r.steer ? M(r.steer) : null,
         wheels: r.wheels.map(M),
         ext: 0,
         hinge: r.hinge.clone(),
-        links: r.links ? { ...r.links, upper: M(r.links.upper), lower: M(r.links.lower) } : null,
+        links: r.links ? { ...r.links, upper: M(r.links.upper), lower: M(r.links.lower), end: r.links.end && { ...r.links.end, o: M(r.links.end.o) } } : null,
         braces: r.braces.map((b) => ({ ...b, m1: M(b.m1), m2: M(b.m2) })),
       };
       return { ...g, pivot: M(g.pivot), axis: g.axis.clone(), hideWhenUp: g.hideWhenUp.map(M), rig, ...(g.turn && { turn: { ...g.turn, o: g.turn.o && M(g.turn.o), ...(g.turn.hide && { hide: M(g.turn.hide) }) } }) };
     });
+    for (const g of v.gear) if (g.along) g.along = { ...g.along, leg: v.gear[this.gear.indexOf(g.along.leg)] };
     v.speedbrake = this.speedbrake ? { ...this.speedbrake, pivot: M(this.speedbrake.pivot), more: this.speedbrake.more?.map((p) => ({ pivot: M(p.pivot), axis: p.axis.clone() })), strut: this.speedbrake.strut && { ...this.speedbrake.strut, barrel: M(this.speedbrake.strut.barrel), rod: M(this.speedbrake.strut.rod) }, show: this.speedbrake.show?.map(M) } : null;
     v.movers = this.movers.map((m) => ({ ...m, pivot: M(m.pivot), axis: m.axis.clone(), show: m.show.map(M), k: 0 }));
     v.inletMorphs = this.inletMorphs.map(M);
@@ -1527,7 +1542,13 @@ export class AirframeVisual {
       if (o < 0) o = target;
       // hydraulic actuators: quick to start, rate-limited (about a second end to end, unless the jet says otherwise)
       const rate = this.nozzles[i].swing ?? 1.1;
-      o += clamp((target - o) * 4.5, -rate, rate) * Math.min(dt, 0.1);
+      const h = Math.min(dt, 0.1), servo = this.nozzles[i].servo;
+      if (servo) {
+        // the plates' weight: they gather way, travel, and slow down into place
+        const want = clamp((target - o) * 3, -rate, rate), vel = this.nozzleVel[i] ?? 0;
+        this.nozzleVel[i] = vel + clamp(want - vel, -servo * h, servo * h);
+        o = clamp(o + this.nozzleVel[i] * h, 0, 1);
+      } else o += clamp((target - o) * 4.5, -rate, rate) * h;
       this.nozzleOpen[i] = o;
     }
     // in the burner the control loop hunts a little around its setting

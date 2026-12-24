@@ -265,9 +265,9 @@ export const DETAILS16: readonly Detail16[] = [
   ['B', 0, 'C', [2.5, 1.9], [0.06]],
 ];
 
-export function paintDetails16(L: Livery): void {
+export function paintDetails16(L: Livery, list: readonly Detail16[] = DETAILS16, words = WORDS16): void {
   const SEAM = 'rgba(12,15,18,0.5)', LIGHT = 'rgba(176,186,192,0.2)', DARK = 'rgba(16,17,19,0.92)', RIV = 'rgba(8,10,12,0.4)';
-  for (const [cv, side, kind, v, ex = []] of DETAILS16) {
+  for (const [cv, side, kind, v, ex = []] of list) {
     const g = cv === 'T' ? L.gt : cv === 'B' ? L.gb : L.gs;
     const s = cv === 'T' ? L.pt : cv === 'B' ? L.pb : L.ps;
     const w = 0.01 * s, n = (i: number) => ex[i] ?? 0;
@@ -348,7 +348,7 @@ export function paintDetails16(L: Livery): void {
         g.fillStyle = 'rgba(49,46,41,0.7)';
         g.font = `bold ${(ex[2] ?? 0.06) * s}px "Arial Narrow", Arial, sans-serif`;
         g.textAlign = 'center';
-        g.fillText(WORDS16[n(1)], 0, 0);
+        g.fillText(words[n(1)], 0, 0);
         g.restore();
       }
     }
@@ -356,10 +356,10 @@ export function paintDetails16(L: Livery): void {
 }
 
 /** The sides' stencils, once the left side has been copied to the right (they read correctly on both). */
-export function paintText16(L: Livery): void {
+export function paintText16(L: Livery, list: readonly (readonly [string, number, number, number])[] = TEXT16): void {
   // (each line is written eight times as large on a canvas of its own and halved three times: at a few pixels' height the browser
   // squeezes and spaces the letters unevenly, and shrunk in one go they lose strokes)
-  for (const [text, z, y, h] of TEXT16) {
+  for (const [text, z, y, h] of list) {
     const px = h * L.ps, w = Math.ceil(px * text.length * 0.8 + 4), t = Math.ceil(px * 1.6);
     const sheet = (k: number) => {
       const c = document.createElement('canvas');
@@ -398,7 +398,7 @@ export interface F16Place {
 }
 
 /** A grid of nu x nv faces over u, v = 0..1, turned to face `out`. Faceted, or smooth. */
-const sheet = (nu: number, nv: number, out: THREE.Vector3, f: (u: number, v: number) => THREE.Vector3, smooth = false): THREE.BufferGeometry => {
+export const sheet = (nu: number, nv: number, out: THREE.Vector3, f: (u: number, v: number) => THREE.Vector3, smooth = false): THREE.BufferGeometry => {
   const g = new THREE.PlaneGeometry(1, 1, nu, nv), a = g.getAttribute('position') as THREE.BufferAttribute;
   for (let i = 0; i < a.count; i++) {
     const q = f(a.getX(i) + 0.5, a.getY(i) + 0.5);

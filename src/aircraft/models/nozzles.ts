@@ -73,6 +73,8 @@ export interface SkinLook {
   ribs?: [number, number];
   ribSpan?: [number, number];
   dots?: DotLayer[];
+  /** faint pale bars across one half of each flap, rubbed over what is pressed into it, and blotches of heat: from, to, pitch (m), strength */
+  bars?: [number, number, number, number];
 }
 
 const SKIN_FRAG = `
@@ -85,6 +87,7 @@ uniform vec4 nzDotA;
 uniform vec4 nzSpanA;
 uniform vec4 nzDotB;
 uniform vec4 nzSpanB;
+uniform vec4 nzBars;
 float nzHash( vec2 p ) { return fract( sin( dot( p, vec2( 127.1, 311.7 ) ) ) * 43758.5453 ); }
 float nzNoise( vec2 p ) {
   vec2 i = floor( p ); vec2 f = fract( p ); f = f * f * ( 3.0 - 2.0 * f );
@@ -113,6 +116,17 @@ const SKIN_COLOR = `#include <color_fragment>
       float rb = abs( fract( rf ) - 0.5 ) * 2.0;
       diffuseColor.rgb *= 1.0 + nzRibs.y * ( rb * 2.0 - 1.0 ) * ( 1.0 - smoothstep( 0.15, 0.5, fwidth( rf ) ) );
     }
+    if ( nzBars.w > 0.0 ) {
+      float id = floor( vNzd.x );
+      // heat and handling: soft blotches, some brown, some bare
+      float hb = nzNoise( vec2( vNzd.x * 3.0 + 7.0, vNzd.y * 9.0 ) ) * 0.65 + nzNoise( vec2( vNzd.x * 9.0, vNzd.y * 26.0 ) ) * 0.35;
+      diffuseColor.rgb *= mix( vec3( 1.06, 1.06, 1.07 ), vec3( 0.93, 0.88, 0.83 ), smoothstep( 0.2, 0.8, hb ) );
+      float bn = ( vNzd.y - nzBars.x ) / nzBars.z;
+      float bx = 1.0 - smoothstep( 0.12, 0.17, abs( nzF - ( nzHash( vec2( id, 3.0 ) ) > 0.5 ? 0.66 : 0.4 ) ) );
+      float by = ( 1.0 - smoothstep( 0.2, 0.3, abs( fract( bn ) - 0.5 ) ) ) * ( 1.0 - smoothstep( 0.2, 0.6, fwidth( bn ) ) );
+      float on = step( nzBars.x, vNzd.y ) * step( vNzd.y, nzBars.y ) * nzHash( vec2( id + 5.0, floor( bn ) ) );
+      diffuseColor.rgb *= 1.0 + nzBars.w * bx * by * on;
+    }
     diffuseColor.rgb = nzDots( diffuseColor.rgb, nzF, vNzd.y, nzDotA, nzSpanA );
     diffuseColor.rgb = nzDots( diffuseColor.rgb, nzF, vNzd.y, nzDotB, nzSpanB );
   }`;
@@ -136,6 +150,7 @@ export function nozzleSkin(look: SkinLook): THREE.MeshStandardMaterial {
     nzSpanA: { value: sa },
     nzDotB: { value: b },
     nzSpanB: { value: sb },
+    nzBars: { value: new THREE.Vector4(...(look.bars ?? [0, 0, 1, 0])) },
   };
   m.userData.nozzleSkin = u;
   m.onBeforeCompile = (sh) => {
@@ -145,7 +160,7 @@ export function nozzleSkin(look: SkinLook): THREE.MeshStandardMaterial {
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvNzd = nzd;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + SKIN_FRAG).replace('#include <color_fragment>', SKIN_COLOR);
   };
-  m.customProgramCacheKey = () => 'nozzle-skin-v1';
+  m.customProgramCacheKey = () => 'nozzle-skin-v2';
   return m;
 }
 
@@ -345,8 +360,9 @@ interface CanLook {
   /** liner rings (count) and their grey: a corrugated liner */
   liner?: number;
   linerCol?: number;
-  /** the turbine's exit cone: grey, and a lighter ring round it */
+  /** the turbine's exit cone: grey, and a lighter ring round it; its radius (fraction of the can's, 0.24 unless given) */
   cone?: number;
+  coneSize?: number;
   coneRing?: number;
   /** flame holder depth: fraction of the can from the floor */
   holderAt?: number;
@@ -418,11 +434,13 @@ function burnerCan(s: NozzleSpec, rA: number, zA: number, o: CanLook): THREE.Buf
   }
   // the turbine's exit cone (with a lighter ring round its base) and the dark face behind
   const cz = capped ? zF : s.z0 - 1.55;
+  const kc = (o.coneSize ?? 0.24) / 0.24;
   const cone = lathe(
     [
       [0.001, cz + 0.3],
-      [rC * 0.17, cz + 0.15],
-      [rC * 0.24, cz + 0.02],
+      ...(o.coneSize ? ([[rC * 0.07 * kc, cz + 0.285], [rC * 0.13 * kc, cz + 0.235]] as P2[]) : []),
+      [rC * 0.17 * kc, cz + (o.coneSize ? 0.17 : 0.15)],
+      [rC * 0.24 * kc, cz + 0.02],
     ],
     24,
     s.cx,
@@ -802,97 +820,250 @@ function f110Shape(s: NozzleSpec, o: F110Look): { outer: THREE.BufferGeometry; i
 // ---------------------------------------------------------------------------
 
 /**
- * From the photos (a VFA-31 Super Hornet walkaround: the nozzles from behind, from the side and into
- * the exit; F414 nozzle sets): a narrow dark seal where the nacelle ends, then a big smooth BOAT-TAIL
- * of twelve wide outer flaps, each a slightly pillowed plate of satin gunmetal lapping over the next
- * like a scale, curving in harder toward the exit; a thick dark rim; inside, near-black flat
- * divergent flaps each carrying three small white pads in a row (the Super Hornet's give-away), a
- * liner of tight bright cooling rings, and the radial flame holders deep in.
+ * Built and moved like the nozzles of the animated 3D model the player chose (measured on it, every plate, open and
+ * closed) and finished after photographs of real ones (the US Navy's, on jets and engine stands: 166915 at Iwakuni,
+ * 060416-N-4166B-096, 041116-N-4166B-048). Twelve wide outer petals of satin grey metal, each a stiff plate gently curved
+ * both ways, lapping over the next with a folded edge, a corner of its tip cut in, hinged at the body's end; behind each, riding
+ * with it, a ribbed seal; between the seals twelve flat charcoal plates with three pale pads each, which come along with
+ * the petals and close up edge to edge as the nozzle shuts; round the rim a riveted link behind every petal; ahead of the
+ * plates dark flaps that narrow the pipe down to them; then the ribbed liner, and at its end the flame holder (a ring of
+ * twelve pieces on twelve arms) and the turbine's domed cone. Everything swings 7.2 degrees. The engines point 2 degrees inward.
  */
 export function nozzleFA18(p: NozzlePlace): BuiltNozzle {
-  const L = p.z1 - p.z0;
-  const mat = skin('FA18EF', { metal: 0.75, rough: 0.38, len: L, streak: 0.3 });
-  return morphing(p, (s) => f414HornetShape(s), mat);
+  const mat = skin('FA18EF', { metal: 0.66, rough: 0.43, len: 0.634, streak: 0.16, bars: [0.16, 0.56, 0.042, 0.2] });
+  return morphing(p, (s, open) => hornetShape(s, open), mat, [HN_EXIT[0] / p.r1, HN_EXIT[1] / p.r1]);
 }
 
-function f414HornetShape(s: NozzleSpec): { outer: THREE.BufferGeometry; inner: THREE.BufferGeometry } {
-  const L = s.z1 - s.z0;
-  const N = 12, per = dense(9);
-  const out = new Shell(s.cx, s.cy, N * per);
-  const vis = (s.floor ?? s.z0) - s.z0;
-  const uSeal = (vis + 0.035) / L;
-  const seal: RGB = grey(0.035);
-  // the seal band where the nacelle ends
-  flaps(out, s, {
-    n: N,
-    per,
-    u0: 0,
-    u1: uSeal,
-    rows: [0, uSeal * 0.5, uSeal - 0.004, uSeal],
-    r: (u) => s.r0 * (u >= uSeal - 0.001 ? 0.975 : 1.002),
-    col: () => seal,
-  });
-  // the boat-tail: wide pillowed plates, each lapping the next, curving in harder toward the exit
-  const rF = s.r0 * 0.985;
-  const uS = uSeal + 0.004;
-  const metal: RGB = [0.3, 0.31, 0.33];
-  const ex = flaps(out, s, {
-    n: N,
-    per,
-    u0: uS,
-    u1: 1,
-    rows: dense(12),
-    r: (u) => {
-      const t = (u - uS) / (1 - uS);
-      return lerp(rF, s.r1, Math.pow(t, 1.6));
-    },
-    flat: 0.7,
-    dr: (f, u) => (u > uS ? 0.011 * Math.sin(Math.PI * f) * sst(uS, uS + 0.12, u) + 0.006 * f : 0),
-    col: (u, f, i) => {
-      const k = 0.9 + 0.2 * hash(i + 77);
-      const lap = f < 0.03 ? 0.35 : 1;
-      const soot = 1 - 0.4 * sst(0.7, 1, u);
-      // (a faint warm tint on the lower flaps, which run hotter in the photos)
-      const warm = mix(metal, [0.33, 0.31, 0.29], hash(i + 5) * 0.6);
-      return mul(warm, k * lap * soot);
-    },
-  });
-  // the thick dark rim
-  lipRoll(out, s, ex, [
-    [1.012, 0.008, grey(0.04)],
-    [1.0, 0.02, grey(0.03)],
-    [0.97, 0.014, grey(0.03)],
-    [0.955, 0.0, grey(0.025)],
-  ]);
-  // inside: near-black flat divergent flaps and seals, the flaps with three white pads each
-  const zl = s.z1 - 0.002;
-  const depth = 0.3;
-  const rLip = s.r1 * 0.955, rTh = s.r1 * 0.88;
-  const div = interior(s, {
-    n: N * 2,
-    per: dense(3),
-    rLip,
-    rThroat: rTh,
-    depth,
-    rows: dense(4),
-    zLip: zl,
-    flat: 0.9,
-    col: (f, i, t) => {
-      const sealSeg = i % 2 === 1;
-      const k = (sealSeg ? 0.022 : 0.032) * (f < 0.06 ? 0.5 : 1) * (1 - 0.4 * t);
-      return grey(k);
-    },
-  });
-  const inner: THREE.BufferGeometry[] = [div.geo];
+/** The inner plates' exit (m from the axis), shut and open. */
+const HN_EXIT: [number, number] = [0.239, 0.321];
+/** An outer petal, open: how far behind its hinge (m), its middle's radius, and its two edges across from the middle (the left one runs under the next petal). */
+const HN_PETAL: [number, number, number, number][] = [
+  [0, 0.4435, 0.112, 0.108], [0.008, 0.4435, 0.118, 0.119], [0.03, 0.443, 0.118, 0.12], [0.07, 0.4415, 0.117, 0.121], [0.11, 0.4395, 0.116, 0.121], [0.15, 0.437, 0.115, 0.121],
+  [0.19, 0.4335, 0.113, 0.121], [0.23, 0.429, 0.111, 0.121], [0.27, 0.4235, 0.109, 0.12], [0.31, 0.417, 0.107, 0.12], [0.35, 0.4095, 0.105, 0.119], [0.39, 0.401, 0.103, 0.118],
+  [0.43, 0.392, 0.101, 0.117], [0.47, 0.3825, 0.099, 0.116], [0.51, 0.3725, 0.096, 0.115], [0.545, 0.3635, 0.093, 0.113], [0.572, 0.3565, 0.09, 0.112], [0.576, 0.3555, 0.0895, 0.109],
+  [0.5785, 0.355, 0.089, 0.09], [0.583, 0.354, 0.088, 0.085], [0.605, 0.3485, 0.084, 0.083], [0.622, 0.344, 0.08, 0.081], [0.63, 0.342, 0.075, 0.076], [0.634, 0.341, 0.066, 0.067],
+];
+const HN_HINGE = 0.429, HN_SWING = (7.19 * Math.PI) / 180, HN_TOE = 0.0345;
+
+function hornetShape(s: NozzleSpec, open: number): { outer: THREE.BufferGeometry; inner: THREE.BufferGeometry } {
+  const N = 12, out: THREE.BufferGeometry[] = [], inn: THREE.BufferGeometry[] = [], fine = dense(10) >= 10;
+  const angle = (i: number) => TAU / 4 - ((i + 0.5) / N) * TAU;
+  /** `t` across (to the right, on top of the nozzle), `r` out, `z` back from the hinges, turned to petal i (i + 0.5: the plate after it) */
+  const at = (i: number, t: number, r: number, z: number) => {
+    const a = angle(i);
+    return new THREE.Vector3(s.cx + Math.cos(a) * r + Math.sin(a) * t, s.cy + Math.sin(a) * r - Math.cos(a) * t, s.z0 + z);
+  };
+  const inward = (i: number) => new THREE.Vector3(-Math.cos(angle(i)), -Math.sin(angle(i)), 0);
+  const C = Math.cos(HN_SWING * (1 - open)), S = Math.sin(HN_SWING * (1 - open));
+  /** where a point drawn on the open nozzle is now: radius and distance back */
+  const swing = (r: number, z: number): P2 => [HN_HINGE + (r - HN_HINGE) * C - z * S, z * C + (r - HN_HINGE) * S];
+  /** the same for the flat plates, whose own hinges on the petals' tips let them in a little further */
+  const swingIn = (r: number, z: number): P2 => {
+    const [a, b] = swing(r, z);
+    return [a - 0.0074 * (1 - open), b + 0.007 * (1 - open)];
+  };
+
+  // the body's end: a thin bright ring, then the dark slot the petals' roots turn in
+  const band = new Shell(s.cx, s.cy, N * 8);
+  for (const [z, r, c] of [[-0.012, 0.449, 0.3], [-0.006, 0.4515, 0.34], [-0.0035, 0.449, 0.26], [-0.0035, 0.44, 0.03], [0.01, 0.4365, 0.015], [0.03, 0.434, 0.012]])
+    for (let k = 0; k < N * 8; k++) band.at((k / (N * 8)) * TAU, r, s.z0 + z, [c, c * 0.97, c * 0.92], 0, 0, 0);
+  out.push(band.geometry());
+
+  // the petals
+  const rows = fine ? HN_PETAL : HN_PETAL.filter((_, q) => q < 2 || q > 15 || q % 3 === 0);
+  const across = fine ? [0, 0.08, 0.18, 0.3, 0.42, 0.54, 0.66, 0.78, 0.88, 0.945, 0.955, 1] : [0, 0.25, 0.5, 0.75, 0.945, 0.955, 1];
+  // (the columns run straight back; past the cut corners they stop at its edge)
+  const T = rows.map(([z, , l, r]) => across.map((f) => Math.min(r, Math.max(-l, lerp(-lerp(0.119, 0.084, clamp01(z / 0.634)), lerp(0.1215, 0.109, clamp01((z - 0.2) / 0.434)), f)))));
+  const folded = (q: number, j: number) => rows[q][0] < 0.577 && rows[q][3] - T[q][j] < 0.0065;
+  /** the petal's outside across: round the axis, its left edge a little low and its right one a little high, with a fold along that edge */
+  const face = (q: number, j: number) => {
+    const r = rows[q][1], t = T[q][j], e = clamp01(t / 0.12), w = clamp01(-t / 0.11);
+    return r - (r - Math.sqrt(r * r - t * t)) + 0.0055 * e * e - 0.0045 * w * w + (folded(q, j) ? 0.0016 : 0);
+  };
   for (let i = 0; i < N; i++) {
-    const a = ((2 * i + 0.5) / (2 * N)) * TAU;
-    for (const d of [0.06, 0.14, 0.22]) {
-      const r = lerp(rLip, rTh, d / depth) * Math.cos(Math.PI / (2 * N)) * 0.985;
-      inner.push(boxAt(s, a, r, zl - d, 0.04, 0.003, 0.032, [0.6, 0.6, 0.58], false));
+    const tone = 0.88 + 0.2 * hash(i * 3.7 + s.cx * 11), warm = hash(i * 1.9 + s.cx * 7);
+    const metal = mix([0.222, 0.217, 0.212], [0.21, 0.194, 0.178], warm);
+    out.push(
+      slab(
+        rows.map(([z], q) => across.map((_, j) => {
+          const [r, b] = swing(face(q, j), z);
+          return at(i, T[q][j], r, b);
+        })),
+        inward(i),
+        0.0032,
+        (q, j, f) => {
+          if (f === 'back') return grey(0.02);
+          if (f === 'edge') return j === across.length - 1 || q === rows.length - 1 ? [0.27, 0.255, 0.235] : [0.09, 0.085, 0.08];
+          const [z] = rows[q], t = T[q][j];
+          // soot where it slides under the next petal and toward the tip; the folded edge rubbed bright
+          const lap = 1 - 0.8 * (1 - sst(-0.108, -0.082, t)), tip = 1 - 0.3 * sst(0.5, 0.634, z), root = 0.72 + 0.28 * sst(0, 0.05, z);
+          const fold = folded(q, j) ? 1.3 : j === across.length - 3 && z < 0.577 ? 0.62 : 1;
+          return mul(metal, tone * lap * tip * root * fold);
+        },
+        (q, j) => [i + 0.5 + T[q][j] / 0.26, rows[q][0]],
+      ),
+    );
+    // the riveted link across the back of the petal's tip, with its two eyes
+    const [rb, zb] = swing(0.3293, 0.6285), bronze: RGB = [0.17, 0.1, 0.065], a = angle(i);
+    out.push(boxAt(s, a, rb, s.z0 + zb, 0.112, 0.004, 0.007, [0.27, 0.25, 0.215]));
+    const on = (t: number, w: number, h: number, l: number, dr: number, dz: number, c: RGB) => {
+      const g = new THREE.BoxGeometry(w, h, l);
+      g.translate(t, rb + dr, zb + dz + s.z0);
+      g.rotateZ(a - Math.PI / 2);
+      g.translate(s.cx, s.cy, 0);
+      out.push(solid(g, c));
+    };
+    for (const t of [-0.055, 0.055]) on(t, 0.01, 0.006, 0.009, 0.0005, 0, [0.31, 0.29, 0.25]);
+    if (fine) for (const t of [-0.034, -0.011, 0.012, 0.035]) on(t, 0.0065, 0.005, 0.003, 0.002, 0.0045, bronze);
+  }
+
+  // the dark skin just under the petals: what shows in their joints, past the cut corners and in the rim
+  const under = HN_PETAL.filter(([z]) => z <= 0.606).map(([z, r, l]) => {
+    const [a, b] = swing(r, z), [e] = swing(Math.sqrt(r * r - l * l) - 0.0045, z);
+    return { r: Math.min(a, Math.hypot(e, l)) - 0.0062, z: b };
+  });
+  const dark = new Shell(s.cx, s.cy, N * 8);
+  for (const u of [{ r: 0.43, z: -0.05 }, { r: 0.433, z: -0.01 }, ...under.slice(2)]) for (let k = 0; k < N * 8; k++) dark.at((k / (N * 8)) * TAU, u.r, s.z0 + u.z, grey(0.014), 0, 0, 0);
+  // (and its inner face, seen from behind through the rim, with a wall across at its front end)
+  for (const u of [...under.slice(2)].reverse().concat({ r: 0.43, z: -0.05 }, { r: 0.335, z: -0.05 })) for (let k = 0; k < N * 8; k++) dark.at((k / (N * 8)) * TAU, u.r - 0.0012, s.z0 + u.z, grey(0.014), 0, 0, 0);
+  out.push(dark.geometry());
+
+  // the seals, each riding with its petal, their ribs across; and the flat plates between them
+  const sealAt = (z: number) => lerp(0.256, 0.3305, (z - 0.13) / 0.5), plateAt = (z: number) => lerp(0.244, 0.3205, (z - 0.13) / 0.5);
+  const across5 = (i: number, r: number, z: number, w: number) => [1, 0.5, 0, -0.5, -1].map((f) => at(i, f * w, r, z));
+  const ribs = fine ? 14 : 1, sealZ: [number, number][] = [];
+  for (let k = 0; k < ribs; k++) for (const [f, h] of [[0, 0], [0.7, 0], [0.76, 1], [0.94, 1]]) sealZ.push([0.13 + ((k + f) / ribs) * 0.486, h]);
+  sealZ.push([0.619, 0]);
+  const plates: [number, number][] = [[0.13, 0.055], [0.137, 0.056], [0.25, 0.056], [0.4, 0.056], [0.54, 0.056], [0.622, 0.056], [0.629, 0.0535], [0.633, 0.048]];
+  for (let i = 0; i < N; i++) {
+    inn.push(
+      slab(
+        sealZ.map(([z, h]) => {
+          const [r, b] = swing(sealAt(z) - h * 0.0022, z);
+          return [at(i, 0.06, r, b), at(i, -0.06, r, b)];
+        }),
+        inward(i).negate(),
+        0.0035,
+        (q, _j, f) => (f === 'back' ? grey(0.012) : mul([0.062, 0.06, 0.058], (sealZ[q][1] ? 1.9 : 0.8) * (0.55 + 0.45 * (sealZ[q][0] / 0.63)))),
+      ),
+    );
+    const m = i + 0.5, tone = 0.85 + 0.3 * hash(i * 5.1 + s.cx * 3);
+    inn.push(
+      slab(
+        plates.map(([z, w]) => {
+          const [r, b] = swingIn(plateAt(z), z);
+          return across5(m, r, b, w);
+        }),
+        inward(m).negate(),
+        0.005,
+        (q, j, f) => {
+          if (f === 'edge') return q >= 5 ? [0.2, 0.185, 0.165] : [0.1, 0.095, 0.09];
+          if (f === 'back') return grey(0.012);
+          return mul([0.1, 0.098, 0.1], tone * (0.5 + 0.5 * sst(0.1, 0.45, plates[q][0])) * (j === 0 || j === 4 ? 0.8 : 1));
+        },
+      ),
+    );
+    // (a light cap round the back and the edges of its end, in the outside's metal: past the petals' cut corners nothing lit shows)
+    out.push(
+      slab(
+        [[0.57, 0.057], [0.6225, 0.057], [0.6295, 0.0545], [0.6336, 0.049]].map(([z, w]) => {
+          const [r, b] = swingIn(plateAt(z) + 0.0056, z);
+          return across5(m, r, b, w).reverse();
+        }),
+        inward(m),
+        0.0053,
+        () => [0.12, 0.112, 0.1],
+        () => [0, 0],
+      ),
+    );
+    // its three pads (their corners round), a hair proud of it
+    for (const z0 of [0.225, 0.35, 0.55]) {
+      const n = fine ? 16 : 4, pos: number[] = [], idx: number[] = [], w = inward(m), put = (t: number, z: number) => {
+        const [r, b] = swingIn(plateAt(z), z), q = at(m, t, r, b).addScaledVector(w, 0.0015);
+        pos.push(q.x, q.y, q.z);
+      };
+      put(0, z0);
+      for (let k = 0; k < n; k++) {
+        const a = ((k + 0.5) / n) * TAU, e = (v: number) => Math.sign(v) * Math.sqrt(Math.abs(v));
+        put(0.0155 * e(Math.cos(a)), z0 + 0.017 * e(Math.sin(a)));
+        idx.push(0, 1 + k, 1 + ((k + 1) % n));
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      g.setIndex(idx);
+      g.computeVertexNormals();
+      inn.push(solid(g, mul([0.62, 0.54, 0.4], 0.85 + 0.25 * hash(i * 7.3 + z0 * 31)), false));
+    }
+    // the flaps ahead of them, from the pipe's end down to the plates' and the seals' front edges
+    for (const [k, ro, w1, seal] of [[i, 0.0, 0.06, true], [m, -0.004, 0.0555, false]] as [number, number, number, boolean][]) {
+      const [r1, z1] = seal ? swing(sealAt(0.135) + 0.0005, 0.135) : swingIn(plateAt(0.135) + 0.0005, 0.135);
+      inn.push(
+        slab(
+          [0, 0.5, 1].map((u) => across5(k, lerp(0.336 + ro, r1, u), lerp(-0.055, z1, u), lerp(0.088, w1, u))),
+          inward(k).negate(),
+          0.004,
+          (q, _j, f) => (f === 'back' ? grey(0.012) : mul([0.06, 0.056, 0.052], (seal ? 0.7 : 1) * (0.5 + 0.25 * q))),
+        ),
+      );
     }
   }
-  inner.push(...burnerCan(s, rTh, div.z, { spokes: 18, spokeR: 0.9, rings: [0.6], liner: 14, linerCol: 0.07, cone: 0.03 }));
-  return { outer: out.geometry(), inner: merge(inner) };
+  // behind them all a dark skin in the outside's metal: the lit plates' backs must not shine out through the rim
+  const back = new Shell(s.cx, s.cy, N * 8);
+  for (const z of [-0.055, 0.1, 0.13, 0.25, 0.4, 0.52, 0.588, 0.622]) {
+    const [r, b] = z < 0 ? [0.35, z] : swing(sealAt(Math.max(z, 0.13)) + (z === 0.1 ? 0.03 : 0.006), z), lim = z < 0.13 ? 1 : swing(HN_PETAL.reduce((p, c) => (Math.abs(c[0] - z) < Math.abs(p[0] - z) ? c : p))[1], z)[0] - 0.012;
+    for (let k = 0; k < N * 8; k++) {
+      const f = ((((k / 8) % 1) + 1) % 1) - 0.5; // (0 at a petal's middle)
+      back.at((k / (N * 8)) * TAU, Math.min(lim, r / Math.cos((f * TAU) / N)), s.z0 + b, grey(0.013), 0, 0, 0);
+    }
+  }
+  out.push(back.geometry());
+
+  // the pipe: a liner of close ribs, brighter on their crests
+  const pipe: P2[] = [], tones: number[] = [], turns = fine ? 30 : 6, END = -1.446, seg = fine ? 48 : 24;
+  for (let k = 0; k <= turns * 2; k++) {
+    const u = k / (turns * 2), crest = k % 2;
+    pipe.push([0.334 - crest * 0.007, s.z0 + lerp(-0.05, END, u)]);
+    tones.push(crest ? lerp(0.075, 0.03, sst(0, 0.4, u)) : 0.011);
+  }
+  const liner = lathe([[0.351, s.z0 - 0.0495], ...pipe], seg, s.cx, s.cy), lp = liner.attributes.position, lc: number[] = [];
+  for (let i = 0; i < lp.count; i++) {
+    const c = tones[Math.round(((lp.getZ(i) - s.z0 + 0.05) / (END + 0.05)) * turns * 2)];
+    lc.push(c, c * 0.95, c * 0.88);
+  }
+  const lined = solid(liner, [0, 0, 0], false);
+  lined.setAttribute('color', new THREE.Float32BufferAttribute(lc, 3));
+  inn.push(lined);
+
+  // the flame holder: twelve pieces of a ring, an arm behind each, vanes behind those
+  // (burner material: whatever is redder than 0.035 deep in stands out dark against the flame)
+  const ZH = s.z0 - 1.1, ring: RGB = [0.105, 0.097, 0.086], arm: RGB = [0.066, 0.059, 0.05];
+  for (let k = 0; k < N; k++) {
+    const a0 = (k / N) * TAU, half = TAU / N / 2 - 0.022, prof: P2[] = [[0.196, -0.05], [0.198, -0.012], [0.19, 0], [0.163, 0], [0.155, -0.012], [0.157, -0.05]];
+    const pos: number[] = [], idx: number[] = [], M = fine ? 6 : 2;
+    for (const [r, z] of prof) for (let q = 0; q <= M; q++) {
+      const a = a0 + lerp(-half, half, q / M);
+      pos.push(s.cx + Math.cos(a) * r, s.cy + Math.sin(a) * r, ZH + z);
+    }
+    for (let i = 0; i + 1 < prof.length; i++) for (let q = 0; q < M; q++) {
+      const a = i * (M + 1) + q, b = a + 1, c = a + M + 1, d = c + 1;
+      idx.push(a, b, c, b, d, c);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setIndex(idx);
+    g.computeVertexNormals();
+    inn.push(solid(g, mul(ring, 0.85 + 0.3 * hash(k * 2.3)), false));
+    inn.push(boxAt(s, a0, 0.192, ZH - 0.03, 0.03, 0.138, 0.03, mul(arm, 0.8 + 0.4 * hash(k * 4.1)), false));
+    for (const h of [0.25, 0.75]) inn.push(boxAt(s, a0 + (h * TAU) / N, 0.18, s.z0 - 1.29, 0.045, 0.15, 0.012, grey(0.03), false));
+  }
+  inn.push(solid(lathe([[0.176, s.z0 + END], [0.172, s.z0 - 1.35], [0.155, s.z0 - 1.28], [0.125, s.z0 - 1.225], [0.09, s.z0 - 1.19], [0.05, s.z0 - 1.17], [0.001, s.z0 - 1.16]], 24, s.cx, s.cy), [0.075, 0.071, 0.066], false));
+  const disc = new THREE.CircleGeometry(0.336, seg);
+  disc.translate(s.cx, s.cy, s.z0 + END + 0.003);
+  inn.push(solid(disc, grey(0.008), false));
+
+  // the engine points a little inward
+  const toe = new THREE.Matrix4().makeTranslation(s.cx, 0, s.z0).multiply(new THREE.Matrix4().makeRotationY(-Math.sign(s.cx) * HN_TOE)).multiply(new THREE.Matrix4().makeTranslation(-s.cx, 0, -s.z0));
+  return { outer: merge(out).applyMatrix4(toe), inner: merge(inn).applyMatrix4(toe) };
 }
 
 // ---------------------------------------------------------------------------

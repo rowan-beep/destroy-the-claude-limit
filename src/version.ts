@@ -39,6 +39,17 @@ const note = (h: string, ...d: string[]): Note => ({ h, d });
 
 export const RELEASES: Release[] = [
   {
+    version: '7.31.0',
+    date: '2026-12-24',
+    air: {
+      title: 'The Super Hornet rebuilt',
+      notes: [
+        improved('F/A-18E Super Hornet', 'The Super Hornet is rebuilt from a 3D model and photographs: new body, wings, intakes, landing gear, paint and cockpit, and new engine nozzles whose petals move like the real ones. It is now the single-seat F/A-18E, with weapon stations in the real places. Your loadouts, paint jobs and records are kept.'),
+        improved('F/A-18E: flying details', 'Two speedbrake panels open in the wing\'s forward extensions with both rudders swinging out. Each pylon carries one store: the twin racks on the middle pylons are gone.'),
+      ],
+    },
+  },
+  {
     version: '7.30.2',
     date: '2026-12-23',
     air: {

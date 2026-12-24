@@ -460,6 +460,8 @@ export interface PilotOptions {
   /** centre stick between the knees, or a side stick on the right console */
   stick: 'center' | 'side';
   martinBaker: boolean;
+  /** the jet builds its own headbox, rails and consoles (fa18Cockpit.ts): leave the plain ones out */
+  own?: boolean;
 }
 
 /**
@@ -496,9 +498,9 @@ export function addPilot(v: AirframeVisual, eye: THREE.Vector3, recline: number,
     seat.push(strip(roundBox(0.4, 0.56, 0.08, 0.03).translate(0, -0.55, 0.4)));
     const hb = k36 ? roundBox(0.36, 0.34, 0.2, 0.05) : o.martinBaker ? roundBox(0.34, 0.32, 0.18, 0.05) : roundBox(0.3, 0.26, 0.18, 0.05);
     hb.translate(0, k36 ? 0.04 : o.martinBaker ? 0.02 : -0.04, 0.31);
-    seat.push(strip(hb));
+    if (!o.own) seat.push(strip(hb));
     // headrest pad
-    cush.push(strip(roundBox(0.2, 0.16, 0.05, 0.02).translate(0, -0.06, 0.2)));
+    if (!o.own) cush.push(strip(roundBox(0.2, 0.16, 0.05, 0.02).translate(0, -0.06, 0.2)));
     // seat pan with the survival kit under it, side rails
     seat.push(strip(roundBox(0.5, 0.12, 0.46, 0.03).translate(0, -0.93, 0.08)));
     seat.push(strip(roundBox(0.46, 0.08, 0.4, 0.02).translate(0, -1.02, 0.1)));
@@ -506,7 +508,7 @@ export function addPilot(v: AirframeVisual, eye: THREE.Vector3, recline: number,
       seat.push(strip(roundBox(0.05, 0.92, 0.14, 0.015).translate(sx * 0.26, -0.5, 0.31)));
       seat.push(strip(roundBox(0.04, 0.2, 0.3, 0.012).translate(sx * 0.25, -0.8, 0.0)));
       // the catapult rails behind the seat
-      fit.push(along(limb(0.9, [[0.014, 0], [0.014, 1]], 10), V(sx * 0.2, -0.95, 0.38), V(sx * 0.2, -0.05, 0.38)));
+      if (!o.own) fit.push(along(limb(0.9, [[0.014, 0], [0.014, 1]], 10), V(sx * 0.2, -0.95, 0.38), V(sx * 0.2, -0.05, 0.38)));
     }
     if (k36) {
       // K-36: the arm-restraint paddles each side of the headbox and the deflector lip
@@ -527,7 +529,7 @@ export function addPilot(v: AirframeVisual, eye: THREE.Vector3, recline: number,
     cush.push(strip(roundBox(0.44, 0.07, 0.42, 0.03).translate(0, -0.85, 0.08)));
     cush.push(strip(roundBox(0.42, 0.6, 0.06, 0.025).translate(0, -0.5, 0.235)));
     add(join(cush), K.cushion);
-    add(join(fit), K.fitting);
+    if (fit.length) add(join(fit), K.fitting);
   }
 
   // --- consoles, throttle, stick ---------------------------------------------------------------
@@ -538,8 +540,10 @@ export function addPilot(v: AirframeVisual, eye: THREE.Vector3, recline: number,
     // a few knobs and switches on each console
     for (let i = 0; i < 4; i++) knobs.push(strip(new THREE.CylinderGeometry(0.008, 0.009, 0.012, 10).translate(sx * (0.33 + (i % 2) * 0.05), -0.69, 0.02 + i * 0.045)));
   }
-  add(join(cons), K.console);
-  add(join(knobs), K.fitting);
+  if (!o.own) {
+    add(join(cons), K.console);
+    add(join(knobs), K.fitting);
+  }
   // throttle quadrant on the left console; the grip slides fore and aft in its slot
   add(join([strip(roundBox(0.07, 0.05, 0.26, 0.01).translate(-0.35, -0.67, -0.14)), strip(roundBox(0.02, 0.052, 0.22, 0.004).translate(-0.35, -0.668, -0.14))]), K.console);
   const tBase = V(-0.35, -0.665, -0.03);

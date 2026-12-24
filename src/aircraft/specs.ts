@@ -274,7 +274,6 @@ const F15_RACK_DEPTH = 0.07;
  * the upper pair, clear of the upper missiles' X-tail fins (0.2 m below their centre line) and of the
  * lower missiles' own launchers on their backs */
 const F15_RACK_LOW = 0.5;
-const FA18_RZ = 1.3;
 
 // ---------------------------------------------------------------------------
 // F-15EX Eagle II
@@ -415,14 +414,14 @@ const F15EX: AircraftSpec = {
 };
 
 // ---------------------------------------------------------------------------
-// F/A-18E/F Super Hornet
+// F/A-18E Super Hornet
 // ---------------------------------------------------------------------------
 const FA18: AircraftSpec = {
   type: 'FA18EF',
-  name: 'F/A-18E/F Super Hornet',
-  shortName: 'F/A-18E/F',
-  role: 'Carrier-capable two-seat strike fighter',
-  crew: 2,
+  name: 'F/A-18E Super Hornet',
+  shortName: 'F/A-18E',
+  role: 'Carrier-capable single-seat strike fighter',
+  crew: 1,
   description:
     'Long-legged and brutally agile at low speed. 1,275 NM combat range, Mach 1.8, excellent high angle-of-attack authority from its LEX. Internal M61A2 Vulcan cannon and 11 weapon stations.',
   lengthFt: 60.3,
@@ -480,21 +479,23 @@ const FA18: AircraftSpec = {
     muzzleVelocity: 1050,
     damage: 7,
     dispersionMil: 4.5,
-    port: [0, 0.45, -7.4],
+    port: [0, 0.43, -7.76],
   },
   stations: [
-    { id: 1, label: 'LWT', pos: [-6.46, -0.085, 2.4], allowed: [AIM9], mount: 'rail' },
-    { id: 2, label: 'LW OB', pos: [-5.3, -0.7, 1.7], allowed: [AIM120, AIM9], mount: 'pylon', hang: 0.11, attach: -0.08 },
-    // station 3: LAU-115 with two LAU-127 shoulder rails (a tank hangs from the pylon centre)
-    { id: 3, label: 'LW MID-O', pos: [-4.2, -0.1, FA18_RZ], allowed: [AIM120, AIM9, TANK, GBU32], mount: 'pylon', hang: 0.16, attach: -0.1, attachX: -4.07, rack: -3.9, dual: true },
-    { id: 4, label: 'LW MID-I', pos: [-3.6, -0.1, FA18_RZ], allowed: [AIM120, TANK, GBU32], mount: 'pylon', hang: 0.16, attach: -0.1, attachX: -3.73, rack: -3.9, dual: true },
-    { id: 5, label: 'L FUS', pos: [-1.04, -0.84, 0.7], allowed: [AIM120], mount: 'semi-recessed' },
+    // three pylons under each wing, all inboard of the fold, a missile on the outer side of each wingtip's rail, and one at the
+    // lower corner of each engine's trunk, its fin in the notch there. How far out: read off a head-on photo of a VFA-115 F/A-18E
+    // in flight (US Navy, Wikimedia Commons), the wing's span as the scale. GUESS: 2.3, 3.45 and 4.3 m, good to about 8 cm; how far forward, to about 15 cm.
+    { id: 1, label: 'LWT', pos: [-6.405, 0.232, 2.7], attachX: -6.54, allowed: [AIM9], mount: 'rail' },
+    { id: 2, label: 'LW OB', pos: [-4.3, -0.7, 2], allowed: [AIM120, AIM9], mount: 'pylon', hang: 0.11, attach: 0.08 },
+    { id: 3, label: 'LW MID', pos: [-3.45, -0.1, 1.6], allowed: [AIM120, AIM9, TANK, GBU32], mount: 'pylon', hang: 0.16, attach: 0.06 },
+    { id: 4, label: 'LW IB', pos: [-2.3, -0.1, 1.25], allowed: [AIM120, TANK, GBU32], mount: 'pylon', hang: 0.16, attach: 0.06 },
+    { id: 5, label: 'L FUS', pos: [-1.26, -0.86, 2.2], allowed: [AIM120], mount: 'semi-recessed' },
     { id: 6, label: 'CL', pos: [0, -1.15, 0.6], allowed: [TANK], mount: 'pylon' },
-    { id: 7, label: 'R FUS', pos: [1.04, -0.84, 0.7], allowed: [AIM120], mount: 'semi-recessed' },
-    { id: 8, label: 'RW MID-I', pos: [3.6, -0.1, FA18_RZ], allowed: [AIM120, TANK, GBU32], mount: 'pylon', hang: 0.16, attach: -0.1, attachX: 3.73, rack: 3.9, dual: true },
-    { id: 9, label: 'RW MID-O', pos: [4.2, -0.1, FA18_RZ], allowed: [AIM120, AIM9, TANK, GBU32], mount: 'pylon', hang: 0.16, attach: -0.1, attachX: 4.07, rack: 3.9, dual: true },
-    { id: 10, label: 'RW OB', pos: [5.3, -0.7, 1.7], allowed: [AIM120, AIM9], mount: 'pylon', hang: 0.11, attach: -0.08 },
-    { id: 11, label: 'RWT', pos: [6.46, -0.085, 2.4], allowed: [AIM9], mount: 'rail' },
+    { id: 7, label: 'R FUS', pos: [1.26, -0.86, 2.2], allowed: [AIM120], mount: 'semi-recessed' },
+    { id: 8, label: 'RW IB', pos: [2.3, -0.1, 1.25], allowed: [AIM120, TANK, GBU32], mount: 'pylon', hang: 0.16, attach: 0.06 },
+    { id: 9, label: 'RW MID', pos: [3.45, -0.1, 1.6], allowed: [AIM120, AIM9, TANK, GBU32], mount: 'pylon', hang: 0.16, attach: 0.06 },
+    { id: 10, label: 'RW OB', pos: [4.3, -0.7, 2], allowed: [AIM120, AIM9], mount: 'pylon', hang: 0.11, attach: 0.08 },
+    { id: 11, label: 'RWT', pos: [6.405, 0.232, 2.7], attachX: 6.54, allowed: [AIM9], mount: 'rail' },
   ],
   loadouts: [
     {
@@ -531,7 +532,7 @@ const FA18: AircraftSpec = {
   flares: 60,
   rcs: 3.5,
   irSignature: 1.0,
-  gear: { nose: -3.9, main: 2.1, track: 1.6, height: 1.95 },
+  gear: { nose: -3.74, main: 2.157, track: 1.605, height: 1.9 },
   hitRadius: 5.4,
   paint: { top: '#8a9197', bottom: '#a4aaae', accent: '#5f666b' },
 };

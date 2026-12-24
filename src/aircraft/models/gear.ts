@@ -74,12 +74,22 @@ export interface LegRig {
   wheels: THREE.Object3D[];
   wheelR: number;
   /** torque links: from `a` (on the cylinder) to `b` (on the oleo, in `lower`'s frame), knee toward `pole` */
-  links: { upper: THREE.Object3D; lower: THREE.Object3D; a: THREE.Vector3; b: THREE.Vector3; l1: number; l2: number; pole: THREE.Vector3 } | null;
+  links: { upper: THREE.Object3D; lower: THREE.Object3D; a: THREE.Vector3; b: THREE.Vector3; l1: number; l2: number; pole: THREE.Vector3; /** what hangs at the knee: turned about x from `a[0]` to `a[1]` (rad) as the two pins part from `d[0]` to `d[1]` (m) */ end?: { o: THREE.Object3D; d: [number, number]; a: [number, number] } } | null;
   /** how far the leg tucks up into its bay over the end of its travel (m), and the hinge it starts from */
   stow: number;
   hinge: THREE.Vector3;
   /** what turns with the wheel as the leg folds (the leg's `twist`), the collar and all below it, `lower` inside it; without it the whole leg turns (F-15EX) */
   turner?: THREE.Object3D;
+  /**
+   * a trailing arm (F/A-18): `o` turns about its knee's cross pin instead of the oleo sliding: `reach` from the pin to the axle, `rest` how far it slopes
+   * as built (rad), `drop` how far the axle stands below the pin with the jet's weight on it (m), `fold` how much further it turns as the leg folds (rad);
+   * `tip` is its far end with the wheel, which turns on it meanwhile; `shock` the strut from the leg (`a`, pivot frame) to the arm (`b`, the arm's frame)
+   */
+  arm?: {
+    o: THREE.Object3D; reach: number; rest: number; drop: number; fold: number;
+    tip: { o: THREE.Object3D; axis: THREE.Vector3; angle: number };
+    shock: { m1: THREE.Object3D; m2: THREE.Object3D; a: THREE.Vector3; b: THREE.Vector3; l1: number; l2: number };
+  };
   /** links from the leg (`a`, pivot frame) to the knees of the braces in the same place in the list, folding toward `pole` */
   locks?: { m1: THREE.Object3D; m2: THREE.Object3D; a: THREE.Vector3; l1: number; l2: number; pole: THREE.Vector3 }[];
   /** braces to the airframe: `p` fixed in the body, `q` on the leg (pivot frame) */
@@ -769,6 +779,16 @@ const _k = new THREE.Vector3();
 const _qb = new THREE.Quaternion();
 const _qt = new THREE.Quaternion();
 
+/** a barrel from p toward q, `l1` long, and the ram from q back into it, `l2` long */
+function layJack(m1: THREE.Object3D, m2: THREE.Object3D, p: THREE.Vector3, q: THREE.Vector3, l1: number, l2: number): void {
+  _u.subVectors(q, p);
+  const d = _u.length();
+  _u.divideScalar(Math.max(d, 1e-6));
+  span(m1, p, _w.copy(p).addScaledVector(_u, Math.min(l1, d)));
+  span(m2, q, _w.copy(q).addScaledVector(_u, -Math.min(l2, d)));
+}
+const _u = new THREE.Vector3(), _w = new THREE.Vector3(), RIGHT = new THREE.Vector3(1, 0, 0);
+
 const smooth = (e0: number, e1: number, x: number) => {
   const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0)));
   return t * t * t * (t * (t * 6 - 15) + 10);
@@ -779,7 +799,12 @@ export function updateSkinDoors(gear: GearLeg[], gearPos: number): void {
   const open = gearPos > 0.02 ? 1 - smooth(0.8, 1, 1 - gearPos) : 0; // (as doorK in updateGear)
   for (const g of gear) if (g.flush) {
     g.pivot.visible = true;
-    g.pivot.quaternion.setFromAxisAngle(g.axis, -open * g.retractDeg * (Math.PI / 180));
+    if (g.along) {
+      // (a plate under a leg's drag brace: it lies along the brace, whatever the leg does)
+      const L = g.along.leg.pivot;
+      if (gearPos > 0.02) _a.copy(g.along.at).applyQuaternion(L.quaternion).add(L.position).sub(g.pivot.position);
+      g.pivot.quaternion.setFromAxisAngle(RIGHT, gearPos > 0.02 ? Math.min(0, Math.atan2(_a.y, -_a.z)) : 0);
+    } else g.pivot.quaternion.setFromAxisAngle(g.axis, -open * g.retractDeg * (Math.PI / 180));
     // (its rods too, as updateGear's were for the door's old turn)
     for (const c of g.pivot.children) if (c.userData.rodTo) doorRod(c, g.pivot);
   }
@@ -871,11 +896,16 @@ export function updateGear(gear: GearLeg[], st: GearState, mo: GearMotion): void
     if (long) target = ground ? Math.max(target, Math.min(r.extend, room)) : Math.min(target, room);
     r.ext += (target - r.ext) * Math.min(1, st.dt * (ground ? 30 : 4));
     if (long && !ground) r.ext = Math.min(r.ext, room);
-    r.lower.position.copy(r.dir).multiplyScalar(r.ext);
+    if (r.arm) {
+      const A = r.arm;
+      A.o.quaternion.setFromAxisAngle(RIGHT, Math.asin(Math.max(-1, Math.min(1, (A.drop + r.ext) / A.reach))) - A.rest + A.fold * k);
+      A.tip.o.quaternion.setFromAxisAngle(A.tip.axis, A.tip.angle * k);
+      layJack(A.shock.m1, A.shock.m2, A.shock.a, _b.copy(A.shock.b).applyQuaternion(A.o.quaternion).add(A.o.position), A.shock.l1, A.shock.l2);
+    } else r.lower.position.copy(r.dir).multiplyScalar(r.ext);
     if (r.steer) r.steer.quaternion.setFromAxisAngle(r.dir, mo.steer);
     for (const w of r.wheels) w.rotation.x = -mo.roll / r.wheelR;
     // (a leg whose wheel turns over folds its braces at any distance: left as they were, they would hang in the air)
-    if (!st.detail && !g.turn) continue;
+    if (!st.detail && !g.turn && !r.arm) continue;
     // torque links: from the cylinder to the oleo, the knee out front
     if (r.links) {
       const L = r.links;
@@ -883,6 +913,11 @@ export function updateGear(gear: GearLeg[], st: GearState, mo: GearMotion): void
       knee(L.a, _b, L.l1, L.l2, L.pole, _k);
       span(L.upper, L.a, _k);
       span(L.lower, _k, _b);
+      if (L.end) {
+        const { o, d, a } = L.end;
+        o.position.copy(_k);
+        o.rotation.x = a[0] + (a[1] - a[0]) * Math.min(1, Math.max(0, (L.a.distanceTo(_b) - d[0]) / (d[1] - d[0])));
+      }
     }
     // braces: the leg's end of each, in the body frame, as the leg swings
     for (const b of r.braces) {
@@ -901,13 +936,7 @@ export function updateGear(gear: GearLeg[], st: GearState, mo: GearMotion): void
         }
       } else {
         // the jack: its barrel from the airframe toward the leg, the chrome ram from the leg back into it
-        _k.subVectors(_a, b.p);
-        const d = _k.length();
-        _k.divideScalar(Math.max(d, 1e-6));
-        _b.copy(b.p).addScaledVector(_k, Math.min(b.l1, d));
-        span(b.m1, b.p, _b);
-        _b.copy(_a).addScaledVector(_k, -Math.min(b.l2, d));
-        span(b.m2, _a, _b);
+        layJack(b.m1, b.m2, b.p, _a, b.l1, b.l2);
       }
     }
   }

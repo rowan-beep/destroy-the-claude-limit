@@ -74,11 +74,11 @@ test('the quad rack: a lower rail needs a missile above it; a pylon tank or bomb
   assert.deepEqual(place(F15, { 3: 'AIM120D', 4: 'AIM120D', 14: 'AIM120D', 15: 'AIM120D' }, 4, null).build, { 3: 'AIM120D', 14: 'AIM120D' });
 });
 
-test('the Super Hornet: a tank takes the whole pylon; two bombs share a dual rack', () => {
+test('the Super Hornet: each pylon takes one store (no twin racks since fa18 v3); two bombs keep their pylons', () => {
   const H = SPECS.FA18EF;
   const r = place(H, { 3: 'AIM120D', 4: 'AIM120D' }, 4, 'TANK');
-  assert.deepEqual(r.build, { 4: 'TANK' });
-  assert.deepEqual(r.removed, [3]);
+  assert.deepEqual(r.build, { 3: 'AIM120D', 4: 'TANK' });
+  assert.deepEqual(r.removed, []);
   assert.deepEqual(sanitize(H, { 3: 'GBU32', 4: 'GBU32' }), { 3: 'GBU32', 4: 'GBU32' });
 });
 

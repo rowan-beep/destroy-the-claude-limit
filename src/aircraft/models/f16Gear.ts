@@ -28,11 +28,11 @@ const NOSE = { swing: 110, from: 0.6, level: 7.2 };
 // ---------------------------------------------------------------------------
 
 /** a side of a cutting box: what has n . p < d is inside */
-type Plane = { n: THREE.Vector3; d: number };
-const below = (n: THREE.Vector3, d: number): Plane => ({ n, d });
+export type Plane = { n: THREE.Vector3; d: number };
+export const below = (n: THREE.Vector3, d: number): Plane => ({ n, d });
 
 /** Take what lies inside every plane out of `g` (its own attributes kept, new edges clean); returns the piece. */
-function cut(g: THREE.BufferGeometry, planes: Plane[]): THREE.BufferGeometry | null {
+export function cut(g: THREE.BufferGeometry, planes: Plane[]): THREE.BufferGeometry | null {
   const names = Object.keys(g.attributes);
   const attrs = names.map((n) => g.attributes[n] as THREE.BufferAttribute);
   const sizes = attrs.map((a) => a.itemSize);
@@ -97,7 +97,7 @@ function cut(g: THREE.BufferGeometry, planes: Plane[]): THREE.BufferGeometry | n
 }
 
 /** A sheet made solid: `skin` moved in by a, and by b (both along its normals), with its edges closed. Faces inward. */
-function lining(skin: THREE.BufferGeometry, a: number, b: number, planes?: Plane[]): THREE.BufferGeometry {
+function lining(skin: THREE.BufferGeometry, a: number, b: number, within?: (m: THREE.Vector3) => boolean): THREE.BufferGeometry {
   const p = skin.attributes.position as THREE.BufferAttribute, q = skin.attributes.normal as THREE.BufferAttribute;
   const at = (i: number, t: number) => V(p.getX(i) - q.getX(i) * t, p.getY(i) - q.getY(i) * t, p.getZ(i) - q.getZ(i) * t);
   const pos: number[] = [];
@@ -118,7 +118,7 @@ function lining(skin: THREE.BufferGeometry, a: number, b: number, planes?: Plane
     const [u, w] = e;
     // (two skins meeting in the middle of a door: no wall there, it would show through the joint)
     const m = at(u, 0).add(at(w, 0)).multiplyScalar(0.5);
-    if (planes && planes.every((q) => m.dot(q.n) < q.d - 0.004)) continue;
+    if (within?.(m)) continue;
     tri(at(u, a), at(u, b), at(w, a));
     tri(at(w, a), at(u, b), at(w, b));
   }
@@ -141,7 +141,7 @@ interface DoorSpec {
   open: number;
 }
 
-interface Door {
+export interface Door {
   leg: GearLeg;
   /** the piece of skin it is made of (the door's own frame) */
   skin: THREE.Mesh;
@@ -155,7 +155,11 @@ function door(v: AirframeVisual, d: DoorSpec, mats: { paint: THREE.Material; inn
     const c = cut(m.geometry, d.planes);
     if (c) pieces.push(c);
   }
-  const skin = join(pieces);
+  return hang(v, join(pieces), d, mats, (m) => d.planes.every((q) => m.dot(q.n) < q.d - 0.004));
+}
+
+/** Hang a piece cut from the skin on its hinge as a door; `within` tells the joints inside it from its edges. */
+export function hang(v: AirframeVisual, skin: THREE.BufferGeometry, d: Omit<DoorSpec, 'planes'>, mats: { paint: THREE.Material; inner: THREE.Material }, within: (m: THREE.Vector3) => boolean): Door {
   const pivot = new THREE.Group();
   pivot.position.copy(d.hinge);
   v.body.add(pivot);
@@ -165,7 +169,7 @@ function door(v: AirframeVisual, d: DoorSpec, mats: { paint: THREE.Material; inn
     pivot.add(o);
     return o;
   };
-  add(lining(skin, 0, DOOR_T, d.planes), mats.inner);
+  add(lining(skin, 0, DOOR_T, within), mats.inner);
   // (the same skin again a hair further in, behind the joints)
   const back = skin.clone(), bp = back.attributes.position as THREE.BufferAttribute, bn = back.attributes.normal as THREE.BufferAttribute;
   for (let i = 0; i < bp.count; i++) bp.setXYZ(i, bp.getX(i) - bn.getX(i) * 0.004, bp.getY(i) - bn.getY(i) * 0.004, bp.getZ(i) - bn.getZ(i) * 0.004);
@@ -178,13 +182,13 @@ function door(v: AirframeVisual, d: DoorSpec, mats: { paint: THREE.Material; inn
 }
 
 /** a door's thickness */
-const DOOR_T = 0.014;
+export const DOOR_T = 0.014;
 
 /** a point of a door's inner face, and which way is in: by how far along the jet (z) and how far down the door from its hinge (a) */
-type Face = (z: number, a: number) => { p: THREE.Vector3; n: THREE.Vector3 };
+export type Face = (z: number, a: number) => { p: THREE.Vector3; n: THREE.Vector3 };
 
 /** A flat outline (z, a), with its holes, `h` thick, laid on a door's inner face: how the pressed panel inside is made. */
-function press(face: Face, outline: P2[], holes: P2[][], h: number, base = 0): THREE.BufferGeometry {
+export function press(face: Face, outline: P2[], holes: P2[][], h: number, base = 0): THREE.BufferGeometry {
   const s = new THREE.Shape(outline.map(([a, b]) => new THREE.Vector2(a, b)));
   for (const q of holes) s.holes.push(new THREE.Path(q.map(([a, b]) => new THREE.Vector2(a, b))));
   const g = new THREE.ExtrudeGeometry(s, { depth: h, bevelEnabled: false }).toNonIndexed(), q = g.attributes.position;
@@ -215,11 +219,11 @@ function press(face: Face, outline: P2[], holes: P2[][], h: number, base = 0): T
   return o;
 }
 /** a round-cornered outline, (z0..z1) by (a0..a1) */
-const slab = (z0: number, z1: number, a0: number, a1: number, r: number, sub = 4): P2[] => rrect((z0 + z1) / 2, (a0 + a1) / 2, (z1 - z0) / 2, (a1 - a0) / 2, Math.min(r, (z1 - z0) / 2 - 1e-4, (a1 - a0) / 2 - 1e-4), sub);
+export const slab = (z0: number, z1: number, a0: number, a1: number, r: number, sub = 4): P2[] => rrect((z0 + z1) / 2, (a0 + a1) / 2, (z1 - z0) / 2, (a1 - a0) / 2, Math.min(r, (z1 - z0) / 2 - 1e-4, (a1 - a0) / 2 - 1e-4), sub);
 /** a pocket in the panel: a raised bead round it, its floor in shade */
-const pocket = (face: Face, outline: P2[], w = 0.014, h = 0.01): THREE.BufferGeometry[] => [tint(press(face, outline, [offsetLoop(outline, -w)], h), 1.1), tint(press(face, offsetLoop(outline, -w), [], 0.0045), 0.72)];
+export const pocket = (face: Face, outline: P2[], w = 0.014, h = 0.01): THREE.BufferGeometry[] => [tint(press(face, outline, [offsetLoop(outline, -w)], h), 1.1), tint(press(face, offsetLoop(outline, -w), [], 0.0045), 0.72)];
 /** the same grey all over (vertex colours) */
-function tint(g: THREE.BufferGeometry, t: number): THREE.BufferGeometry {
+export function tint(g: THREE.BufferGeometry, t: number): THREE.BufferGeometry {
   const s = strip(g);
   s.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(s.attributes.position.count * 3).fill(t), 3));
   return s;
@@ -229,9 +233,9 @@ function tint(g: THREE.BufferGeometry, t: number): THREE.BufferGeometry {
 // bays
 // ---------------------------------------------------------------------------
 
-type Tint = [number, number, number];
+export type Tint = [number, number, number];
 /** what a bay is made of, each piece with its tint, merged into one mesh that gets darker the further in it is */
-class Bay {
+export class Bay {
   private parts: THREE.BufferGeometry[] = [];
   add(g: THREE.BufferGeometry, t: Tint | number = 1): void {
     const s = strip(g), c = typeof t === 'number' ? [t, t, t] : t, a = new Float32Array(s.attributes.position.count * 3);
@@ -250,7 +254,7 @@ class Bay {
 }
 
 /** a trough along z: `sec` from one edge of the opening up over the roof to the other */
-function trough(sec: (z: number) => P2[], zs: number[]): THREE.BufferGeometry {
+export function trough(sec: (z: number) => P2[], zs: number[]): THREE.BufferGeometry {
   const pos: number[] = [];
   const S = zs.map(sec), n = S[0].length;
   const q = (a: P2, za: number, b: P2, zb: number, c: P2, zc: number) => pos.push(a[0], a[1], za, b[0], b[1], zb, c[0], c[1], zc);
@@ -264,14 +268,14 @@ function trough(sec: (z: number) => P2[], zs: number[]): THREE.BufferGeometry {
   return g;
 }
 /** the wall across a trough's end: its section, and the skin's curve under it back to the start */
-const bulkhead = (sec: P2[], skin: P2[], z: number): THREE.BufferGeometry => new THREE.ShapeGeometry(new THREE.Shape([...sec, ...skin].map(([a, b]) => new THREE.Vector2(a, b)))).translate(0, 0, z);
+export const bulkhead = (sec: P2[], skin: P2[], z: number): THREE.BufferGeometry => new THREE.ShapeGeometry(new THREE.Shape([...sec, ...skin].map(([a, b]) => new THREE.Vector2(a, b)))).translate(0, 0, z);
 
 // ---------------------------------------------------------------------------
 // legs
 // ---------------------------------------------------------------------------
 
 /** take off what buildLeg made, but the wheels (with their brakes) and what moves them */
-function bare(v: AirframeVisual, leg: GearLeg): { low: THREE.Object3D; parts: (g: THREE.BufferGeometry, m: THREE.Material, to: THREE.Object3D) => THREE.Mesh } {
+export function bare(v: AirframeVisual, leg: GearLeg): { low: THREE.Object3D; parts: (g: THREE.BufferGeometry, m: THREE.Material, to: THREE.Object3D) => THREE.Mesh } {
   const r = leg.rig!, low = r.steer ?? r.lower;
   for (const c of [...leg.pivot.children]) if (c !== r.lower) leg.pivot.remove(c);
   for (const c of [...low.children]) {

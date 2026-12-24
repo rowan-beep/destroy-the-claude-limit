@@ -118,7 +118,7 @@ export const LIBRARY: Record<AircraftType, LibraryEntry> = {
     nickname: 'Rhino',
     history:
       'A larger, longer-legged development of the original Hornet, built to fly off aircraft carriers. It became the backbone of U.S. Navy carrier air wings, with a strengthened airframe and landing gear for arrested landings and the APG-79 AESA radar.',
-    strengths: ['Excellent nose authority at high angle of attack and low speed', 'Long combat range and a tough, carrier-rated airframe', 'Two seats: a weapons officer in the back (F model)'],
+    strengths: ['Excellent nose authority at high angle of attack and low speed', 'Long combat range and a tough, carrier-rated airframe', '11 weapon stations: up to 10 air-to-air missiles, or bombs and missiles together'],
     weaknesses: ['Slowest top speed in the library (Mach 1.8)', 'Lowest thrust-to-weight: slow to regain energy', '7.5 G limit'],
     tactics: 'Use the high-AoA nose to point first in a close fight, but avoid long energy fights and drag races with faster jets.',
   },

@@ -6,7 +6,7 @@
 //  F-15EX Eagle II   one 10x19 in touch-screen Large Area Display (two
 //                    portals) under the up-front controller, standby
 //                    display left, caution panel right.
-//  F/A-18E/F Blk II  two 5x5 in DDIs, the up-front controller display,
+//  F/A-18E Block II  two 5x5 in DDIs, the up-front controller display,
 //                    an 8x8 in centre MFD, engine/fuel display, standby.
 //  F-16C Block 50    two 4x4 in colour MFDs either side of the ICP, its DED
 //                    top right, round instruments on the pedestal, ACES II seat
@@ -93,6 +93,8 @@ export interface CockpitLayout {
   eagle?: boolean;
   /** the F-16C's own fittings (f16Panel.ts): the coaming, the HUD's plates, the keypad and the pedestal */
   viper?: boolean;
+  /** the F/A-18E's own fittings (fa18Panel.ts): the glareshield, the HUD's raked frames, the knobs round the touch keypad */
+  rhino?: boolean;
   /** the panel's outline: the usual one with the knee notch, or the X-15's arched top */
   panelShape?: 'std' | 'arch';
   /** language of the lit legends (master caution, fire) */
@@ -385,28 +387,29 @@ export const COCKPIT_LAYOUTS: Record<AircraftType, CockpitLayout> = {
       { def: { id: 'cau', kind: 'dwp', w: 256, h: 512, hz: 4 }, px: 0.31, py: 0.285, sw: 0.058, sh: 0.116, bezel: 'plain' },
     ],
   },
-  // From the photos (a Block II Super Hornet front cockpit): under a big black glare-shield hood the
-  // left and right DDIs (5x5 in, heavy bezels with buttons all round) with the square touch UFCD
-  // between them right under the HUD; below the UFCD the big 8x8 in MPCD; the engine / fuel display
-  // low on the left and the round standby instruments (attitude, airspeed, altimeter, climb) low on the
-  // right; black panels in a dark gull grey tub; centre stick, twin throttles, the SJU-17 seat.
+  // As War Thunder's F/A-18E Block 2 shows it from the pilot's own eye (the 3D model the player named), and a photo of an F/A-18E's
+  // cockpit: under a big black glareshield with rounded shoulders the left and right DDIs (5x5 in, buttons all round) with the touch
+  // UFCD standing out between them; below it the big 8x8 in MPCD; the engine / fuel display low on the left and the round standby
+  // instruments (attitude, altimeter, airspeed, climb) low on the right; black panels in a dark gull grey tub; centre stick, twin
+  // throttles, the SJU-17 seat. GUESS: places good to about 1 cm; the MPCD is the real jet's size, larger than the model's.
   FA18EF: {
-    panelDist: 0.62,
-    panelDrop: 0.27,
-    panelTilt: 0.3,
-    panelHalfWidth: 0.39,
-    panelHeight: 0.42,
-    glareDrop: 0.22,
-    glareLip: 0.08,
-    hud: { dist: 0.58, halfW: 0.12, top: 0.085, bottom: -0.18, style: 'single' },
-    consoleDrop: 0.5,
+    panelDist: 0.56,
+    panelDrop: 0.19,
+    panelTilt: 0.2,
+    panelHalfWidth: 0.345,
+    panelHeight: 0.44,
+    glareDrop: 0.165,
+    glareLip: 0.09,
+    hud: { dist: 0.62, halfW: 0.112, top: 0.085, bottom: -0.185, style: 'single' },
+    rhino: true,
+    consoleDrop: 0.55,
     tub: 0x5c6166,
     panel: 0x1e2023,
     console: 0x232528,
     frame: 0x33373b,
     seat: 0x3a3f36,
     seatKind: 'sju17',
-    label: 'F/A-18E/F',
+    label: 'F/A-18E',
     lockShoot: true,
     stick: 'center',
     grip: 'us',
@@ -414,39 +417,39 @@ export const COCKPIT_LAYOUTS: Record<AircraftType, CockpitLayout> = {
     displays: [
       {
         def: { id: 'lddi', kind: 'mfd', w: CANVAS_MFD, h: CANVAS_MFD, hz: 8, portals: [{ x: 0, y: 0, w: CANVAS_MFD, h: CANVAS_MFD, page: 'RDR' }], slots: [0] },
-        px: -0.21,
-        py: 0.1,
+        px: -0.2,
+        py: 0.125,
         sw: 0.127,
         sh: 0.127,
         bezel: 'osb',
-        yaw: 0.12,
+        yaw: 0.06,
       },
       {
         def: { id: 'rddi', kind: 'mfd', w: CANVAS_MFD, h: CANVAS_MFD, hz: 8, portals: [{ x: 0, y: 0, w: CANVAS_MFD, h: CANVAS_MFD, page: 'SMS' }], slots: [2] },
-        px: 0.21,
-        py: 0.1,
+        px: 0.2,
+        py: 0.125,
         sw: 0.127,
         sh: 0.127,
         bezel: 'osb',
-        yaw: -0.12,
+        yaw: -0.06,
       },
       // the UFCD: a square touch display between the DDIs
-      { def: { id: 'ufcd', kind: 'ufc', w: 512, h: 384, hz: 4 }, px: 0, py: 0.085, sw: 0.1, sh: 0.075, bezel: 'touch' },
+      { def: { id: 'ufcd', kind: 'ufc', w: 512, h: 384, hz: 4 }, px: 0, py: 0.095, sw: 0.12, sh: 0.09, bezel: 'touch', raise: 0.035 },
       {
         def: { id: 'amlcd', kind: 'mfd', w: CANVAS_MFD, h: CANVAS_MFD, hz: 8, portals: [{ x: 0, y: 0, w: CANVAS_MFD, h: CANVAS_MFD, page: 'TSD' }], slots: [1] },
         px: 0,
-        py: 0.29,
-        sw: 0.17,
-        sh: 0.17,
+        py: 0.31,
+        sw: 0.165,
+        sh: 0.165,
         bezel: 'osb',
       },
-      { def: { id: 'efd', kind: 'efd', w: 256, h: 256, hz: 6 }, px: -0.3, py: 0.285, sw: 0.085, sh: 0.085, bezel: 'plain' },
+      { def: { id: 'efd', kind: 'efd', w: 256, h: 256, hz: 6 }, px: -0.2, py: 0.275, sw: 0.085, sh: 0.085, bezel: 'plain' },
       // the round standby instruments, low right
-      { def: { id: 'adi', kind: 'gauge', gauge: 'adi', w: 256, h: 256, hz: 20 }, px: 0.292, py: 0.25, sw: 0.06, sh: 0.06, bezel: 'plain' },
-      { def: { id: 'kias', kind: 'gauge', gauge: 'kias', w: 256, h: 256, hz: 12 }, px: 0.227, py: 0.33, sw: 0.045, sh: 0.045, bezel: 'plain' },
-      { def: { id: 'alt', kind: 'gauge', gauge: 'alt', w: 256, h: 256, hz: 12 }, px: 0.292, py: 0.33, sw: 0.045, sh: 0.045, bezel: 'plain' },
-      { def: { id: 'vvi', kind: 'gauge', gauge: 'vvi', w: 256, h: 256, hz: 12 }, px: 0.357, py: 0.33, sw: 0.045, sh: 0.045, bezel: 'plain' },
-      { def: { id: 'cau', kind: 'dwp', w: 256, h: 384, hz: 4 }, px: 0.34, py: 0.12, sw: 0.055, sh: 0.085, bezel: 'plain' },
+      { def: { id: 'adi', kind: 'gauge', gauge: 'adi', w: 256, h: 256, hz: 20 }, px: 0.17, py: 0.262, sw: 0.055, sh: 0.055, bezel: 'plain' },
+      { def: { id: 'kias', kind: 'gauge', gauge: 'kias', w: 256, h: 256, hz: 12 }, px: 0.17, py: 0.332, sw: 0.05, sh: 0.05, bezel: 'plain' },
+      { def: { id: 'alt', kind: 'gauge', gauge: 'alt', w: 256, h: 256, hz: 12 }, px: 0.238, py: 0.262, sw: 0.05, sh: 0.05, bezel: 'plain' },
+      { def: { id: 'vvi', kind: 'gauge', gauge: 'vvi', w: 256, h: 256, hz: 12 }, px: 0.238, py: 0.332, sw: 0.05, sh: 0.05, bezel: 'plain' },
+      { def: { id: 'cau', kind: 'dwp', w: 256, h: 384, hz: 4 }, px: 0.307, py: 0.275, sw: 0.05, sh: 0.075, bezel: 'plain' },
     ],
   },
   // As War Thunder's F-16C Block 50 shows it from the pilot's own eye (the 3D model the player named): the keypad (ICP) right
@@ -983,3 +986,8 @@ for (const L of Object.values(COCKPIT_LAYOUTS))
     else def.w = Math.round(def.h * want / 2) * 2;
     if (full) (ps[0].w = def.w), (ps[0].h = def.h);
   }
+
+// where the F/A-18E's landing gear handle stands: at the panel's left edge beside the engine display, as on the model. The cockpit puts every jet's
+// handle at that corner already; the gear-handle update gives each layout a place of its own (`gear`), and its place for the old F/A-18 is under the
+// engine display now. This keeps the handle where it is with that update too.
+Object.assign(COCKPIT_LAYOUTS.FA18EF, { gear: { px: -0.285, py: 0.34 } });

@@ -3,6 +3,15 @@
 Every update gets a version number and notes here. The game shows the same
 notes under **NOTES** in the menu.
 
+## v7.31.0 (2026-12-24)
+
+### Air Combat: The Super Hornet rebuilt
+
+- **Improved: F/A-18E Super Hornet**
+  - The Super Hornet is rebuilt from a 3D model and photographs: new body, wings, intakes, landing gear, paint and cockpit, and new engine nozzles whose petals move like the real ones. It is now the single-seat F/A-18E, with weapon stations in the real places. Your loadouts, paint jobs and records are kept.
+- **Improved: F/A-18E: flying details**
+  - Two speedbrake panels open in the wing's forward extensions with both rudders swinging out. Each pylon carries one store: the twin racks on the middle pylons are gone.
+
 ## v7.30.2 (2026-12-23)
 
 ### Air Combat: F-15EX nose

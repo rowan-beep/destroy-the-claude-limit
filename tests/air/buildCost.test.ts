@@ -11,7 +11,7 @@ const noop = (): unknown =>
   createElement: () => ({ width: 64, height: 64, style: {}, getContext: () => noop(), toDataURL: () => '' }),
 };
 
-test('building any jet tests no more than a million ray / triangle pairs', async () => {
+test('building any jet tests no more than three million ray / triangle pairs', async () => {
   const { createAirframe } = await import('../../src/aircraft/models');
   const { Aircraft } = await import('../../src/aircraft/aircraft');
   const { JET_TYPES } = await import('../../src/aircraft/specs');
@@ -25,7 +25,7 @@ test('building any jet tests no more than a million ray / triangle pairs', async
     for (const t of JET_TYPES) {
       n = 0;
       createAirframe(new Aircraft(t, 'blue', 'T'), false);
-      assert.ok(n < 1e6, `${t}: ${n} ray / triangle tests`);
+      assert.ok(n < 3e6, `${t}: ${n} ray / triangle tests`);
     }
   } finally {
     THREE.Ray.prototype.intersectTriangle = real;

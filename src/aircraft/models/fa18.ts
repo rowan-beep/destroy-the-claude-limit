@@ -1,255 +1,69 @@
-// F/A-18F Super Hornet: 18.31 m long, 13.62 m span (with tip missiles), 4.88 m tall.
-// Two-seat F model, measured from a scale three-view and photographs: a slim forward fuselage (0.9 m wide,
-// its belly well above the nacelles) with the LEX growing from beside the windscreen; caret intakes under
-// the LEX at the wing root, 8.8 m from the nose, their lower lips raked aft; a shoulder wing with three
-// degrees of anhedral and a dog-tooth at the fold; stabilators 7.1 m across with raked tips; fins canted
-// out 20 degrees, their tips 3.75 m apart; twin F414 nozzles.
+// F/A-18E Super Hornet (Block II, single seat): 18.31 m long, 12.76 m across the wings, 4.88 m tall. Big leading-edge extensions run
+// from beside the windscreen back to the wing; under them the two raked intakes, cut off along one slanted plane; a wing with a
+// dog-tooth where its outer panel folds, full-span leading-edge flaps, big flaps and drooping ailerons; two broad fins canted
+// outward ahead of the tailplanes; two F414s side by side; twin nose wheels with a launch bar, and trailing-arm main legs.
 
 import * as THREE from 'three';
 import { AirframeVisual } from './visual';
 import { addPilot } from './pilot';
-import { Section } from './builder';
-import { P2, loftProfile, keyedProfile, stations, mergeStations, wing, WingStation, finMatrix, both, mirror, join, stamp, lathe, rrect, Livery, skinMaterial, line, rivets, weather, prng, roundel, LINE, LINE_LIGHT, curve, sstep, roundBox } from './kit';
-import { intake, partMaterials, blade, probe, formationStrip } from './parts';
+import { P3, WingStation, loftProfile, stations, mergeStations, wing, mirror, join, stamp, lathe, ring, Livery, skinMaterial, curve, colorize, finMatrix, strip, skinRings } from './kit';
+import { partMaterials, acrylic } from './parts';
 import { nozzleFA18 } from './nozzles';
 import { buildCanopy, buildGearSet, wingPanels, finPanels, sectionsFromProfile } from './common';
+import { SPECS } from '../specs';
+import { buildGear18, PINS } from './fa18Gear';
+import { buildCockpit18 } from './fa18Cockpit';
+import { buildBrakes18, buildDetails18, flapBrackets, Fin18 } from './fa18Details';
+import { livery18 } from './fa18Paint';
+import { LOFTS, BODY, bodyRing, NOSE_Z, SCREEN_Z, TAIL_Z, JOIN_Z, LEX_END, RIDGE_Z, RIDGE_END, TAIL_Z0, END_Z, nacelle, behindLip, wedge, FAN, DUCT_SEAM, CANOPY, BOW_Z, GLASS_END, GLASS_TIP, glassSheet, railSheet, creased } from './fa18Shape';
 
-function circ(R: number, yc: number): P2[] {
-  const ang = [-90, -72, -52, -34, -10, -3, 3, 10, 34, 52, 72, 90];
-  return ang.map((a) => [R * Math.cos((a * Math.PI) / 180), yc + R * Math.sin((a * Math.PI) / 180)] as P2);
-}
-
-// a slightly squared oval for the forward fuselage: half-width, centre height, half-height
-function oval(hw: number, yc: number, hh: number): P2[] {
-  const ang = [-90, -72, -52, -34, -10, -3, 3, 10, 34, 52, 72, 90];
-  return ang.map((a) => {
-    const c = Math.cos((a * Math.PI) / 180);
-    const sn = Math.sin((a * Math.PI) / 180);
-    return [hw * Math.sign(c) * Math.pow(Math.abs(c), 0.8), yc + hh * Math.sign(sn) * Math.pow(Math.abs(sn), 0.8)] as P2;
-  });
-}
-
-// right half, bottom centre -> top centre; points 5-6 form the LEX blade
-const BODY = keyedProfile([
-  { z: -9.3, pts: circ(0.012, -0.165) },
-  { z: -9.0, pts: circ(0.12, -0.14) },
-  { z: -8.8, pts: circ(0.19, -0.115) },
-  { z: -8.3, pts: circ(0.325, -0.065) },
-  { z: -7.8, pts: circ(0.43, 0.0) },
-  { z: -7.3, pts: oval(0.445, 0.06, 0.49) },
-  { z: -6.8, pts: oval(0.45, 0.1, 0.55) },
-  { z: -6.2, pts: oval(0.455, 0.155, 0.605) },
-  // the cockpit tub; the LEX blade starts beside the windscreen, at shoulder height
-  { z: -5.6, pts: [[0, -0.45], [0.2, -0.44], [0.37, -0.35], [0.44, -0.13], [0.455, 0.28], [0.455, 0.5], [0.455, 0.53], [0.455, 0.585], [0.45, 0.665], [0.43, 0.74], [0.36, 0.56], [0, 0.5]] },
-  { z: -4.8, pts: [[0, -0.45], [0.2, -0.44], [0.37, -0.35], [0.44, -0.13], [0.455, 0.36], [0.51, 0.605], [0.51, 0.635], [0.46, 0.67], [0.455, 0.725], [0.44, 0.78], [0.37, 0.5], [0, 0.32]] },
-  { z: -4.3, pts: [[0, -0.45], [0.2, -0.44], [0.37, -0.35], [0.44, -0.13], [0.455, 0.36], [0.77, 0.605], [0.77, 0.635], [0.465, 0.675], [0.455, 0.735], [0.44, 0.8], [0.37, 0.5], [0, 0.32]] },
-  { z: -3.8, pts: [[0, -0.45], [0.2, -0.44], [0.37, -0.35], [0.44, -0.13], [0.455, 0.36], [1.01, 0.605], [1.01, 0.635], [0.47, 0.68], [0.46, 0.75], [0.44, 0.82], [0.37, 0.5], [0, 0.32]] },
-  { z: -3.0, pts: [[0, -0.45], [0.2, -0.44], [0.37, -0.35], [0.44, -0.13], [0.455, 0.35], [1.31, 0.6], [1.31, 0.63], [0.5, 0.685], [0.47, 0.765], [0.44, 0.84], [0.36, 0.62], [0, 0.6]] },
-  { z: -2.3, pts: [[0, -0.45], [0.2, -0.44], [0.37, -0.35], [0.44, -0.13], [0.455, 0.33], [1.56, 0.58], [1.56, 0.61], [0.56, 0.675], [0.5, 0.765], [0.44, 0.86], [0.27, 0.9], [0, 0.97]] },
-  { z: -1.5, pts: [[0, -0.45], [0.2, -0.44], [0.37, -0.35], [0.44, -0.13], [0.455, 0.3], [1.76, 0.53], [1.76, 0.56], [0.8, 0.635], [0.62, 0.725], [0.48, 0.84], [0.28, 1.0], [0, 1.1]] },
-  // beside the intakes the fuselage stays slim; the nacelles (the intake trunks, below) carry the width
-  { z: -0.7, pts: [[0, -0.45], [0.2, -0.44], [0.36, -0.36], [0.42, -0.13], [0.44, 0.26], [1.93, 0.445], [1.93, 0.475], [1.08, 0.55], [0.8, 0.65], [0.55, 0.83], [0.3, 1.08], [0, 1.17]] },
-  { z: 0.0, pts: [[0, -0.45], [0.2, -0.44], [0.36, -0.36], [0.42, -0.13], [0.44, 0.26], [2.0, 0.385], [2.0, 0.415], [1.12, 0.5], [0.82, 0.64], [0.56, 0.82], [0.3, 1.05], [0, 1.13]] },
-  { z: 0.8, pts: [[0, -0.47], [0.2, -0.46], [0.36, -0.38], [0.42, -0.15], [0.44, 0.26], [1.9, 0.33], [1.9, 0.36], [1.1, 0.535], [0.84, 0.65], [0.58, 0.8], [0.31, 1.01], [0, 1.09]] },
-  { z: 1.4, pts: [[0, -0.5], [0.2, -0.5], [0.36, -0.42], [0.42, -0.18], [0.44, 0.1], [0.46, 0.33], [0.5, 0.37], [1.1, 0.535], [0.85, 0.65], [0.6, 0.78], [0.31, 0.975], [0, 1.045]] },
-  { z: 2.0, pts: [[0, -0.6], [0.45, -0.7], [1.0, -0.77], [1.15, -0.52], [1.21, 0.1], [1.15, 0.33], [1.15, 0.37], [1.08, 0.535], [0.85, 0.65], [0.6, 0.765], [0.31, 0.935], [0, 1.0]] },
-  { z: 2.5, pts: [[0, -0.61], [0.45, -0.71], [0.98, -0.78], [1.16, -0.5], [1.21, 0.1], [1.14, 0.33], [1.14, 0.37], [1.07, 0.535], [0.85, 0.645], [0.6, 0.755], [0.3, 0.905], [0, 0.96]] },
-  { z: 3.5, pts: [[0, -0.62], [0.45, -0.72], [0.95, -0.77], [1.18, -0.45], [1.19, 0.1], [1.12, 0.32], [1.12, 0.36], [1.06, 0.51], [0.85, 0.64], [0.6, 0.74], [0.3, 0.86], [0, 0.89]] },
-  { z: 5.7, pts: [[0, -0.5], [0.3, -0.6], [0.62, -0.66], [0.98, -0.42], [1.12, -0.06], [1.12, 0.2], [1.12, 0.25], [1.08, 0.4], [0.9, 0.58], [0.6, 0.68], [0.3, 0.72], [0, 0.6]] },
-  { z: 7.1, pts: [[0, -0.36], [0.22, -0.48], [0.56, -0.53], [0.86, -0.36], [1.04, -0.06], [1.08, 0.2], [1.08, 0.25], [1.03, 0.4], [0.86, 0.52], [0.56, 0.56], [0.28, 0.5], [0, 0.3]] },
-  { z: 7.9, pts: [[0, -0.22], [0.18, -0.36], [0.56, -0.45], [0.84, -0.3], [1.0, -0.04], [1.05, 0.14], [1.05, 0.18], [1.0, 0.34], [0.84, 0.46], [0.56, 0.51], [0.26, 0.42], [0, 0.2]] },
-]);
-const BODY_SUB = [4, 3, 3, 3, 3, 1, 3, 3, 3, 3, 4];
-
-const CANOPY: Section[] = [
-  { z: -6.03, w: 0.03, top: 0.02, bot: 0.02, y: 0.7, n: 2 },
-  { z: -5.6, w: 0.299, top: 0.33, bot: 0.03, y: 0.74, n: 2.2 },
-  { z: -5.0, w: 0.39, top: 0.5, bot: 0.03, y: 0.77, n: 2.2 },
-  { z: -4.4, w: 0.423, top: 0.55, bot: 0.03, y: 0.79, n: 2.2 },
-  { z: -3.4, w: 0.423, top: 0.52, bot: 0.03, y: 0.82, n: 2.2 },
-  { z: -2.4, w: 0.382, top: 0.44, bot: 0.03, y: 0.86, n: 2.2 },
-  { z: -1.6, w: 0.299, top: 0.3, bot: 0.03, y: 0.92, n: 2.1 },
-  { z: -1.0, w: 0.166, top: 0.14, bot: 0.03, y: 0.98, n: 2.1 },
-  { z: -0.72, w: 0.04, top: 0.03, bot: 0.02, y: 1.0, n: 2 },
-];
-
-// the wing, from the plan view: the leading edge leaves the LEX 9.5 m from the nose, swept 27 degrees, with
-// a dog-tooth at the fold; an almost straight trailing edge; at the shoulder with three degrees of anhedral
-const WING_Y = (x: number) => 0.4 - (x - 1.0) * 0.057;
-const FOLD = 4.65;
-const wle = (x: number) => (x < FOLD + 0.007 ? 0.18 + (x - 2.0) * 0.5 : 1.39 + (x - FOLD - 0.015) * 0.5015);
-const wte = (x: number) => (x < FOLD + 0.007 ? 4.46 - (x - 1.0) * 0.0712 : 4.16 - (x - FOLD - 0.015) * 0.064);
-const WING: WingStation[] = [
-  { x: 0.5, le: wle(0.5), te: wte(0.5), y: WING_Y(0.5), t: 0.05 },
-  { x: 2.0, le: wle(2.0), te: wte(2.0), y: WING_Y(2.0), t: 0.05 },
-  { x: FOLD, le: wle(FOLD), te: wte(FOLD), y: WING_Y(FOLD), t: 0.042 },
-  { x: FOLD + 0.015, le: wle(FOLD + 0.015), te: wte(FOLD + 0.015), y: WING_Y(FOLD + 0.015), t: 0.042 },
-  { x: 6.38, le: wle(6.38), te: wte(6.38), y: WING_Y(6.38), t: 0.034 },
-];
-// the stabilators: 7.1 m across, swept 50 degrees, the tips raked
+// The wing, the tailplanes and the fins: outlines, thickness and place measured on War Thunder's model like the body (fa18Shape.ts).
+// (t: kit.ts's wing() builds half the thickness its `t` says, so every t here is twice the real one)
+/** the wing folds here; the outer panel's leading edge stands 15 cm further forward, the dog-tooth */
+const FOLD = 4.625;
+const wle = (x: number) => (x < FOLD ? -0.1 + (x - 1.9) * 0.565 : 1.265 + (x - FOLD) * 0.5615);
+const wte = curve([[1.08, 4.36], [1.3, 4.345], [1.9, 4.306], [2.5, 4.29], [3, 4.266], [3.5, 4.24], [4, 4.215], [4.62, 4.185], [4.9, 4.185], [5.4, 4.155], [5.9, 4.125], [6.36, 4.108]]);
+const wt = curve([[1.08, 0.15], [1.3, 0.149], [1.5, 0.14], [1.7, 0.134], [1.95, 0.131], [2.5, 0.128], [3, 0.126], [3.5, 0.12], [4, 0.116], [4.4, 0.111], [4.62, 0.108], [4.9, 0.102], [5.4, 0.099], [5.9, 0.096], [6.36, 0.094]]);
+const wy = curve([[1.08, 0.405], [1.3, 0.399], [1.7, 0.379], [1.95, 0.369], [2.5, 0.349], [3, 0.331], [3.5, 0.312], [4, 0.298], [4.4, 0.287], [4.62, 0.28], [4.9, 0.271], [5.4, 0.257], [5.9, 0.243], [6.36, 0.234]]);
+const WING: WingStation[] = [1.08, 1.27, 1.5, 1.7, 1.9, 2.5, 3, 3.5, 4, 4.4, FOLD - 0.001, FOLD + 0.001, 4.9, 5.4, 5.9, 6.355].map((x) => ({ x, le: wle(x), te: wte(x), y: wy(x), t: wt(x) }));
+/** how far the trailing edge stands above the chord's front part, and how far the leading edge hangs below it */
+const RISE = curve([[1.3, 0.042], [1.95, 0.032], [2.5, 0.037], [3.5, 0.044], [4.4, 0.04], [5.4, 0.037], [6.36, 0.033]]);
+const DROOP = curve([[1.9, 0.04], [2.5, 0.035], [3.5, 0.031], [4.4, 0.04], [4.7, 0.052], [5.4, 0.043], [5.9, 0.03], [6.36, 0.025]]);
+const lefHinge = curve([[1.89, 0.77], [2.5, 0.93], [3, 1.13], [3.5, 1.31], [4, 1.51], [4.4, 1.67], [4.624, 1.752], [4.626, 1.74], [4.9, 1.88], [5.4, 2.06], [5.9, 2.26], [6.36, 2.44]]);
+const flapHinge = (x: number) => 2.95 + (x - 1.3) * 0.133;
 const STAB: WingStation[] = [
-  { x: 1.05, le: 5.07, te: 8.1, y: -0.05, t: 0.045 },
-  { x: 3.01, le: 7.4, te: 9.33, y: -0.12, t: 0.034 },
-  { x: 3.55, le: 8.03, te: 9.03, y: -0.14, t: 0.03 },
+  // (inboard its leading edge runs along the nacelle's side, which draws in toward the nozzle)
+  { x: 0.96, le: 7.44, te: 7.88, y: 0.045, t: 0.16 },
+  { x: 1.1, le: 6.14, te: 7.96, y: 0.045, t: 0.145 },
+  { x: 1.17, le: 5.2, te: 7.997, y: 0.045, t: 0.111 },
+  { x: 2, le: 6.045, te: 8.452, y: 0.03, t: 0.094 },
+  { x: 2.8, le: 6.892, te: 8.888, y: 0.016, t: 0.071 },
+  { x: 3.1, le: 7.225, te: 9.033, y: 0.01, t: 0.062 },
+  { x: 3.5, le: 7.666, te: 8.844, y: 0.004, t: 0.05 },
+  { x: 3.575, le: 7.75, te: 8.8, y: 0.003, t: 0.046 },
 ];
-const STAB_PIVOT_Z = 7.3;
-// the fins: big trapezoids canted out 20 degrees, standing over the engines ahead of the stabilators, with a
-// broad squared-off tip 1.45 m in chord; the tips 3.2 m above the nose line and 3.75 m apart
+const STAB_RISE = curve([[1, 0.083], [2, 0.061], [3.1, 0.028], [3.6, 0.022]]), STAB_DROOP = curve([[1, 0.026], [2, 0.018], [3.1, 0.011], [3.6, 0.008]]);
+const STAB_PIVOT = new THREE.Vector3(1.204, 0.075, 6.693);
+// the fins, canted 18.5 degrees outward: heights along the fin itself, from a foot 0.6 m up
+const FIN_ROOT = { x: 1.038, y: 0.6, cant: 18.5 }, UP = Math.cos((18.5 * Math.PI) / 180);
+/** a height above the jet's middle as a height along the fin */
+const fh = (y: number) => (y - FIN_ROOT.y) / UP;
 const FIN: WingStation[] = [
-  { x: 0, le: 3.85, te: 7.25, t: 0.05 },
-  { x: 2.9, le: 6.4, te: 7.85, t: 0.036 },
+  // (below the rudder only its front part goes down into the body)
+  { x: -0.165, le: 3.27, te: 5.64, t: 0.18 },
+  { x: -0.16, le: 3.275, te: 6.48, t: 0.14 },
+  { x: fh(0.8), le: 3.613, te: 6.524, t: 0.137 },
+  { x: fh(1), le: 3.803, te: 6.557, t: 0.1285 },
+  { x: fh(1.4), le: 4.178, te: 6.626, t: 0.125 },
+  { x: fh(1.8), le: 4.55, te: 6.69, t: 0.122 },
+  { x: fh(2.2), le: 4.931, te: 6.757, t: 0.12 },
+  { x: fh(2.5), le: 5.221, te: 6.816, t: 0.1166 },
+  { x: fh(2.8), le: 5.49, te: 6.868, t: 0.098 },
+  { x: fh(2.975), le: 5.655, te: 6.895, t: 0.085 },
 ];
-const FIN_ROOT = { x: 0.88, y: 0.55, cant: 20 };
-const RUDDER = { h0: 0.25, h1: 2.25, hinge: (h: number) => 6.56 + h * 0.3 };
-
-function livery(team: string): Livery {
-  const L = new Livery({ half: 10.0, z0: -10.0, len: 20, y0: -2.2, height: 5.6 });
-  const { gt, gb, gs } = L;
-  const rnd = prng(18);
-  const T = (x: number, z: number) => L.T(x, z);
-  const B = (x: number, z: number) => L.B(x, z);
-  const S = (z: number, y: number) => L.S(z, y);
-  const pt = L.pt, ps = L.ps;
-  // radome slightly different grey, anti-glare
-  gt.fillStyle = 'rgba(150,156,160,0.6)';
-  gt.beginPath();
-  gt.ellipse(...T(0, -8.5), 0.47 * pt, 0.87 * pt, 0, 0, Math.PI * 2);
-  gt.fill();
-  gs.fillStyle = 'rgba(150,156,160,0.6)';
-  gs.beginPath();
-  gs.moveTo(...S(-9.35, -0.165));
-  gs.lineTo(...S(-7.63, 0.5));
-  gs.lineTo(...S(-7.63, -0.5));
-  gs.closePath();
-  gs.fill();
-  gt.fillStyle = 'rgba(52,56,60,0.75)';
-  gt.beginPath();
-  gt.moveTo(...T(-0.4, -5.6));
-  gt.lineTo(...T(0.4, -5.6));
-  gt.lineTo(...T(0.16, -6.6));
-  gt.lineTo(...T(-0.16, -6.6));
-  gt.closePath();
-  gt.fill();
-  gt.fillStyle = 'rgba(42,45,48,1)';
-  gt.fillRect(...T(-0.4, -5.4), 0.8 * pt, 3.5 * pt);
-  // gun muzzle soot on the nose
-  const [gx, gy] = T(0, -6.3);
-  const grd = gt.createRadialGradient(gx, gy + 0.3 * pt, 0, gx, gy + 0.3 * pt, 0.5 * pt);
-  grd.addColorStop(0, 'rgba(30,30,30,0.55)');
-  grd.addColorStop(1, 'rgba(30,30,30,0)');
-  gt.fillStyle = grd;
-  gt.fillRect(gx - 0.5 * pt, gy - 0.3 * pt, pt, 1.2 * pt);
-  // panel lines
-  for (const z of [-7.63, -6.7, -5.9, -3.2, -2.0, -0.6, 1.2, 2.8, 4.4, 5.6, 6.8, 7.6]) {
-    line(gt, [T(-1.3, z), T(1.3, z)], 1.3, LINE_LIGHT);
-    line(gs, [S(z, -0.78), S(z, 0.6)], 1.5, LINE);
-    line(gb, [B(-1.3, z), B(1.3, z)], 1.2, LINE_LIGHT);
-  }
-  for (const sx of [-1, 1]) {
-    // LEX: edge line, spoiler panels, vortex-fence-free upper panels
-    line(gt, [T(0.46 * sx, -5.3), T(0.51 * sx, -4.8), T(0.77 * sx, -4.3), T(1.01 * sx, -3.8), T(1.31 * sx, -3.0), T(1.56 * sx, -2.3), T(1.76 * sx, -1.5), T(1.93 * sx, -0.7), T(2.0 * sx, 0.1)], 2.2, 'rgba(30,34,38,0.6)');
-    line(gt, [T(0.5 * sx, -4.4), T(0.8 * sx, -3.3), T(1.3 * sx, -1.8)], 1.0, LINE_LIGHT);
-    line(gt, [T(1.0 * sx, -2.1), T(1.45 * sx, -2.1), T(1.5 * sx, -1.2), T(1.05 * sx, -1.2)], 1.5, LINE, true);
-    line(gt, [T(0.5 * sx, -0.5), T(0.5 * sx, 5.6)], 1.2, LINE_LIGHT);
-    line(gt, [T(0.95 * sx, 0.5), T(0.95 * sx, 7.1)], 1.2, LINE_LIGHT);
-    // wing: spars, fold line, flaps, ailerons, LEFs
-    const W = (x: number, z: number) => T(x * sx, z);
-    const Wb = (x: number, z: number) => B(x * sx, z);
-    for (const [g, M] of [[gt, W], [gb, Wb]] as const) {
-      line(g, [M(1.12, wle(1.12) + 0.7), M(6.4, wle(6.4) + 0.25)], 1.2, LINE_LIGHT);
-      line(g, [M(1.12, 3.8), M(6.4, 3.6)], 1.2, LINE_LIGHT);
-      line(g, [M(FOLD, wle(FOLD)), M(FOLD, wte(FOLD))], 1.8, LINE);
-      rivets(g, M(1.12, wle(1.12) + 0.7), M(6.4, wle(6.4) + 0.25), 7, 0.9);
-      rivets(g, M(1.12, 3.8), M(6.4, 3.6), 7, 0.9);
-      for (const x of [2.4, 3.1, 3.8, 5.2, 5.9]) line(g, [M(x, wle(x) + 0.35), M(x, wte(x) - 0.6)], 1.0, LINE_LIGHT);
-    }
-    // walkway and markings
-    line(gt, [W(1.2, 1.6), W(2.2, 2.1), W(2.2, 3.8), W(1.2, 3.8)], 1.1, 'rgba(25,27,30,0.4)');
-    gt.save();
-    gt.translate(...W(3.4, 3.4));
-    gt.fillStyle = 'rgba(40,42,46,0.55)';
-    gt.font = `bold ${0.15 * pt}px Arial`;
-    gt.textAlign = 'center';
-    gt.fillText('NO STEP', 0, 0);
-    gt.restore();
-    if (sx < 0) roundel(gt, team, ...W(5.3, 2.95), 0.5 * pt);
-    else roundel(gb, team, ...Wb(5.3, 2.95), 0.5 * L.pb);
-    for (const [g, M] of [[gt, W], [gb, Wb]] as const) line(g, [M(1.4, 7.6), M(3.2, 9.05)], 1.0, LINE_LIGHT);
-  }
-  // side details
-  line(gs, [S(-6.2, 0.04), S(-0.4, 0.04)], 1.4, LINE);
-  line(gs, [S(0.4, -0.5), S(6.2, -0.5)], 1.4, LINE);
-  const rect = (g: CanvasRenderingContext2D, a: P2, b: P2) => line(g, [a, [b[0], a[1]], b, [a[0], b[1]]], 1.3, LINE, true);
-  rect(gs, S(-5.3, -0.38), S(-4.5, -0.12));
-  rect(gs, S(1.4, -0.45), S(2.4, -0.1));
-  rect(gs, S(4.3, -0.35), S(5.1, 0.05));
-  // the LEX's shadow on the fuselage side below its edge: the shelf reads as a crisp line from the side
-  const lexEdge: P2[] = [[-4.9, 0.62], [-4.2, 0.62], [-3.0, 0.615], [-2.3, 0.595], [-1.5, 0.545], [-0.7, 0.46], [-0.1, 0.41]];
-  for (let i = 0; i + 1 < lexEdge.length; i++) {
-    const [z0, y0] = lexEdge[i], [z1, y1] = lexEdge[i + 1];
-    // the shelf's underside faces down (bottom paint): the shade goes on the wall below it
-    const ym = Math.min((y0 + y1) / 2, 0.4);
-    const a = i === 0 ? 0.2 : 0.45;
-    const gr = gs.createLinearGradient(...S((z0 + z1) / 2, ym), ...S((z0 + z1) / 2, ym - 0.5));
-    gr.addColorStop(0, `rgba(36,40,46,${a})`);
-    gr.addColorStop(0.35, `rgba(36,40,46,${a * 0.55})`);
-    gr.addColorStop(1, 'rgba(36,40,46,0)');
-    gs.fillStyle = gr;
-    gs.beginPath();
-    gs.moveTo(...S(z0, y0 - 0.01));
-    gs.lineTo(...S(z1, y1 - 0.01));
-    gs.lineTo(...S(z1, ym - 0.5));
-    gs.lineTo(...S(z0, ym - 0.5));
-    gs.closePath();
-    gs.fill();
-  }
-  line(gs, lexEdge.map(([z, y]) => S(z, y - 0.012)), 1.6, 'rgba(30,34,38,0.45)');
-  weather(gt, L.top.width, L.top.height, rnd, 1.0, [0, 1]);
-  weather(gb, L.bot.width, L.bot.height, rnd, 0.8, [0, 1]);
-  weather(gs, L.side.width, L.side.height, rnd, 0.9, [1, 0.1]);
-  for (const [g, M, s] of [[gt, T, pt], [gb, B, L.pb]] as const) {
-    for (const sx of [-1, 1]) {
-      const [x, y] = M(0.56 * sx, 8.3);
-      const gr = g.createLinearGradient(x, y - 1.8 * s, x, y);
-      gr.addColorStop(0, 'rgba(40,36,30,0)');
-      gr.addColorStop(1, 'rgba(40,36,30,0.32)');
-      g.fillStyle = gr;
-      g.fillRect(x - 0.5 * s, y - 1.8 * s, s, 1.8 * s);
-    }
-  }
-  L.copySides();
-  const teamCol = team === 'blue' ? '#2d4d8e' : '#9a2521';
-  // canted fins: tip band, codes (the side projection handles the cant well enough)
-  for (const g of [L.gs, L.gr]) {
-    g.fillStyle = teamCol;
-    g.beginPath();
-    g.moveTo(...S(6.4, 3.3));
-    g.lineTo(...S(8.0, 3.3));
-    g.lineTo(...S(7.95, 2.92));
-    g.lineTo(...S(6.06, 2.92));
-    g.closePath();
-    g.fill();
-  }
-  L.sideText(team === 'blue' ? 'SK' : 'CP', 6.35, 1.8, 0.56 * ps, 'rgba(46,50,55,0.8)');
-  L.sideText(team === 'blue' ? '201' : '312', 6.5, 1.25, 0.22 * ps, 'rgba(46,50,55,0.75)');
-  L.sideDraw(-2.6, -0.12, (g, x, y) => roundel(g, team, x, y, 0.22 * ps));
-  L.sideText(team === 'blue' ? 'SKYE STRIKE' : 'CAPRI STRIKE', 3.1, -0.22, 0.1 * ps, 'rgba(46,50,55,0.7)');
-  L.sideText(team === 'blue' ? '201' : '312', -7.3, -0.05, 0.2 * ps, 'rgba(46,50,55,0.7)');
-  L.sideDraw(-5.3, 0.3, (g, x, y) => {
-    g.fillStyle = '#c9402c';
-    g.beginPath();
-    g.moveTo(x, y - 0.1 * ps);
-    g.lineTo(x + 0.1 * ps, y + 0.08 * ps);
-    g.lineTo(x - 0.1 * ps, y + 0.08 * ps);
-    g.closePath();
-    g.fill();
-  });
-  for (const g of [L.gs, L.gr]) {
-    g.fillStyle = 'rgba(190,48,40,0.8)';
-    g.fillRect(...S(-0.8, 0.16), 0.05 * ps, 0.56 * ps);
-  }
-  return L;
-}
+const RUDDER = { h0: -0.16, h1: fh(2.38), hinge: (h: number) => 5.7 + h * 0.345 };
+/** the engines' middles */
+const NOZ = { x: 0.4765, y: 0.0995 };
 
 const liveries = new Map<string, Livery>();
 
@@ -258,164 +72,178 @@ export function buildFA18(v: AirframeVisual): void {
   const team = v.ac.team;
   let L = liveries.get(team);
   if (!L) {
-    L = livery(team);
+    L = livery18(team);
     liveries.set(team, L);
   }
-  const paint = skinMaterial({ top: new THREE.Color('#858c92'), bottom: new THREE.Color('#a9afb3'), livery: L, roughness: 0.6, metalness: 0.04 });
+  const paint = skinMaterial({ top: new THREE.Color('#858c92'), bottom: new THREE.Color('#a9afb3'), livery: L, roughness: 0.6, metalness: 0.04, seamDepth: 0.0016, openSide: [2.2, 5.9, 0.42, 0.96] });
   v.paintMat = paint;
   const skin = (g: THREE.BufferGeometry) => v.addMesh(stamp(g), paint);
 
-  const zs = mergeStations(stations(-9.3, -6.9, 32, 0.55, 0), stations(-6.9, -1.9, 60), stations(-1.9, 7.9, 90));
-  skin(loftProfile({ stations: zs, profile: BODY, sub: BODY_SUB, capEnd: true }));
-  v.fuselageSections = sectionsFromProfile(BODY, -9.0, 7.7, 40);
-
-  // caret intakes under the LEX at the wing root: the top lip 8.8 m from the nose, the bottom lip raked
-  // 0.65 m aft; the outer wall leans out; the trunk is the front of the nacelle and tucks into the body aft
-  const IN_X = 0.42;
-  const TB = curve([[-0.5, -0.58], [0.15, -0.6], [0.7, -0.64], [1.7, -0.75], [2.4, -0.78]]);
-  const trunkLoop = (z: number) => {
-    const yb = TB(z);
-    const cy = (0.27 + yb) / 2;
-    const hh = (0.27 - yb) / 2;
-    const tuck = 0.05 * sstep(1.9, 2.4, z);
-    return rrect(IN_X + 0.3825, cy, 0.3825 - tuck, hh - tuck, 0.07, 3).map(([x, y]) => [x + ((x - IN_X) / 0.765) * 0.065 * ((y - cy) / hh), y] as P2);
-  };
-  const trunk = intake({
-    loop: trunkLoop,
-    outer: stations(-0.5, 2.4, 40, 0.3, 0),
-    lip: 0.04,
-    depth: 1.9,
-    n: 64,
-    rake: (x, y) => 0.76 * (0.27 - y) + 0.2 * (x - IN_X),
-    rakeFade: 1.6,
-    fan: { cx: 0.74, cy: -0.14, r: 0.36 },
-  });
-  skin(both(trunk.skin));
-  v.addMesh(both(trunk.duct), pm.duct);
-
-  // --- canopy, seats, pilots
-  v.cockpitEye.set(0, 1.1, -4.85);
-  buildCanopy(v, CANOPY, -5.3, [-3.9]);
-  for (const eye of [new THREE.Vector3(0, 1.1, -4.85), new THREE.Vector3(0, 1.15, -3.35)]) {
-    addPilot(v, eye, 0.22, { style: 'us', stick: 'center', martinBaker: true });
+  // --- the body: the nose, the cockpit with the start of the extensions, the extensions back to the wing, and the engines' housing
+  const span = (a: number, b: number, step: number) => stations(a, b, Math.max(2, Math.round((b - a) / step)));
+  const hull = skin(creased(join([
+    loftProfile({ stations: mergeStations(stations(NOSE_Z, -8.6, 14, 0.5, 0), span(-8.6, SCREEN_Z, 0.09)), ...LOFTS.nose, capStart: true }),
+    loftProfile({ stations: mergeStations(span(SCREEN_Z, TAIL_Z, 0.07), [-4.88, -4.83, -2.64, TAIL_Z + 0.01]), ...LOFTS.cockpit }),
+    loftProfile({ stations: span(TAIL_Z, LEX_END, 0.08), ...LOFTS.back }),
+    loftProfile({ stations: span(JOIN_Z, RIDGE_Z, 0.09), ...LOFTS.aft }),
+    loftProfile({ stations: mergeStations([TAIL_Z0], span(RIDGE_Z, END_Z, 0.09)), ...LOFTS.tail }), stern(),
+    loftProfile({ stations: span(RIDGE_Z, RIDGE_END, 0.09), ...LOFTS.ridge }),
+  ])));
+  // (the extensions end in a flat face against the wing's root)
+  {
+    const s = new THREE.Shape();
+    bodyRing(LEX_END).forEach(([x, y], i) => (i ? s.lineTo(x, y) : s.moveTo(x, y)));
+    skin(strip(new THREE.ShapeGeometry(s).translate(0, 0, LEX_END)));
   }
-  const shroud = loftProfile({
-    stations: stations(-5.85, -5.45, 6),
-    profile: (z) => {
-      const u = sstep(-5.85, -5.45, z);
-      return [[0, 0.36], [0.35, 0.38], [0.4, 0.68], [0.29, 0.77 - u * 0.06], [0, 0.79 - u * 0.06]] as P2[];
-    },
-    sub: 3,
-    capEnd: true,
-  });
-  v.hideInCockpit.push(v.addMesh(shroud, pm.seat));
+  v.fuselageSections = sectionsFromProfile(BODY, -9.0, 7.4, 40);
 
-  // --- wing: LEFs, flaps, ailerons, dog-tooth at the fold
+  // --- the intakes, and the wedge between each of them, the body and the extension above
+  const { skin: trunk, rim, duct } = nacelle();
+  const lipPaint = new THREE.MeshStandardMaterial({ color: 0x8e9599, roughness: 0.62, metalness: 0.02 });
+  // (off-white inside, in shadow within a metre)
+  const lit = colorize(duct, (p, c) => {
+    const d = Math.max(0, behindLip(Math.abs(p.x), p.y, p.z)), k = (0.3 * Math.exp(-d / 0.5) + 0.004) * (Math.abs(d - DUCT_SEAM) < 0.0055 ? 0.3 : 1);
+    c.setRGB(k, k * 0.985, k * 0.95);
+  });
+  const face = engineFace();
+  for (const m of [(g: THREE.BufferGeometry) => g, mirror]) {
+    skin(m(creased(trunk)));
+    v.addMesh(m(creased(rim)), lipPaint);
+    {
+      // (seen from the side it lies behind the intake: it takes the plain field over the nose, not the lines and shades drawn there)
+      const g = stamp(m(creased(wedgeMesh()))), at = (g.attributes.position as THREE.BufferAttribute).clone();
+      for (let i = 0; i < at.count; i++) at.setXYZ(i, at.getX(i), at.getY(i) + 2.8, at.getZ(i) - 8.8);
+      skin(g.setAttribute('skin', at));
+    }
+    v.addMesh(join([m(lit), m(face)]), pm.duct);
+  }
+
+  // --- canopy: a windscreen and one clear bubble behind it, its tail painted; both stand on a painted rail
+  v.cockpitEye.set(0, 1.2, -4.41);
+  buildCanopy(v, CANOPY, BOW_Z, []);
+  {
+    const glass = v.canopy!, far = glass.children[0] as THREE.Mesh;
+    glass.geometry = glassSheet(mergeStations(stations(CANOPY[0].z - 0.012, GLASS_END, 56, 0.4, 0), [BOW_Z]));
+    far.geometry = glass.geometry;
+    const o = { absorb: 0.8, haze: 0.012, smudge: 0.4 }, p = { color: '#77797a', roughness: 0.05, metalness: 0.35, envMapIntensity: 1.35 };
+    glass.material = acrylic(new THREE.MeshStandardMaterial(p), o);
+    far.material = acrylic(new THREE.MeshStandardMaterial({ ...p, side: THREE.BackSide }), o);
+    // the rails, the bow and the tail in the jet's paint
+    const railZ = mergeStations(stations(-5.24, TAIL_Z, 48), [TAIL_Z + 0.012]); // (a finger's breadth over the joint: no hairline gap)
+    skin(join([railSheet(1, railZ), railSheet(-1, railZ), glassSheet(stations(GLASS_END, GLASS_TIP, 18), 0.0005)]));
+    const band = (a: number, b: number, h: number) => strip(glassSheet([a, a + 0.004, b - 0.004, b].map((d) => BOW_Z + d), [0.001, h, h, 0.001]));
+    skin(band(-0.035, 0.035, 0.009));
+    const frame = v.hideInCockpit[v.hideInCockpit.length - 1] as THREE.Mesh;
+    frame.geometry.dispose();
+    frame.geometry = join([band(-0.05, -0.034, 0.005), band(0.034, 0.05, 0.005)]);
+  }
+  addPilot(v, new THREE.Vector3(0, 1.2, -4.41), 0.3, { style: 'us', stick: 'center', martinBaker: true, own: true });
+  buildCockpit18(v);
+
+  // --- the wing: leading-edge flaps on both sides of the dog-tooth, flaps, and ailerons on the panels that fold
   const panels = wingPanels(
     WING,
     [
-      { x0: 2.05, x1: FOLD - 0.01, hinge: (x) => wle(x) + 0.12 * (wte(x) - wle(x)) + 0.08, kind: 'lef', maxDeg: 25, leading: true },
-      { x0: FOLD + 0.02, x1: 6.33, hinge: (x) => wle(x) + 0.12 * (wte(x) - wle(x)) + 0.08, kind: 'lef', maxDeg: 25, leading: true },
-      { x0: 1.5, x1: FOLD - 0.1, hinge: (x) => wte(x) - 0.95, kind: 'flap', maxDeg: 40 },
-      { x0: FOLD + 0.08, x1: 6.3, hinge: (x) => wte(x) - 0.62, kind: 'aileron', maxDeg: 25 },
+      { x0: 1.08, x1: 1.89, hinge: () => JOIN_Z + 0.02, kind: 'lef', maxDeg: 0, leading: true }, // (the root's front lies inside the extension: left out below)
+      { x0: 1.89, x1: FOLD - 0.012, hinge: lefHinge, kind: 'lef', maxDeg: 20, leading: true },
+      { x0: FOLD + 0.012, x1: 6.17, hinge: lefHinge, kind: 'lef', maxDeg: 20, leading: true },
+      { x0: 1.27, x1: 4.385, hinge: flapHinge, kind: 'flap', maxDeg: 30 },
+      { x0: 4.4, x1: 6.33, hinge: flapHinge, kind: 'aileron', maxDeg: 25 },
     ],
-    { chordPts: 32, thickPos: 0.4 },
+    { chordPts: 34, thickPos: 0.36, droop: DROOP, droopChord: 0.15, washDrop: (x) => -RISE(x), tip: 'flat' },
   );
-  skin(both(panels.fixed));
-  for (const cs of panels.moving) {
-    for (const side of [1, -1] as const) {
-      const g = stamp(side > 0 ? cs.geo.clone() : mirror(cs.geo));
-      const a = cs.axis.clone();
-      if (side < 0) a.x = -a.x;
-      if (cs.kind === 'lef') a.negate(); // (the leading-edge flaps droop; about the shared axis they would swing up)
-      v.addSurface(g, paint, new THREE.Vector3(cs.hinge.x * side, cs.hinge.y, cs.hinge.z), side > 0 ? a : a.negate(), cs.kind, side, cs.maxDeg);
+  const fixed = uncapped(panels.fixed);
+  skin(fixed);
+  skin(mirror(fixed));
+  for (const kind of ['lef', 'flap', 'aileron'] as const) {
+    // (wingPanels cuts a surface wherever another one begins: put it together again)
+    const all = panels.moving.filter((m) => m.kind === kind && m.maxDeg > 0);
+    for (const run of kind === 'lef' ? [all.filter((m) => m.hinge.x < FOLD), all.filter((m) => m.hinge.x >= FOLD)] : [all]) {
+      const geo = join([creased(join(run.map((m) => m.geo))), ...(kind === 'lef' ? [] : flapBrackets(kind))].map((g) => strip(g))), h = run[0].hinge, a0 = run[0].axis;
+      for (const side of [1, -1] as const) {
+        const g = stamp(side > 0 ? geo.clone() : mirror(geo)), a = a0.clone();
+        if (side < 0) a.x = -a.x;
+        if (kind === 'lef') a.negate(); // (the leading-edge flaps droop; about the shared axis they would swing up)
+        v.addSurface(g, paint, new THREE.Vector3(h.x * side, h.y, h.z), side > 0 ? a : a.negate(), kind, side, run[0].maxDeg);
+      }
     }
   }
-  // wingtip launch rails (always fitted)
-  const tipRail = join([roundBox(0.16, 0.13, 2.9, 0.035)]);
-  tipRail.translate(6.46, WING_Y(6.46), 2.6);
-  skin(both(tipRail));
 
-  // --- stabilators
-  const stab = wing({ sections: STAB, chordPts: 26, spanSub: 7, tip: 'round', thickPos: 0.42 });
-  for (const side of [1, -1] as const) {
-    const g = stamp(side > 0 ? stab.clone() : mirror(stab));
-    v.addSurface(g, paint, new THREE.Vector3(1.2 * side, -0.06, STAB_PIVOT_Z), new THREE.Vector3(1, 0, 0), 'stab', side, 24);
-  }
+  // --- the tailplanes, all-moving
+  const stab = wing({ sections: STAB, chordPts: 28, spanSub: 7, tip: 'round', thickPos: 0.42, droop: STAB_DROOP, droopChord: 0.3, washDrop: (x) => -STAB_RISE(x) });
+  for (const side of [1, -1] as const) v.addSurface(stamp(side > 0 ? stab.clone() : mirror(stab)), paint, new THREE.Vector3(STAB_PIVOT.x * side, STAB_PIVOT.y, STAB_PIVOT.z), new THREE.Vector3(1, 0, 0), 'stab', side, 24);
 
-  // --- canted fins
+  // --- the fins
+  const fins: Fin18[] = [];
   for (const side of [1, -1] as const) {
-    const m = finMatrix(FIN_ROOT.x * side, FIN_ROOT.y, FIN_ROOT.cant, side);
-    const f = finPanels(FIN, RUDDER, m, { chordPts: 28 });
+    const m = finMatrix(FIN_ROOT.x * side, FIN_ROOT.y, FIN_ROOT.cant, side), f = finPanels(FIN, RUDDER, m, { chordPts: 30, thickPos: 0.42, sink: 0.35 });
     skin(f.fixed);
-    v.addSurface(stamp(f.rudder.geo), paint, f.rudder.hinge, f.rudder.axis, 'rudder', side, 28);
-    const top = new THREE.Vector3(2.88, 0, 0).applyMatrix4(m);
-    v.addNavLight(new THREE.Vector3(top.x, top.y, 7.0), 'formation');
-    // the antenna and fuel-dump fairings on the trailing edge of each fin tip
-    for (const [h, len] of [[2.82, 0.62], [2.64, 0.52], [2.46, 0.44]] as const) {
-      const pod = lathe([[0.004, -len * 0.55], [0.04, -len * 0.3], [0.045, len * 0.25], [0.03, len * 0.5], [0.012, len * 0.55]], 10, 0, 0);
-      const at = new THREE.Vector3(h, 0, 0).applyMatrix4(m);
-      pod.translate(at.x, at.y, 7.25 + h * 0.207);
-      skin(pod);
-    }
+    fins.push({ g: f.fixed, m, side, h: fh });
+    v.addSurface(stamp(f.rudder.geo), paint, f.rudder.hinge, f.rudder.axis, 'rudder', side, 30);
   }
 
-  // --- engines, tail hook
+  // --- engines
   for (const sx of [-1, 1]) {
-    const nz = nozzleFA18({ cx: 0.56 * sx, cy: 0.03, z0: 7.85, z1: 8.5, r0: 0.49, r1: 0.38, floor: 7.92 });
+    // (z0: the petals' hinges; the engines point a little inward, so the exits stand 2 cm closer together)
+    const nz = nozzleFA18({ cx: NOZ.x * sx, cy: NOZ.y, z0: 7.5755, z1: 8.2095, r0: 0.4435, r1: 0.321 });
     const nzOut = v.addMesh(nz.outer, nz.mat);
     const nzIn = v.addMesh(nz.inner, pm.nozzleIn);
     nzIn.userData.detail = true;
     v.morphNozzle(nzOut, nzIn);
-    v.nozzles.push({ pos: new THREE.Vector3(0.56 * sx, 0.03, 8.42), radius: 0.36, depth: 0.5, area: nz.area });
+    v.nozzles.push({ pos: new THREE.Vector3((NOZ.x - 0.021) * sx, NOZ.y, 8.17), radius: 0.29, depth: 2.04, area: nz.area, swing: 0.5, servo: 2, softRoot: true });
   }
   v.buildFlames(5.4);
-  const hook = join([lathe([[0.04, 5.9], [0.05, 6.1], [0.05, 8.1], [0.03, 8.4]], 10, 0, -0.33)]);
-  v.addMesh(hook, pm.darkMetal);
 
-  // --- LEX spoilers (the Super Hornet's speedbrakes)
-  const spoilers: THREE.BufferGeometry[] = [];
-  for (const sx of [-1, 1]) {
-    const g = roundBox(0.42, 0.025, 0.85, 0.008);
-    g.rotateX(0.05);
-    g.translate(1.25 * sx, 0.605, -1.65);
-    spoilers.push(stamp(g));
-  }
-  const sp = v.addSurface(join(spoilers), paint, new THREE.Vector3(0, 0.625, -2.08), new THREE.Vector3(1, 0, 0), 'rudder', 0, 0);
-  v.surfaces.splice(v.surfaces.indexOf(sp), 1);
-  v.speedbrake = { pivot: sp.pivot, axis: new THREE.Vector3(-1, 0, 0), maxDeg: 60 };
-
-  // --- gun, probes, antennas, lights
-  // the retractable refuelling probe lives under a hump on the right of the nose
-  skin(lathe([[0.004, -6.75], [0.05, -6.55], [0.065, -6.15], [0.06, -5.8], [0.004, -5.6]], 14, 0.27, 0.6));
-  const gun = new THREE.Mesh(new THREE.CircleGeometry(0.03, 10), pm.darkMetal);
-  gun.position.set(0, 0.7, -6.45);
-  gun.rotation.x = -1.2;
-  v.body.add(gun);
-  v.addMesh(join([
-    probe(new THREE.Vector3(0.42, 0.1, -7.9), 0.3, 0.011, new THREE.Vector3(0.15, 0, -1).normalize()),
-    probe(new THREE.Vector3(-0.42, 0.1, -7.9), 0.3, 0.011, new THREE.Vector3(-0.15, 0, -1).normalize()),
-  ]), pm.antenna);
-  v.addMesh(join([
-    blade(new THREE.Vector3(0, 1.1, 0.3), 0.22, 0.3),
-    blade(new THREE.Vector3(0, 0.95, 2.4), 0.16, 0.24),
-    blade(new THREE.Vector3(0, -0.46, -1.2), 0.2, 0.3, new THREE.Vector3(0, -1, 0)),
-  ]), pm.antenna);
-  v.addMesh(join([
-    formationStrip(new THREE.Vector3(0.458, 0.12, -5.0), new THREE.Vector3(1, 0.1, 0), new THREE.Vector3(0, 0, 1), 0.45, 0.035),
-    formationStrip(new THREE.Vector3(-0.458, 0.12, -5.0), new THREE.Vector3(-1, 0.1, 0), new THREE.Vector3(0, 0, 1), 0.45, 0.035),
-    formationStrip(new THREE.Vector3(1.185, -0.2, 4.2), new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 0, 1), 0.5, 0.035),
-    formationStrip(new THREE.Vector3(-1.185, -0.2, 4.2), new THREE.Vector3(-1, 0, 0), new THREE.Vector3(0, 0, 1), 0.5, 0.035),
-  ]), pm.formation, v.body, false);
-  v.addNavLight(new THREE.Vector3(-6.5, 0.17, 1.4), 'red');
-  v.addNavLight(new THREE.Vector3(6.5, 0.17, 1.4), 'green');
-  v.addNavLight(new THREE.Vector3(0, 0.92, 3.2), 'strobe');
-  v.addNavLight(new THREE.Vector3(0, -0.5, 1.2), 'strobe');
-
-  // --- landing gear: twin-wheel nose leg with launch bar, trailing-arm mains
+  // --- landing gear
+  const { gear } = SPECS.FA18EF, pin = (p: readonly [number, number, number]) => new THREE.Vector3(...p);
   buildGearSet(v, {
-    nose: { top: new THREE.Vector3(0, -0.4, -3.6), axle: new THREE.Vector3(0, -1.95 + 0.28, -3.9), r: 0.28, w: 0.17, twin: true, retract: 'forward', launchBar: true, well: { w: 0.5, dy: -0.04 } },
-    mains: { top: new THREE.Vector3(0.75, -0.7, 2.9), axle: new THREE.Vector3(1.58, -1.95 + 0.44, 2.4), r: 0.44, w: 0.27, retract: 'aft', outboard: 0, trailing: true, well: { w: 0.7, dx: 0.05, dy: -0.09 } },
+    nose: { top: pin(PINS.nose), axle: new THREE.Vector3(0, -gear.height + 0.28, gear.nose), r: 0.28, w: 0.17, twin: true, retract: 'forward', doors: false },
+    mains: { top: pin(PINS.main), axle: new THREE.Vector3(gear.track, -gear.height + 0.38, gear.main), r: 0.38, w: 0.305, retract: 'aft', outboard: 0, trailing: true, doors: false },
     doorColor: '#a9afb3',
   });
+  buildGear18(v, paint);
+
+  // --- the speedbrakes in the extensions, and all the small parts
+  buildBrakes18(v, hull, paint);
+  buildDetails18(v, skin, fins, duct);
+}
+
+/** the body's end wall round the two nozzles: the engines' long tubes show through it */
+function stern(): THREE.BufferGeometry {
+  const s = new THREE.Shape(bodyRing(END_Z).map(([x, y]) => new THREE.Vector2(x, y)));
+  for (const k of [-1, 1]) s.holes.push(new THREE.Path().absarc(NOZ.x * k, NOZ.y, 0.41, 0, Math.PI * 2, true) as THREE.Path);
+  return new THREE.ShapeGeometry(s, 24).translate(0, 0, END_Z);
+}
+
+/** the wing without the end walls inside it: wingPanels closes every stretch of it, and where two of them meet the hidden walls bend the light along the joint */
+function uncapped(g: THREE.BufferGeometry): THREE.BufferGeometry {
+  const src = g.index ? g.toNonIndexed() : g, p = src.getAttribute('position'), pos: number[] = [], same = (a: number, b: number) => Math.abs(a - b) < 1e-5;
+  for (let i = 0; i < p.count; i += 3) {
+    const x = p.getX(i), z = (p.getZ(i) + p.getZ(i + 1) + p.getZ(i + 2)) / 3;
+    if (same(x, p.getX(i + 1)) && same(x, p.getX(i + 2)) && x > 1.1 && x < 6.35 && z > Math.max(JOIN_Z, x > 1.8 ? lefHinge(x) : 0) - 0.05 && z < flapHinge(x) + 0.02) continue;
+    for (let j = i; j < i + 3; j++) pos.push(p.getX(j), p.getY(j), p.getZ(j));
+  }
+  const out = new THREE.BufferGeometry();
+  out.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  out.setIndex(Array.from({ length: pos.length / 3 }, (_, i) => i));
+  return creased(out);
+}
+
+/** the gap-filler between the body, the extension and the right intake: rings of its closed outline, straight from corner to corner */
+function wedgeMesh(): THREE.BufferGeometry {
+  const zs = [wedge.z0, -0.84, -0.81, -0.76, -0.71, -0.61, -0.51, -0.41, -0.31, -0.21, -0.11, -0.01, 0.09, 0.19, 0.29, 0.39, 0.49, wedge.z1];
+  return skinRings(zs.map((z) => ring(wedge.at(z), [2, 3, 1, 2, 2, 4]).map(([x, y]): P3 => [x, y, z])), true, true, false);
+}
+
+/** the engine's face at the end of the duct: a round nose, the fixed vanes that stand out from it to the duct, and the fan's own blades dark behind them */
+function engineFace(): THREE.BufferGeometry {
+  const r = FAN.r, paint = (g: THREE.BufferGeometry, k: number) => colorize(strip(g), (_p, c) => c.setRGB(k, k, k * 1.03));
+  const g = [
+    paint(lathe([[0.001, -0.2], [0.03, -0.192], [0.058, -0.165], [0.077, -0.12], [0.085, -0.06], [0.085, 0]], 24), 0.12),
+    paint(new THREE.RingGeometry(0.08, r + 0.01, 40).rotateY(Math.PI).translate(0, 0, -0.004), 0.004),
+  ];
+  for (const [n, thick, deep, turn, at, k] of [[28, 0.004, 0.06, 0.75, -0.03, 0.03], [17, 0.007, 0.06, 0, -0.1, 0.08]]) for (let i = 0; i < n; i++) {
+    g.push(paint(new THREE.BoxGeometry(r - 0.08, thick, deep).rotateX(turn).translate(0.08 + (r - 0.08) / 2, 0, at).rotateZ((i / n) * Math.PI * 2), k));
+  }
+  return join(g).translate(FAN.cx, FAN.cy, FAN.z);
 }
