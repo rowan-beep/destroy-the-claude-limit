@@ -715,3 +715,32 @@ test("F-16C: the doors' actuators and hinges, as on the model, stay on the door 
   }
   assert.ok(seen > 15, 'the doors were seen open');
 });
+
+test('F-16C: the engine face sits deep in the jet pipe, as in the F-15EX, with nothing else standing in the pipe', async () => {
+  const { v, tris } = await build();
+  const inner = v.nozzleMorphs[1].mesh, own = new Set<THREE.Object3D>(v.nozzleMorphs.map((n) => n.mesh));
+  for (const f of v.flames) { own.add(f.glow); f.layers.forEach((l) => own.add(l.mesh)); }
+  // from the exit (6.69 m back) to the flame holder's ring, 0.37 m out: over two metres in, a metre ahead of the petals' hinges
+  const ring = tris((m) => m === inner).flat().filter((p) => { const r = Math.hypot(p.x, p.y - 0.01); return p.z < 5.4 && r > 0.34 && r < 0.38; });
+  const back = Math.max(...ring.map((p) => p.z));
+  assert.ok(back < 4.8 && back > 4.5, `the flame holder stands ${back.toFixed(2)} m back`);
+  // the pipe is clear from there to the petals' tips
+  const p = new THREE.Vector3();
+  for (const [a, b, c] of tris((m) => !own.has(m))) {
+    if (Math.max(a.z, b.z, c.z) < 4.45 || Math.min(a.z, b.z, c.z) > 6.6 || Math.min(a.y, b.y, c.y) > 0.52 || Math.max(a.y, b.y, c.y) < -0.5 || Math.min(a.x, b.x, c.x) > 0.5 || Math.max(a.x, b.x, c.x) < -0.5) continue;
+    const n = Math.min(40, Math.ceil(Math.max(a.distanceTo(b), b.distanceTo(c), c.distanceTo(a)) / 0.02));
+    for (let i = 0; i <= n; i++) for (let j = 0; i + j <= n; j++) {
+      p.set(0, 0, 0).addScaledVector(a, i / n).addScaledVector(b, j / n).addScaledVector(c, 1 - (i + j) / n);
+      assert.ok(p.z < 4.45 || p.z > 6.6 || Math.hypot(p.x, p.y - 0.01) > 0.5, `a part stands in the jet pipe at ${p.toArray().map((q) => q.toFixed(2)).join(', ')}`);
+    }
+  }
+  // far off, where the pipe is not drawn, a dark closed sleeve still ends the view in, from the petals' hinges on
+  const lining = tris((m) => !own.has(m) && (m.material as THREE.MeshStandardMaterial).side === THREE.DoubleSide && m.material !== v.paintMat && !m.userData.detail).flat().filter((q) => { const r = Math.hypot(q.x, q.y - 0.01); return q.z > 4.4 && q.z < 6 && r > 0.505 && r < 0.555; });
+  assert.ok(Math.min(...lining.map((q) => q.z)) < 4.44 && Math.max(...lining.map((q) => q.z)) > 5.88, 'the engine bay\'s lining does not reach from the engine to the petals');
+  const ray = new THREE.Ray(new THREE.Vector3(), new THREE.Vector3(0, 0, -1)), h = new THREE.Vector3();
+  const rest = tris((m) => !own.has(m) && !m.userData.detail).filter((q) => Math.min(...q.map((s) => s.z)) > 4.3 && Math.max(...q.map((s) => s.z)) < 6);
+  for (let a = 0.03; a < 6.28; a += 0.3) for (const r of [0.05, 0.3, 0.45, 0.53, 0.56]) {
+    ray.origin.set(Math.cos(a) * r, 0.01 + Math.sin(a) * r, 8);
+    assert.ok(rest.some(([q, s, u]) => ray.intersectTriangle(q, s, u, false, h)), `daylight through the engine bay at ${a.toFixed(1)} rad, ${r} m out`);
+  }
+});

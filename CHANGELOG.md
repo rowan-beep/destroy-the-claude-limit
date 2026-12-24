@@ -3,6 +3,13 @@
 Every update gets a version number and notes here. The game shows the same
 notes under **NOTES** in the menu.
 
+## v7.31.2 (2026-12-24)
+
+### Air Combat: F-16C exhaust
+
+- **Fixed: F-16C: engine too far out**
+  - The flame holder and the engine's middle no longer stick out between the nozzle petals: they sit deep inside the exhaust, at the end of a long dark pipe, and the afterburner's glow reaches down it.
+
 ## v7.31.1 (2026-12-24)
 
 ### Air Combat: Super Hornet see-through gaps

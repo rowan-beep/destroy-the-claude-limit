@@ -39,6 +39,16 @@ const note = (h: string, ...d: string[]): Note => ({ h, d });
 
 export const RELEASES: Release[] = [
   {
+    version: '7.31.2',
+    date: '2026-12-24',
+    air: {
+      title: 'F-16C exhaust',
+      notes: [
+        fixed('F-16C: engine too far out', 'The flame holder and the engine\'s middle no longer stick out between the nozzle petals: they sit deep inside the exhaust, at the end of a long dark pipe, and the afterburner\'s glow reaches down it.'),
+      ],
+    },
+  },
+  {
     version: '7.31.1',
     date: '2026-12-24',
     air: {

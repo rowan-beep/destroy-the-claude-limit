@@ -306,7 +306,7 @@ export function buildF16(v: AirframeVisual): void {
   // and from behind the intake on the whole body down to the trunk's floor
   const hull = creased(join([
     loftProfile({ stations: mergeStations(stations(-7.392, -5.4, 34, 0.6, 0), stations(-5.4, JOIN_Z, 62), [-4.6, -4.5, -2.78, -2.7]), profile: foreBody, sub: BODY_SUB, capStart: true }),
-    loftProfile({ stations: mergeStations(stations(JOIN_Z, 2.17, 46), stations(2.19, 5.32, 40), stations(5.325, 5.95, 12)), profile: aftBody, sub: BODY_SUB, capEnd: true }),
+    loftProfile({ stations: mergeStations(stations(JOIN_Z, 2.17, 46), stations(2.19, 5.32, 40), stations(5.325, 5.95, 12)), profile: aftBody, sub: BODY_SUB }),
   ]));
   skin(hull);
   v.fuselageSections = sectionsFromProfile(BODY, -7.2, 5.85, 40);
@@ -519,7 +519,7 @@ export function buildF16(v: AirframeVisual): void {
   }
 
   // --- fin with rudder; ventral fins canted out
-  const f = finPanels(FIN, RUDDER, finMatrix(0, 0.6, 0, 1), { chordPts: 30 });
+  const f = finPanels(FIN, RUDDER, finMatrix(0, 0.6, 0, 1), { chordPts: 30, sink: 0 }); // (its foot, 0.6 m up, is inside the housing already: any deeper it would stand in the jet pipe)
   {
     // (the panel over the housing is shaded as one flat side down to its foot, not turned under at its cut edge)
     const p = f.fixed.getAttribute('position'), n = f.fixed.getAttribute('normal');
@@ -571,7 +571,7 @@ export function buildF16(v: AirframeVisual): void {
     capStart: true,
     capEnd: true,
   });
-  skin(slab(1.36, 5.33, 44, () => 0.5));
+  skin(slab(1.36, 5.33, 44, (z) => 0.5 + 0.07 * sstep(3.9, 4.3, z))); // (its hidden foot stays clear of the jet pipe)
   skin(slab(5.15, 6.2, 14, (z) => 0.755 - sstep(5.33, 6.0, z) * 0.06));
   skin(slab(5.6, 6.312, 8, () => 0.945));
   // the tail light under the step, a short tube with a glass end
@@ -585,13 +585,36 @@ export function buildF16(v: AirframeVisual): void {
 
   // --- the F110-GE-129 and its nozzle: the same engine as the F-15EX's, so the very same nozzle (nozzles.ts,
   // nozzleF15EX: built from the animated 3D model's, in metres). Its petals end 6.69 m back: the model has them 8 cm further, a side-on photograph of 92-0893 2 cm less
-  const nz = nozzleF15EX({ cx: 0, cy: NOZ_Y, z0: 5.74, z1: 6.69, r0: 0.576, r1: 0.455, floor: 5.98 });
+  const nz = nozzleF15EX({ cx: 0, cy: NOZ_Y, z0: 5.74, z1: 6.69, r0: 0.576, r1: 0.455, floor: 4.44 });
   const nzOut = v.addMesh(nz.outer, nz.mat);
   const nzIn = v.addMesh(nz.inner, pm.nozzleIn);
   nzIn.userData.detail = true;
   v.morphNozzle(nzOut, nzIn);
-  v.nozzles.push({ pos: new THREE.Vector3(0, NOZ_Y, 6.64), radius: 0.43, depth: 0.6, area: nz.area, swing: 0.5 });
+  v.nozzles.push({ pos: new THREE.Vector3(0, NOZ_Y, 6.64), radius: 0.43, depth: 2.2, area: nz.area, swing: 0.5 });
   v.buildFlames(6.16);
+
+  // round the nozzle's pipe, the engine bay's dark lining: a wall from the pipe out to the body's skin, and a closed sleeve just
+  // outside the pipe and the nozzle's root. No sky shows past the petals or, far off, where the pipe itself is not drawn
+  {
+    const zw = 5.503, r = 0.5165;
+    const edge = BODY(zw), ring = [...edge, ...edge.slice().reverse().map(([x, y]) => [-x, y] as P2)];
+    const pos: number[] = [];
+    const tri = (...p: [number, number, number][]) => p.forEach((q) => pos.push(...q));
+    const on = (x: number, y: number): [number, number, number] => { const l = Math.hypot(x, y - NOZ_Y); return [(x / l) * r, NOZ_Y + ((y - NOZ_Y) / l) * r, zw]; };
+    for (let i = 0; i < ring.length; i++) {
+      const [a, b] = [ring[i], ring[(i + 1) % ring.length]];
+      if (Math.hypot(a[0] - b[0], a[1] - b[1]) < 1e-5) continue;
+      tri([a[0], a[1], zw], [b[0], b[1], zw], on(b[0], b[1]));
+      tri([a[0], a[1], zw], on(b[0], b[1]), on(a[0], a[1]));
+    }
+    const wall = new THREE.BufferGeometry();
+    wall.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    wall.computeVertexNormals();
+    const sleeve = strip(lathe([[0.001, 4.432], [r, 4.432], [r, zw]], 48, 0, NOZ_Y));
+    const root = strip(lathe([[0.55, zw], [0.549, 5.86], [0.541, 5.9]], 48, 0, NOZ_Y)); // on to the petals' hinges
+    const dark = new THREE.MeshStandardMaterial({ color: 0x0c0c0d, roughness: 0.95, metalness: 0, side: THREE.DoubleSide });
+    v.addMesh(join([strip(wall), sleeve, root]), dark);
+  }
 
   // the dark ring of heat-stained metal where the body ends and the nozzle begins
   v.addMesh(loftProfile({
