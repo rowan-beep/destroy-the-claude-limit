@@ -3,6 +3,23 @@
 Every update gets a version number and notes here. The game shows the same
 notes under **NOTES** in the menu.
 
+## v7.33.0 (2026-12-25)
+
+### Air Combat: The autopilot lands
+
+- **Improved: Auto-land goes straight in**
+  - It finds the quickest way to the runway from wherever you are. Four miles out and lined up, it lands and stops in about 70 seconds (it used to take six minutes: it flew ten miles away first).
+  - It uses either end of the runway, turns onto a short final and keeps its speed up until it really has to slow down.
+- **Fixed: No more going round and round**
+  - It no longer gives up on a good landing. At fields with hills on the approach, such as Broadford, it could go around for ever; now it lands the first time.
+  - Heavy jets no longer fly into hills or the sea on the way in.
+- **Improved: Carrier auto-land**
+  - It works out where the ship will be when it gets there, wind included, and flies straight to it: most landings take two minutes instead of five, and missed wires are rare.
+- **Fixed: Santa's sleigh lands itself**
+  - Auto-Fly can now steer the sleigh, and lands it on runways and carriers.
+- **Fixed: Short trips**
+  - It no longer climbs so high on a short trip that it cannot get down in time.
+
 ## v7.32.0 (2026-12-25)
 
 ### Air Combat: The Rafale rebuilt

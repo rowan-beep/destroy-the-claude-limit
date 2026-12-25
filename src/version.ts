@@ -39,6 +39,20 @@ const note = (h: string, ...d: string[]): Note => ({ h, d });
 
 export const RELEASES: Release[] = [
   {
+    version: '7.33.0',
+    date: '2026-12-25',
+    air: {
+      title: 'The autopilot lands',
+      notes: [
+        improved('Auto-land goes straight in', 'It finds the quickest way to the runway from wherever you are. Four miles out and lined up, it lands and stops in about 70 seconds (it used to take six minutes: it flew ten miles away first).', 'It uses either end of the runway, turns onto a short final and keeps its speed up until it really has to slow down.'),
+        fixed('No more going round and round', 'It no longer gives up on a good landing. At fields with hills on the approach, such as Broadford, it could go around for ever; now it lands the first time.', 'Heavy jets no longer fly into hills or the sea on the way in.'),
+        improved('Carrier auto-land', 'It works out where the ship will be when it gets there, wind included, and flies straight to it: most landings take two minutes instead of five, and missed wires are rare.'),
+        fixed('Santa\'s sleigh lands itself', 'Auto-Fly can now steer the sleigh, and lands it on runways and carriers.'),
+        fixed('Short trips', 'It no longer climbs so high on a short trip that it cannot get down in time.'),
+      ],
+    },
+  },
+  {
     version: '7.32.0',
     date: '2026-12-25',
     air: {
