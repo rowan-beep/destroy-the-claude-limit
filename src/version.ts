@@ -39,6 +39,16 @@ const note = (h: string, ...d: string[]): Note => ({ h, d });
 
 export const RELEASES: Release[] = [
   {
+    version: '7.33.1',
+    date: '2026-12-25',
+    air: {
+      title: 'Flaps',
+      notes: [
+        fixed('No more spike between the flaps', 'A thin strip of wing no longer sticks out between the flap and the aileron on the F-15EX, F/A-18E, F-22, Gripen, J-20, MiG-31, Su-35, Su-57, Typhoon and Rafale.'),
+      ],
+    },
+  },
+  {
     version: '7.33.0',
     date: '2026-12-25',
     air: {

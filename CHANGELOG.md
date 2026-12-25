@@ -3,6 +3,13 @@
 Every update gets a version number and notes here. The game shows the same
 notes under **NOTES** in the menu.
 
+## v7.33.1 (2026-12-25)
+
+### Air Combat: Flaps
+
+- **Fixed: No more spike between the flaps**
+  - A thin strip of wing no longer sticks out between the flap and the aileron on the F-15EX, F/A-18E, F-22, Gripen, J-20, MiG-31, Su-35, Su-57, Typhoon and Rafale.
+
 ## v7.33.0 (2026-12-25)
 
 ### Air Combat: The autopilot lands

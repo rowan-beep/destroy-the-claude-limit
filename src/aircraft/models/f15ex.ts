@@ -835,8 +835,8 @@ const WING: WingStation[] = [
   wingSt(WING_TIP.x, WING_TIP.le, WING_TIP.rake),
 ];
 // (the flap starts at the boom's outer wall, x 2.05, which runs straight from z 3.4 to the stab)
-const FLAP = { x0: 2.05, x1: WING_KINK - 0.01, hinge: (_x: number) => 4.555 };
-const AIL = { x0: WING_KINK + 0.01, x1: WING_CAP, hinge: (x: number) => 4.555 + (x - WING_KINK) * 0.38 };
+const FLAP = { x0: 2.05, x1: WING_KINK, hinge: (_x: number) => 4.555 };
+const AIL = { x0: WING_KINK, x1: WING_CAP, hinge: (x: number) => 4.555 + (x - WING_KINK) * 0.38 };
 const STAB_Y = -0.09;
 const STAB: WingStation[] = [
   // the inboard leading edge at 49 deg from the boom to the dogtooth 2.7 m out, where a notch steps forward
@@ -1883,13 +1883,13 @@ export function buildF15EX(v: AirframeVisual): void {
   ], { ...WING_OPT, tip: 'flat' });
   // ahead of the hinges the wing is one unbroken skin from root to cap: built in one piece, not from the panels
   // (their end caps met at the flap's root and at the kink and drew a dark line from the leading edge back).
-  // Behind the hinge line only what doesn't move: beside the boom, and the sliver between flap and aileron
+  // Behind the hinge line only what doesn't move: beside the boom. (Flap and aileron meet at the kink: a sliver of wing left between
+  // them would stand out like a spike when they part)
   const hingeZ = (x: number) => (x < WING_KINK ? FLAP.hinge(x) : AIL.hinge(x));
   const fixedAft = (sections: WingStation[]) => wing({ ...WING_OPT, sections, front: hingeZ, root: 'flat', tip: 'flat' });
   const wingSkin = join([
     wing({ ...WING_OPT, sections: [...WING.filter((s) => s.x < WING_CAP), wingSt(WING_CAP)], back: hingeZ, root: 'flat', tip: 'flat' }),
     fixedAft([...WING.filter((s) => s.x < FLAP.x0), wingSt(FLAP.x0, stationAt(WING, FLAP.x0).le)]),
-    fixedAft([wingSt(FLAP.x1), wingSt(WING_KINK), wingSt(AIL.x0)]),
   ]);
   skin(both(wingSkin));
   const tipCap = wing({ ...WING_OPT, sections: [wingSt(WING_CAP), wingSt(WING_TIP.cornerX), wingSt(WING_TIP.x)], back: wingRake, backRound: true, tip: 'round', root: 'flat', spanSub: 10 });

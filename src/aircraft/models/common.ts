@@ -59,8 +59,25 @@ export function takeMainWing(): WingStation[] {
   return w;
 }
 
+/** the widest gap (m) between two neighbouring flaps that is only the split between them, not a piece of wing */
+const SPLIT_GAP = 0.12;
+/**
+ * Two flaps side by side meet in the middle of a narrow gap between them. Left open, the gap would be filled with a sliver of fixed
+ * wing as long as the flaps, which stands out like a spike when they part.
+ */
+function closeSplits(cuts: CutDef[]): CutDef[] {
+  const out = cuts.map((c) => ({ ...c }));
+  for (const a of out)
+    for (const b of out) {
+      if (!a.leading !== !b.leading || b.x0 <= a.x1 || b.x0 - a.x1 > SPLIT_GAP) continue;
+      a.x1 = b.x0 = (a.x1 + b.x0) / 2;
+    }
+  return out;
+}
+
 /** Split a right wing into fixed panels and hinged control surfaces (right side only). */
-export function wingPanels(secs: WingStation[], cuts: CutDef[], opt: Partial<WingSpec> = {}): { fixed: THREE.BufferGeometry; moving: MovingPart[] } {
+export function wingPanels(secs: WingStation[], cutDefs: CutDef[], opt: Partial<WingSpec> = {}): { fixed: THREE.BufferGeometry; moving: MovingPart[] } {
+  const cuts = closeSplits(cutDefs);
   const tip = (w: WingStation[]) => Math.max(0, ...w.map((s) => s.x));
   if (tip(secs) > tip(mainWing)) mainWing = secs.map((s) => ({ ...s }));
   const xs = new Set<number>([secs[0].x, secs[secs.length - 1].x]);
