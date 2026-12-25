@@ -191,7 +191,7 @@ export type Face = (z: number, a: number) => { p: THREE.Vector3; n: THREE.Vector
 export function press(face: Face, outline: P2[], holes: P2[][], h: number, base = 0): THREE.BufferGeometry {
   const s = new THREE.Shape(outline.map(([a, b]) => new THREE.Vector2(a, b)));
   for (const q of holes) s.holes.push(new THREE.Path(q.map(([a, b]) => new THREE.Vector2(a, b))));
-  const g = new THREE.ExtrudeGeometry(s, { depth: h, bevelEnabled: false }).toNonIndexed(), q = g.attributes.position;
+  const g = new THREE.ExtrudeGeometry(s, { depth: h, bevelEnabled: false }), q = g.attributes.position;
   // (cut fine enough to follow the door's curve)
   let tris: THREE.Vector3[][] = [];
   for (let i = 0; i < q.count; i += 3) tris.push([0, 1, 2].map((k) => V(q.getX(i + k), q.getY(i + k), q.getZ(i + k))));

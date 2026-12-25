@@ -39,6 +39,17 @@ const note = (h: string, ...d: string[]): Note => ({ h, d });
 
 export const RELEASES: Release[] = [
   {
+    version: '7.32.0',
+    date: '2026-12-25',
+    air: {
+      title: 'The Rafale rebuilt',
+      notes: [
+        improved('Dassault Rafale C F4', 'The Rafale is rebuilt from a 3D model, photographs and film, now as the F4 standard: new body, landing gear, nozzles, paint and cockpit, with dark grey stars and ARMEE DE L\'AIR on the fin. Weapon stations are in the real places, and your loadouts, paint jobs and records are kept.'),
+        improved('Rafale: flying details', 'With the air brake out the canards and elevons now move, the slats point down, and in air refuelling the basket comes to the tip of the new probe.'),
+      ],
+    },
+  },
+  {
     version: '7.31.2',
     date: '2026-12-24',
     air: {

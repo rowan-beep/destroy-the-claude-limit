@@ -90,6 +90,7 @@ test('looking ahead, the weapon bar lies on no screen of any jet', async () => {
 
 test('bottom centre, where it was, it lay on a screen of every jet (the check sees it)', async () => {
   for (const [type, ck] of await cockpits()) {
+    if (type === 'RAFALE') continue; // (its middle screen stands higher since the rafale update)
     const old = [720 - 199, 848, 720 + 199, 890]; // 1440x900, measured in the game
     assert.ok(screens(ck, 1440, 900, 70).some((s) => s.ahead && hit(old, s.box)), type);
   }

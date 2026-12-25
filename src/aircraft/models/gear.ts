@@ -796,7 +796,11 @@ const smooth = (e0: number, e1: number, x: number) => {
 
 /** After updateGear: a door cut from the skin is drawn shut and turned open, and it is the skin again once it is shut. */
 export function updateSkinDoors(gear: GearLeg[], gearPos: number): void {
-  const open = gearPos > 0.02 ? 1 - smooth(0.8, 1, 1 - gearPos) : 0; // (as doorK in updateGear)
+  const u = 1 - gearPos, open = gearPos > 0.02 ? 1 - smooth(0.8, 1, u) : 0; // (as doorK in updateGear)
+  // (the Rafale's long doors: open only while the legs pass, as cycK there)
+  const pass = gearPos > 0.02 ? (u < 0.5 ? smooth(0, 0.15, u) : 1 - smooth(0.83, 1, u)) : 0;
+  // (and its plates, open as far as their leg is still down: leadK there)
+  const down = gearPos > 0.02 ? 1 - smooth(0.14, 0.84, u) : 0;
   for (const g of gear) if (g.flush) {
     g.pivot.visible = true;
     if (g.along) {
@@ -804,9 +808,9 @@ export function updateSkinDoors(gear: GearLeg[], gearPos: number): void {
       const L = g.along.leg.pivot;
       if (gearPos > 0.02) _a.copy(g.along.at).applyQuaternion(L.quaternion).add(L.position).sub(g.pivot.position);
       g.pivot.quaternion.setFromAxisAngle(RIGHT, gearPos > 0.02 ? Math.min(0, Math.atan2(_a.y, -_a.z)) : 0);
-    } else g.pivot.quaternion.setFromAxisAngle(g.axis, -open * g.retractDeg * (Math.PI / 180));
+    } else g.pivot.quaternion.setFromAxisAngle(g.axis, -(g.cycle ? pass : g.follow ? down : open) * g.retractDeg * (Math.PI / 180));
     // (its rods too, as updateGear's were for the door's old turn)
-    for (const c of g.pivot.children) if (c.userData.rodTo) doorRod(c, g.pivot);
+    for (const c of g.pivot.children) if (c.userData.rodTo) doorRod(c, g.pivot, gear);
   }
 }
 

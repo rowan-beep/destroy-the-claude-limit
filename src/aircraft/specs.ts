@@ -76,6 +76,12 @@ export interface StationDef {
    * rides on the launcher's outer side, not under it (the F-16's tips).
    */
   attachX?: number;
+  /**
+   * A pylon that stands out from the body at a slant (the Rafale's, on the engines' lower corners): where its foot sits on the skin (m, body x, y).
+   * The pylon runs from there to the store at `pos`, and the store is turned about its own axis to face it. Both or neither.
+   */
+  footX?: number;
+  footY?: number;
   /** twin rack with a dual bomb rack (the Super Hornet's BRU-55): two bombs ride side by side, each at its own x, not one at the pylon centre */
   dual?: boolean;
   /**
@@ -785,12 +791,12 @@ const SU35: AircraftSpec = {
 // ---------------------------------------------------------------------------
 const RAFALE: AircraftSpec = {
   type: 'RAFALE',
-  name: 'Dassault Rafale C',
+  name: 'Dassault Rafale C F4',
   shortName: 'Rafale',
   role: 'Twin-engine canard-delta omnirole fighter',
   crew: 1,
   description:
-    'The lightest and most agile jet in the theater: a close-coupled canard delta that keeps its energy in the turn and flies happily at high angle of attack. Two Safran M88-2 engines, Mach 1.8, 50,000 ft, RBE2 AESA radar, OSF passive IRST and the SPECTRA self-protection suite. RBE2 radar reach 90 NM, combat range 2,000 NM with tanks. Carries its own Meteor ramjet missiles (about 92 NM reach and a 34 NM no-escape zone, the biggest in the theater) and MICA IR. 30 mm Nexter 30M791 cannon.',
+    'The lightest and most agile jet in the theater: a close-coupled canard delta that keeps its energy in the turn and flies happily at high angle of attack. Two Safran M88-2 engines, Mach 1.8, 50,000 ft, RBE2 AESA radar, OSF passive IRST and the SPECTRA self-protection suite. This is the F4 standard: larger side screens, the Scorpion helmet sight and an extra pair of MICA stations on the outer wings. RBE2 radar reach 90 NM, combat range 2,000 NM with tanks. Carries its own Meteor ramjet missiles (about 92 NM reach and a 34 NM no-escape zone, the biggest in the theater) and MICA IR. 30 mm Nexter 30M791 cannon.',
   lengthFt: 50.2,
   wingspanFt: 35.8,
   heightFt: 17.4,
@@ -847,48 +853,53 @@ const RAFALE: AircraftSpec = {
     muzzleVelocity: 1025,
     damage: 18,
     dispersionMil: 3.5,
-    port: [0.97, -0.18, -1.15],
+    port: [1.31, -0.227, -1.84],
   },
+  // (from the 3D model the player named: its wing pylon, its pod under the starboard intake, the wingtip
+  // rails' grooves. From photographs of loaded jets on omnirole-rafale.com (Dassault's, taken from below, and a Meteor being loaded): the rear body
+  // pylons, on the engines' lower corners outboard of the gear legs, slanting out, and the centre tank a metre ahead of the wing's.)
+  // ( The outermost wing station, 2 and 12, is the F4's extra one for a MICA: GUESS its place, halfway between the middle pylon and the tip.
+  // The two under the intakes are the targeting pod's place on the real jet, so the standard loads leave them empty)
   stations: [
-    { id: 1, label: 'LWT', pos: [-5.36, -0.5, 3.45], allowed: [MICA], mount: 'rail' },
-    { id: 2, label: 'LW OB', pos: [-4.25, -0.62, 3.0], allowed: [MICA, MTR], mount: 'pylon', hang: -0.4 },
-    { id: 3, label: 'LW MID', pos: [-3.15, -0.7, 2.55], allowed: [MTR, MICA, TANK, AASM], mount: 'pylon', hang: -0.41 },
-    { id: 4, label: 'LW IB', pos: [-2.1, -0.75, 2.05], allowed: [TANK, MTR, AASM], mount: 'pylon', hang: -0.42 },
-    { id: 5, label: 'L FUS-F', pos: [-0.72, -1.02, -0.9], allowed: [MTR, MICA], mount: 'pylon' },
-    { id: 6, label: 'L FUS-A', pos: [-0.72, -0.94, 2.6], allowed: [MTR, MICA], mount: 'pylon' },
-    { id: 7, label: 'CL', pos: [0, -1.2, 0.9], allowed: [TANK], mount: 'pylon' },
-    { id: 8, label: 'R FUS-A', pos: [0.72, -0.94, 2.6], allowed: [MTR, MICA], mount: 'pylon' },
-    { id: 9, label: 'R FUS-F', pos: [0.72, -1.02, -0.9], allowed: [MTR, MICA], mount: 'pylon' },
-    { id: 10, label: 'RW IB', pos: [2.1, -0.75, 2.05], allowed: [TANK, MTR, AASM], mount: 'pylon', hang: -0.42 },
-    { id: 11, label: 'RW MID', pos: [3.15, -0.7, 2.55], allowed: [MTR, MICA, TANK, AASM], mount: 'pylon', hang: -0.41 },
-    { id: 12, label: 'RW OB', pos: [4.25, -0.62, 3.0], allowed: [MICA, MTR], mount: 'pylon', hang: -0.4 },
-    { id: 13, label: 'RWT', pos: [5.36, -0.5, 3.45], allowed: [MICA], mount: 'rail' },
+    { id: 1, label: 'LWT', pos: [-5.05, -0.249, 2.8], allowed: [MICA], mount: 'rail', attachX: -5.17 },
+    { id: 2, label: 'LW OB', pos: [-4.25, -0.98, 2.6], allowed: [MICA, MTR], mount: 'pylon', hang: -0.27, attach: -0.4 },
+    { id: 3, label: 'LW MID', pos: [-3.2, -1.02, 1.55], allowed: [MTR, MICA, TANK, AASM], mount: 'pylon', hang: -0.23, attach: -0.41 },
+    { id: 4, label: 'LW IB', pos: [-2.1, -1.0, 0.9], allowed: [TANK, MTR, AASM], mount: 'pylon', hang: -0.2, attach: -0.39 },
+    { id: 5, label: 'L FUS-F', pos: [-1.07, -1.02, -1.89], allowed: [MTR, MICA], mount: 'pylon' },
+    { id: 6, label: 'L FUS-A', pos: [-1.34, -0.72, 1.9], allowed: [MTR, MICA], mount: 'pylon', footX: -1.13, footY: -0.455 },
+    { id: 7, label: 'CL', pos: [0, -1.2, -0.1], allowed: [TANK], mount: 'pylon' },
+    { id: 8, label: 'R FUS-A', pos: [1.34, -0.72, 1.9], allowed: [MTR, MICA], mount: 'pylon', footX: 1.13, footY: -0.455 },
+    { id: 9, label: 'R FUS-F', pos: [1.07, -1.02, -1.89], allowed: [MTR, MICA], mount: 'pylon' },
+    { id: 10, label: 'RW IB', pos: [2.1, -1.0, 0.9], allowed: [TANK, MTR, AASM], mount: 'pylon', hang: -0.2, attach: -0.39 },
+    { id: 11, label: 'RW MID', pos: [3.2, -1.02, 1.55], allowed: [MTR, MICA, TANK, AASM], mount: 'pylon', hang: -0.23, attach: -0.41 },
+    { id: 12, label: 'RW OB', pos: [4.25, -0.98, 2.6], allowed: [MICA, MTR], mount: 'pylon', hang: -0.27, attach: -0.4 },
+    { id: 13, label: 'RWT', pos: [5.05, -0.249, 2.8], allowed: [MICA], mount: 'rail', attachX: 5.17 },
   ],
   loadouts: [
     {
       id: 'rafale-aa',
       name: 'AIR SUPERIORITY — 4x METEOR, 4x MICA IR',
-      stores: { 1: MICA, 2: MICA, 5: MTR, 6: MTR, 8: MTR, 9: MTR, 12: MICA, 13: MICA },
+      stores: { 1: MICA, 2: MICA, 3: MTR, 6: MTR, 8: MTR, 11: MTR, 12: MICA, 13: MICA },
     },
     {
       id: 'rafale-strike',
       name: 'STRIKE — 4x AASM HAMMER, 2x METEOR, 4x MICA IR, CL TANK',
-      stores: { 1: MICA, 2: MICA, 12: MICA, 13: MICA, 3: AASM, 4: AASM, 10: AASM, 11: AASM, 5: MTR, 9: MTR, 7: TANK },
+      stores: { 1: MICA, 2: MICA, 12: MICA, 13: MICA, 3: AASM, 4: AASM, 10: AASM, 11: AASM, 6: MTR, 8: MTR, 7: TANK },
     },
     {
       id: 'rafale-cap',
       name: 'COMBAT AIR PATROL — 2x METEOR, 4x MICA IR, 3x TANKS',
-      stores: { 1: MICA, 2: MICA, 3: TANK, 5: MTR, 7: TANK, 9: MTR, 11: TANK, 12: MICA, 13: MICA },
+      stores: { 1: MICA, 2: MICA, 4: TANK, 6: MTR, 7: TANK, 8: MTR, 10: TANK, 12: MICA, 13: MICA },
     },
     {
       id: 'rafale-max',
       name: 'MAX AAM — 6x METEOR, 4x MICA IR',
-      stores: { 1: MICA, 2: MICA, 3: MTR, 5: MTR, 6: MTR, 8: MTR, 9: MTR, 11: MTR, 12: MICA, 13: MICA },
+      stores: { 1: MICA, 2: MICA, 3: MTR, 4: MTR, 6: MTR, 8: MTR, 10: MTR, 11: MTR, 12: MICA, 13: MICA },
     },
     {
       id: 'rafale-dog',
       name: 'DOGFIGHT — 2x METEOR, 6x MICA IR',
-      stores: { 1: MICA, 2: MICA, 3: MICA, 5: MTR, 9: MTR, 11: MICA, 12: MICA, 13: MICA },
+      stores: { 1: MICA, 2: MICA, 3: MICA, 6: MTR, 8: MTR, 11: MICA, 12: MICA, 13: MICA },
     },
   ],
   radar: { name: 'Thales RBE2 AESA', kind: 'AESA', rangeNm: 90, azLimitDeg: 70, elLimitDeg: 60, maxTracks: 40, frameTime: 1.1 },
@@ -899,7 +910,7 @@ const RAFALE: AircraftSpec = {
   flares: 32,
   rcs: 1.0,
   irSignature: 0.85,
-  gear: { nose: -4.05, main: 1.1, track: 1.35, height: 1.75 },
+  gear: { nose: -3.41, main: 1.355, track: 1.3425, height: 1.92 },
   hitRadius: 4.6,
   paint: { top: '#7b8388', bottom: '#949ca1', accent: '#4f575c' },
 };

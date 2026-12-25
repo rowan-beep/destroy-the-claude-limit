@@ -462,6 +462,8 @@ export interface PilotOptions {
   martinBaker: boolean;
   /** the jet builds its own headbox, rails and consoles (fa18Cockpit.ts): leave the plain ones out */
   own?: boolean;
+  /** the jet builds the whole seat itself (rafaleCockpit.ts) */
+  seatless?: boolean;
 }
 
 /**
@@ -489,7 +491,7 @@ export function addPilot(v: AirframeVisual, eye: THREE.Vector3, recline: number,
   const k36 = o.style === 'ru';
 
   // --- the ejection seat: ACES II, Martin-Baker Mk16 or Zvezda K-36 ------------------------
-  {
+  if (!o.seatless) {
     const seat: THREE.BufferGeometry[] = [];
     const cush: THREE.BufferGeometry[] = [];
     const fit: THREE.BufferGeometry[] = [];

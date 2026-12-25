@@ -11,7 +11,7 @@ import type { Aircraft } from '../aircraft';
 import type { WeaponBay, StoreType } from '../specs';
 import { airframeMaterials, Section } from './builder';
 import type { WingStation } from './kit';
-import { storeGeometry, pylonGeometry, shoulderGeometry, storeCenterY, storeCenterX, onShoulder, storeRadius, PYLON_DROP } from './stores';
+import { storeGeometry, pylonGeometry, shoulderGeometry, storeCenterY, storeCenterX, storeRoll, onShoulder, storeRadius, PYLON_DROP } from './stores';
 import { shinyStores } from './missiles';
 import { jetRacks, bayLauncher } from './racks';
 import { DEG } from '../../core/constants';
@@ -117,6 +117,8 @@ export interface GearLeg {
   flush?: boolean;
   /** with `flush`: a plate that lies along the leg's drag brace, from its own pivot forward to the point `at` of `leg` (its pivot's frame) */
   along?: { leg: GearLeg; at: THREE.Vector3 };
+  /** with `flush`: a plate this leg pulls along by a rod (Rafale): it shuts as the leg folds, not after it */
+  follow?: GearLeg;
   /** a wheel that turns as its leg folds, from `from` (0..1) of the swing on: `o` (the axle's end of the leg) about `axis` by `angle` (rad); without `o`, the leg's `twist` is what waits; `hide` goes out of sight for the last of it (what would come up through the bay's roof) */
   turn?: { o: THREE.Object3D | null; axis: THREE.Vector3; angle: number; from: number; hide?: THREE.Object3D };
 }
@@ -326,6 +328,8 @@ export class AirframeVisual {
   private inletK = -1;
   /** airframes that brake by splaying both rudders outward (Su-35S): how far, 0..1 */
   rudderBrake = 0;
+  /** a jet that slows down with its control surfaces instead of brake panels: how far each kind swings with the air brake out (degrees, on top of what it does anyway) */
+  surfaceBrake: Partial<Record<ControlSurface['kind'], number>> | null = null;
   /** the jack of a split speedbrake (F-16C), and how far the brake may open just now (deg) */
   splitBrake: SplitBrake | null = null;
   private brakeCap = -1;
@@ -1017,6 +1021,7 @@ export class AirframeVisual {
     v.movers = this.movers.map((m) => ({ ...m, pivot: M(m.pivot), axis: m.axis.clone(), show: m.show.map(M), k: 0 }));
     v.inletMorphs = this.inletMorphs.map(M);
     v.rudderBrake = this.rudderBrake;
+    v.surfaceBrake = this.surfaceBrake;
     v.splitBrake = this.splitBrake && { ...this.splitBrake, links: this.splitBrake.links.map((l) => ({ fork: M(l.fork), arms: l.arms.map((a) => ({ ...a, o: M(a.o) })) })) };
     v.nozzles = this.nozzles.map((n) => ({ ...n, pos: n.pos.clone(), parent: n.parent ? M(n.parent) : undefined }));
     v.nozzleMorphs = this.nozzleMorphs.map((n) => ({ mesh: M(n.mesh), i: n.i }));
@@ -1178,6 +1183,7 @@ export class AirframeVisual {
       const cy = storeCenterY(st.def, st.store);
       g.position.set(cx, cy, p[2]);
       const store = this.storeMesh(st.store, this.ac.type);
+      store.rotation.z = storeRoll(st.def);
       store.castShadow = true;
       g.add(store);
       if (racks.handled.has(st.def.id)) {
@@ -1294,6 +1300,11 @@ export class AirframeVisual {
           break;
       }
       target = clamp(target, -1, 1) * s.maxDeg * DEG;
+      const slow = this.surfaceBrake?.[s.kind];
+      if (slow) {
+        const most = Math.max(s.maxDeg, Math.abs(slow)) * DEG;
+        target = clamp(target + slow * DEG * fm.speedbrakePos, -most, most);
+      }
       s.current += (target - s.current) * Math.min(1, dt * 12);
       s.pivot.quaternion.setFromAxisAngle(s.axis, s.current);
     }

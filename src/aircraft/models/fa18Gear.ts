@@ -43,7 +43,7 @@ const N3: P2[] = [[-0.178, -4.857], [0.178, -4.857], [0.178, -3.556], [-0.178, -
 const PLATE: P2[] = [[-0.09, -3.53], [0.09, -3.53], [0.09, -2.65], [0.155, -2.51], [0.155, -2.36], [-0.155, -2.36], [-0.155, -2.51], [-0.09, -2.65]];
 
 /** Cut the skin along an outline seen from below ([x, z]), under `top`: the piece, as one sheet. */
-function opening(v: AirframeVisual, paint: THREE.Material, plan: P2[], top: number): THREE.BufferGeometry {
+export function opening(v: AirframeVisual, paint: THREE.Material, plan: P2[], top: number): THREE.BufferGeometry {
   const xs = plan.map((p) => p[0]), zs = plan.map((p) => p[1]);
   const around = [below(V(0, 1, 0), top), below(V(1, 0, 0), Math.max(...xs)), below(V(-1, 0, 0), -Math.min(...xs)), below(V(0, 0, 1), Math.max(...zs)), below(V(0, 0, -1), -Math.min(...zs))];
   const sheet: THREE.BufferGeometry[] = [];
@@ -70,7 +70,7 @@ function opening(v: AirframeVisual, paint: THREE.Material, plan: P2[], top: numb
   return join(out);
 }
 /** whether a point is inside an outline, and not on its edge */
-const inPlan = (plan: P2[]) => (m: THREE.Vector3): boolean => {
+export const inPlan = (plan: P2[]) => (m: THREE.Vector3): boolean => {
   let odd = false, near = Infinity;
   plan.forEach((a, i) => {
     const b = plan[(i + 1) % plan.length], dx = b[0] - a[0], dz = b[1] - a[1], t = Math.min(1, Math.max(0, ((m.x - a[0]) * dx + (m.z - a[1]) * dz) / (dx * dx + dz * dz)));
@@ -111,7 +111,7 @@ export function limb(p: THREE.Vector3[], r: number[], seg = 20): THREE.BufferGeo
   return join([strip(g), ...ends]);
 }
 /** a mirrored outline (x turned over) for the left side */
-const side = (s: number, p: P2[]): P2[] => (s > 0 ? p : p.map(([x, z]): P2 => [-x, z]).reverse());
+export const mirrorPlan = (s: number, p: P2[]): P2[] => (s > 0 ? p : p.map(([x, z]): P2 => [-x, z]).reverse());
 
 /** Doors, bays and legs, over what buildGearSet made. */
 export function buildGear18(v: AirframeVisual, paint: THREE.Material): void {
@@ -178,17 +178,17 @@ export function buildGear18(v: AirframeVisual, paint: THREE.Material): void {
     recess(v, paint, s, bayMat);
     const X = (x: number) => s * x;
     const P = (z: number, x: number): P2 => [z, X(x)];
-    const h1 = V(X(0.358), -0.797, 1.36), a1 = V(0.094, -s * 0.026, -s * 0.995), one = make(side(s, D1), -0.55, h1, a1, 74.4,
+    const h1 = V(X(0.358), -0.797, 1.36), a1 = V(0.094, -s * 0.026, -s * 0.995), one = make(mirrorPlan(s, D1), -0.55, h1, a1, 74.4,
       [P(1.335, 0.4), P(1.335, 1.045), P(1.758, 1.045), P(1.94, 0.953), P(2.345, 0.68), P(2.542, 0.55), P(2.542, 0.37), P(2.3, 0.315), P(1.92, 0.347), P(1.72, 0.375)],
       (f) => {
         // the round bulge at its free edge, the dimple, the flange along the front
         const c = Array.from({ length: 13 }, (_, i): P2 => { const a = (i / 12) * Math.PI, r = 0.155; return P(1.72 + Math.cos(a) * r, Math.min(1.044, 1.02) - Math.sin(a) * r * 0.75); });
         return [tint(press(f, c, [], 0.036), 1), tint(press(f, slab(2.13, 2.19, X(0.6) - 0.03, X(0.6) + 0.03, 0.03, 6), [], 0.0235), 0.55), tint(press(f, slab(1.345, 1.37, Math.min(X(0.41), X(1.03)), Math.max(X(0.41), X(1.03)), 0.01), [], 0.036), 1.05)];
       });
-    const h2 = V(X(0.19), -0.681, 3.255), a2 = V(0.042, -s * 0.019, -s * 0.999), two = make(side(s, D2), -0.55, h2, a2, 84.3,
+    const h2 = V(X(0.19), -0.681, 3.255), a2 = V(0.042, -s * 0.019, -s * 0.999), two = make(mirrorPlan(s, D2), -0.55, h2, a2, 84.3,
       [P(2.6, 0.24), P(2.625, 0.49), P(2.95, 0.515), P(3.29, 0.568), P(3.29, 0.215), P(2.95, 0.222)],
       (f) => [tint(press(f, [P(3.24, 0.24), P(3.24, 0.54), P(3.285, 0.55), P(3.285, 0.23)], [], 0.045), 1.02)]);
-    const h3 = V(X(1.058), -0.798, 2.475), a3 = V(-0.008, s * 0.038, s * 0.999), three = make(side(s, D3), -0.6, h3, a3, 81.7,
+    const h3 = V(X(1.058), -0.798, 2.475), a3 = V(-0.008, s * 0.038, s * 0.999), three = make(mirrorPlan(s, D3), -0.6, h3, a3, 81.7,
       [P(2.53, 0.66), P(2.53, 0.985), P(3.28, 0.985), P(3.28, 0.62), P(3.0, 0.575), P(2.66, 0.545)],
       (f) => [...pocket(f, slab(2.62, 2.9, Math.min(X(0.62), X(0.93)), Math.max(X(0.62), X(0.93)), 0.03)), ...pocket(f, slab(2.96, 3.24, Math.min(X(0.66), X(0.93)), Math.max(X(0.66), X(0.93)), 0.03))]);
     for (const [d, z, x] of [[one, 2.44, 0.43], [two, 2.75, 0.33]] as const) put(d.leg.pivot, [press(d.face, slab(z - 0.045, z + 0.045, X(x) - 0.024, X(x) + 0.024, 0.004, 1), [], 0.0245)], placard, true);
@@ -479,9 +479,9 @@ export function buildGear18(v: AirframeVisual, paint: THREE.Material): void {
 }
 
 /** a round one */
-const disc = (z: number, x: number, r: number, n: number): P2[] => Array.from({ length: n }, (_, k): P2 => [z + Math.cos((k / n) * Math.PI * 2) * r, x + Math.sin((k / n) * Math.PI * 2) * r]);
+export const disc = (z: number, x: number, r: number, n: number): P2[] => Array.from({ length: n }, (_, k): P2 => [z + Math.cos((k / n) * Math.PI * 2) * r, x + Math.sin((k / n) * Math.PI * 2) * r]);
 /** a plain panel, z0..z1 by x0..x1, as an outline [z, x] */
-const slabZ = (z0: number, z1: number, x0: number, x1: number): P2[] => [[z0, x0], [z1, x0], [z1, x1], [z0, x1]];
+export const slabZ = (z0: number, z1: number, x0: number, x1: number): P2[] => [[z0, x0], [z1, x0], [z1, x1], [z0, x1]];
 
 /** A wheel (its axle along x, its face to the side `s`): the tyre with its grooves; the main wheels' hub is a dished disc with oval holes, the nose wheels' has thin spokes. */
 function wheel(to: THREE.Object3D, r: number, w: number, s: number, n: number): void {

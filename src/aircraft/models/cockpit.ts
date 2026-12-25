@@ -20,6 +20,7 @@ import { consoleTexture, panelTexture, keypadTexture, stripeTexture, legendTextu
 import { osbPosition } from '../../avionics/draw';
 import { EAGLE_UFC, eagleHudFrame, eagleKeyTexture, eagleSideKeys, eagleUfc } from './f15exPanel';
 import { PLATE, rhinoHandle, rhinoHood, rhinoHud, rhinoKnobs } from './fa18Panel';
+import { COAM, coamDrop, LEGWELL, MIRRORS, rafaleBlock, rafaleCoaming, rafaleHud, rafaleMirror } from './rafalePanel';
 import { COAMING, PEDESTAL, viperCoaming, viperHud, viperIcp, viperKeyTexture, viperPedestal } from './f16Panel';
 import { clamp, lerp } from '../../core/math';
 
@@ -478,6 +479,13 @@ export class Cockpit {
       // the F/A-18's: rounded shoulders under the glareshield
       s.moveTo(-W, -0.16);
       for (const [x, y] of [[-W * 0.93, 0.085], [-W * 0.72, 0.022], [-W * 0.5, 0], [W * 0.5, 0], [W * 0.72, 0.022], [W * 0.93, 0.085], [W, 0.16]]) s.lineTo(x, -y);
+    } else if (L.rafale) {
+      // the Rafale's: under the coaming's sloping sides
+      const up = L.panelDrop - L.glareDrop, y = (x: number) => Math.min(0, up - coamDrop(x));
+      s.moveTo(-W, y(W));
+      for (const [x] of COAM.slice(1).reverse()) s.lineTo(-x, y(x));
+      for (const [x] of COAM.slice(1)) s.lineTo(x, y(x));
+      s.lineTo(W, y(W));
     } else {
       s.moveTo(-W, 0);
       s.lineTo(W, 0);
@@ -486,6 +494,10 @@ export class Cockpit {
     s.lineTo(W - 0.05, -H);
     if (L.viper) {
       for (const [x, y] of [[0.255, H], [0.245, 0.268], [0.1, 0.268], [0.095, H], [-0.095, H], [-0.1, 0.268], [-0.245, 0.268], [-0.255, H]]) s.lineTo(x, -y);
+    } else if (L.rafale) {
+      // (a well for each leg either side of the pedestal)
+      const w = LEGWELL;
+      for (const [x, y] of [[w.x1 + 0.008, H], [w.x1, w.top], [w.x0, w.top], [w.x0 - 0.005, H], [-w.x0 + 0.005, H], [-w.x0, w.top], [-w.x1, w.top], [-w.x1 - 0.008, H]]) s.lineTo(x, -y);
     } else if (notchH > 0) {
       s.lineTo(notchW, -H);
       s.lineTo(notchW - 0.03, -H + notchH);
@@ -508,10 +520,10 @@ export class Cockpit {
     g.translate(0, 0, -0.056);
     // shape y runs up the panel: map (x, y, z) -> right, up-along-panel, normal
     this.addStatic(this.toPanel(g, 0, 0, 0), M.panel);
-    if (L.viper) {
+    if (L.viper || L.rafale) {
       // (the leg tunnels stay open; the outer panels run on into the consoles)
-      const z0 = this.panelPoint(0, H).z - 0.05, z1 = this.eye.z - 0.375;
-      for (const s of [-1, 1]) this.addStatic(new THREE.BoxGeometry(W - 0.19, 0.3, z1 - z0).translate((s * (W + 0.19)) / 2, this.consoleY - 0.151, (z0 + z1) / 2), M.panelPlain);
+      const z0 = this.panelPoint(0, H).z - 0.05, z1 = this.eye.z - 0.375, x0 = L.rafale ? LEGWELL.x1 + 0.006 : 0.19, low = L.rafale ? 0.075 : 0;
+      for (const s of [-1, 1]) this.addStatic(new THREE.BoxGeometry(W - x0, 0.3, z1 - z0).translate((s * (W + x0)) / 2, this.consoleY - 0.151 - low, (z0 + z1) / 2), M.panelPlain);
       return;
     }
     // lower sub-panel / knee well box closes the gap under the panel
@@ -572,6 +584,7 @@ export class Cockpit {
         n++;
         const h = Math.abs(Math.sin(n * 12.9898 + L.label.length * 78.233) * 43758.5453) % 1;
         if (L.viper && (Math.abs(x) < 0.3 || y < 0.19)) continue; // (its switches are on the outer panels only)
+        if (L.rafale && (y < coamDrop(x) + 0.03 || (y > LEGWELL.top - 0.03 && Math.abs(x) < LEGWELL.x1 + 0.03))) continue;
         if (h < 0.35) continue;
         if (!clear(x, y)) continue;
         if (notch > 0 && Math.abs(x) < 0.15 && y > H - notch - 0.02) continue; // the knee notch
@@ -644,6 +657,11 @@ export class Cockpit {
       for (const [g, m] of rhinoHandle(V(-0.333, -0.3, -0.45), V(-0.327, -0.44, -0.38), { yellow, dark: M.dark })) this.addStatic(g, m);
       return;
     }
+    if (L.rafale) {
+      const can = this.v.canopySections;
+      for (const g of rafaleCoaming(gy, eye.z - L.panelDist, L.glareLip, (z) => (can.length ? sectionAt(can, z).w : 0.4))) this.addStatic(g, M.glare);
+      return;
+    }
     const zl = eye.z - L.panelDist + L.glareLip;
     const zf = eye.z - L.panelDist - 0.3;
     // side profile (z, y): rounded lip toward the pilot, top sloping down
@@ -703,6 +721,16 @@ export class Cockpit {
       for (const [g, m] of rhinoHud(h.halfW, yb, yt, gy, z, { ...M, lens })) this.addStatic(g, m);
       const gl = new THREE.Mesh(new THREE.PlaneGeometry(2 * h.halfW, yt - yb), M.hudGlass);
       gl.position.set(0, (yb + yt) / 2, z);
+      gl.rotation.x = 0.08; // (its top leans back toward the pilot)
+      gl.renderOrder = 10;
+      this.root.add(gl);
+      return;
+    }
+    if (L.rafale) {
+      const ph = h.top - h.bottom, R = rafaleHud(h.halfW, ph, gy, z, M);
+      for (const [g, m] of R.parts) this.addStatic(g, m);
+      const gl = new THREE.Mesh(new THREE.ShapeGeometry(R.glass), M.hudGlass);
+      gl.position.set(0, eye.y + (h.bottom + h.top) / 2, z);
       gl.rotation.x = 0.08; // (its top leans back toward the pilot)
       gl.renderOrder = 10;
       this.root.add(gl);
@@ -855,7 +883,10 @@ export class Cockpit {
           this.addStatic(xf(rk, mount.px, mount.py, 0, yaw), M.button);
         }
       }
-      if (mount.bezel === 'hood') {
+      if (mount.bezel === 'hood' && this.layout.rafale) {
+        const lens = this.mat(std(0xd8c99a, 0.25, 0.05)), red = this.mat(std(0x7a201a, 0.5, 0.1));
+        for (const [g, m] of rafaleBlock(mount.sw, mount.sh, mount.raise ?? 0, { ...M, lens, red })) this.addStatic(xf(g, mount.px, mount.py, 0, yaw), m);
+      } else if (mount.bezel === 'hood') {
         // a deep box standing out round the screen, the picture well inside it
         const depth = 0.1, t = 0.012;
         for (const [w, hgt, x, y] of [
@@ -951,6 +982,14 @@ export class Cockpit {
       for (const [n, t, c, x] of [['fireL', 'L\nFIRE', '#ff3322', -0.07], ['caution', 'MASTER\nCAUTION', '#ffb21a', 0], ['fireR', 'R\nFIRE', '#ff3322', 0.07]] as const) {
         const l = this.lamp(n, t, c, x, 0.05, 0.03);
         l.mesh.position.set(x, eye.y - L.glareDrop - PLATE.h / 2 + 0.002, eye.z - L.panelDist + L.glareLip + 0.0055);
+      }
+      return;
+    }
+    if (L.rafale) {
+      // (under the coaming's edge, over the side screens)
+      for (const [n, t, c, x] of [['caution', 'MASTER\nCAUTION', '#ffb21a', -0.225], ['fireL', 'L\nFIRE', '#ff3322', -0.174], ['fireR', 'R\nFIRE', '#ff3322', 0.174]] as const) {
+        const l = this.lamp(n, t, c, x, n === 'caution' ? 0.05 : 0.04, 0.024);
+        l.mesh.position.set(x, eye.y - L.glareDrop - 0.027, eye.z - L.panelDist + L.glareLip - 0.004);
       }
       return;
     }
@@ -1361,7 +1400,11 @@ export class Cockpit {
     }
     // rear-view mirrors on the arch
     const sec = sectionAt(can, archZ + 0.05);
-    for (const th of [Math.PI / 2, Math.PI / 2 - 0.62, Math.PI / 2 + 0.62]) {
+    if (this.layout.rafale) {
+      // (the Rafale's are let into it: three long strips following its curve)
+      for (const [a, b] of MIRRORS) for (const [g, m] of rafaleMirror(a, b, archZ + 0.075, (t) => sectionPoint(t, sec), sec.y ?? 0, M)) this.addStatic(g, m);
+    }
+    for (const th of this.layout.rafale ? [] : [Math.PI / 2, Math.PI / 2 - 0.62, Math.PI / 2 + 0.62]) {
       const [x, y] = sectionPoint(th, sec);
       const cy = sec.y ?? 0;
       const dx = x, dy = y - cy;

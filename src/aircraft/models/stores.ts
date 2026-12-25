@@ -530,6 +530,11 @@ export function storeCenterX(def: StationDef, store: StoreType): number {
   return def.attachX ?? def.pos[0];
 }
 
+/** How far the store is turned about its own axis (rad): only one on a slanting pylon, so that its back faces the pylon's foot. */
+export function storeRoll(def: StationDef): number {
+  return def.footX === undefined || def.footY === undefined ? 0 : Math.atan2(def.pos[0] - def.footX, def.footY - def.pos[1]);
+}
+
 /**
  * Height of the store's centre line at a station: hung below the wing
  * underside by the pylon (or rail) and its own radius, or the fixed pos[1].

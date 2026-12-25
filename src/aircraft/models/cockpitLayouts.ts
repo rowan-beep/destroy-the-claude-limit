@@ -95,6 +95,8 @@ export interface CockpitLayout {
   viper?: boolean;
   /** the F/A-18E's own fittings (fa18Panel.ts): the glareshield, the HUD's raked frames, the knobs round the touch keypad */
   rhino?: boolean;
+  /** the Rafale's own fittings (rafalePanel.ts): the coaming, the head-level display's block, the HUD's fins and plate */
+  rafale?: boolean;
   /** the panel's outline: the usual one with the knee notch, or the X-15's arched top */
   panelShape?: 'std' | 'arch';
   /** language of the lit legends (master caution, fire) */
@@ -573,28 +575,30 @@ export const COCKPIT_LAYOUTS: Record<AircraftType, CockpitLayout> = {
       { def: { id: 'ufc', kind: 'ufc', w: 512, h: 160, hz: 4 }, px: 0, py: 0.0, sw: 0.09, sh: 0.03, bezel: 'plain', onGlare: true },
     ],
   },
-  // From the photos (Dassault's Rafale cockpit photo, Omnirole Rafale pages): a wide trapezoid HUD; right
-  // under it, in the middle, the HLD -- the head-level collimated display, a tall deep hood standing out
-  // of the panel with the picture deep inside it; a lateral touch display either side of it; small
-  // control displays outboard left, the standby display outboard right; medium grey panels; NO centre
-  // stick: the side-stick on the right console and the throttle on the left, both with chunky light grey
-  // grips; the Mk16F seat reclined about 29 degrees.
+  // The F4's, from the 3D model the player named (its cockpit measured, see rafaleCockpit.ts) and photos
+  // (Dassault's cockpit photo, Omnirole Rafale pages): a wide HUD; right under it, in the middle, the HLD
+  // -- the head-level collimated display in a block standing out of the panel; a lateral touch display
+  // either side of it, the F4's larger ones (15.9 cm square); small control displays outboard left, the
+  // standby display outboard right; a black panel and coaming, pale consoles; NO centre stick: the
+  // side-stick on the right console and the throttle on the left, both with chunky light grey grips; the
+  // Mk16F seat reclined about 29 degrees.
   RAFALE: {
-    panelDist: 0.62,
-    panelDrop: 0.27,
-    panelTilt: 0.3,
+    rafale: true,
+    panelDist: 0.7,
+    panelDrop: 0.19,
+    panelTilt: 0.2,
     panelHalfWidth: 0.4,
     panelHeight: 0.38,
-    glareDrop: 0.21,
-    glareLip: 0.08,
+    glareDrop: 0.173,
+    glareLip: 0.11,
     hud: { dist: 0.6, halfW: 0.13, top: 0.09, bottom: -0.17, style: 'single' },
     hudLook: 'lphud',
     consoleDrop: 0.47,
-    tub: 0x5d6266,
-    panel: 0x4e5357,
-    console: 0x44494d,
-    frame: 0x3a3e42,
-    seat: 0x3b3f3a,
+    tub: 0x6d6b66,
+    panel: 0x2e2f2e,
+    console: 0x6a6863,
+    frame: 0x2b2b29,
+    seat: 0x34352f,
     seatKind: 'mk16',
     seatRecline: 0.5,
     label: 'RAFALE',
@@ -608,32 +612,33 @@ export const COCKPIT_LAYOUTS: Record<AircraftType, CockpitLayout> = {
       {
         def: { id: 'hld', kind: 'mfd', w: CANVAS_MFD, h: CANVAS_MFD, hz: 8, portals: [{ x: 0, y: 0, w: CANVAS_MFD, h: CANVAS_MFD, page: 'RDR' }], slots: [1] },
         px: 0,
-        py: 0.11,
+        py: 0.062,
         sw: 0.15,
-        sh: 0.13,
+        sh: 0.135,
+        raise: 0.15,
         bezel: 'hood',
       },
       {
         def: { id: 'lat-l', kind: 'mfd', w: CANVAS_MFD, h: CANVAS_MFD, hz: 8, portals: [{ x: 0, y: 0, w: CANVAS_MFD, h: CANVAS_MFD, page: 'TSD' }], slots: [0] },
         px: -0.2,
-        py: 0.18,
-        sw: 0.13,
-        sh: 0.12,
+        py: 0.125,
+        sw: 0.159,
+        sh: 0.159,
         bezel: 'touch',
-        yaw: 0.12,
+        yaw: 0.06,
       },
       {
         def: { id: 'lat-r', kind: 'mfd', w: CANVAS_MFD, h: CANVAS_MFD, hz: 8, portals: [{ x: 0, y: 0, w: CANVAS_MFD, h: CANVAS_MFD, page: 'ENG' }], slots: [2] },
         px: 0.2,
-        py: 0.18,
-        sw: 0.13,
-        sh: 0.12,
+        py: 0.125,
+        sw: 0.159,
+        sh: 0.159,
         bezel: 'touch',
-        yaw: -0.12,
+        yaw: -0.06,
       },
-      { def: { id: 'ufc', kind: 'ufc', w: 512, h: 160, hz: 4 }, px: -0.335, py: 0.21, sw: 0.075, sh: 0.05, bezel: 'plain', yaw: 0.2 },
-      { def: { id: 'guh', kind: 'standby', w: 256, h: 256, hz: 15 }, px: 0.34, py: 0.19, sw: 0.065, sh: 0.065, bezel: 'plain', yaw: -0.2 },
-      { def: { id: 'dwp', kind: 'dwp', w: 256, h: 384, hz: 4 }, px: 0.34, py: 0.3, sw: 0.05, sh: 0.07, bezel: 'plain', yaw: -0.2 },
+      { def: { id: 'ufc', kind: 'ufc', w: 512, h: 160, hz: 4 }, px: -0.343, py: 0.245, sw: 0.075, sh: 0.05, bezel: 'plain', yaw: 0.2 },
+      { def: { id: 'guh', kind: 'standby', w: 256, h: 256, hz: 15 }, px: 0.34, py: 0.215, sw: 0.065, sh: 0.065, bezel: 'plain', yaw: -0.2 },
+      { def: { id: 'dwp', kind: 'dwp', w: 256, h: 384, hz: 4 }, px: 0.34, py: 0.32, sw: 0.05, sh: 0.07, bezel: 'plain', yaw: -0.2 },
     ],
   },
   // From the photos (an F-22 cockpit lit at night from the front; the Air Force Museum's F-22): the
@@ -991,3 +996,5 @@ for (const L of Object.values(COCKPIT_LAYOUTS))
 // handle at that corner already; the gear-handle update gives each layout a place of its own (`gear`), and its place for the old F/A-18 is under the
 // engine display now. This keeps the handle where it is with that update too.
 Object.assign(COCKPIT_LAYOUTS.FA18EF, { gear: { px: -0.285, py: 0.34 } });
+// (and the Rafale's, for the same reason: that update's place for it is over the new panel's leg well)
+Object.assign(COCKPIT_LAYOUTS.RAFALE, { gear: { px: -0.27, py: 0.33 } });

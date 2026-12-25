@@ -42,6 +42,8 @@ export function receiverPoint(p: Aircraft, kind: AarKind): THREE.Vector3 {
     const x = s.type === 'F15EX' ? -1.3 : 0;
     return new THREE.Vector3(x, s.height * 0.32, -s.length / 2 + s.length * 0.3);
   }
+  // the Rafale's fixed probe: its tip as modelled (rafaleDetails.ts)
+  if (s.type === 'RAFALE') return new THREE.Vector3(0.523, 0.897, -6.86);
   // the probe: by the right side of the windscreen, its tip ahead of the nose's base
   return new THREE.Vector3(0.62, s.height * 0.26, -s.length / 2 + 1.2);
 }

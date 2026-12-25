@@ -190,7 +190,7 @@ export const LIBRARY: Record<AircraftType, LibraryEntry> = {
     carrier: true,
     nickname: 'Squall',
     history:
-      'France built its own "omnirole" fighter when it left the Eurofighter program: a compact canard-delta that does air defence, strike and nuclear deterrence, with a carrier version (Rafale M) for the French Navy. It carries the Meteor, a ramjet missile with the biggest no-escape zone of any in the game.',
+      'France built its own "omnirole" fighter when it left the Eurofighter program: a compact canard-delta that does air defence, strike and nuclear deterrence, with a carrier version (Rafale M) for the French Navy. This is the single-seat air force jet at the F4 standard, qualified in 2023: a sharper infrared eye in the nose, a helmet sight, better links to the rest of the force and new missiles. It carries the Meteor, a ramjet missile with the biggest no-escape zone of any in the game.',
     strengths: ['Meteor ramjet missile: the most energy at long range', 'Fastest roll rate and the SPECTRA EW suite with auto-countermeasures', 'OSF IRST for silent tracking'],
     weaknesses: ['Lower top speed (Mach 1.8) than the heavy fighters', 'Small airframe: less thrust than the F-22A or Typhoon'],
     tactics: 'Take the long shot with the Meteor, then stay agile: the Rafale is at its best rolling and pointing in the middle of the fight.',

@@ -3,6 +3,15 @@
 Every update gets a version number and notes here. The game shows the same
 notes under **NOTES** in the menu.
 
+## v7.32.0 (2026-12-25)
+
+### Air Combat: The Rafale rebuilt
+
+- **Improved: Dassault Rafale C F4**
+  - The Rafale is rebuilt from a 3D model, photographs and film, now as the F4 standard: new body, landing gear, nozzles, paint and cockpit, with dark grey stars and ARMEE DE L'AIR on the fin. Weapon stations are in the real places, and your loadouts, paint jobs and records are kept.
+- **Improved: Rafale: flying details**
+  - With the air brake out the canards and elevons now move, the slats point down, and in air refuelling the basket comes to the tip of the new probe.
+
 ## v7.31.2 (2026-12-24)
 
 ### Air Combat: F-16C exhaust
