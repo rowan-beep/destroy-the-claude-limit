@@ -17,14 +17,13 @@
 //             terrain in its path.
 //  DESCENT    to an airfield with auto-land on: arrival.ts plans the quickest way
 //             from the jet to the runway (a turn, a straight, a turn, a short
-//             final), clear of the hills and just long enough to lose the
-//             height and the speed. It stays high and fast until late, then
-//             dives, speedbrake out.
-//  APPROACH   it flies that route: hard turns, 300 kt and more until it has to
-//             slow down. Four miles out it is a turn and a landing, never a
-//             trip out to a far-off gate and back.
-//  FINAL      the last 2 to 3 miles, down the 3 degree glideslope, slowing to
-//             the jet's landing speed with the gear down.
+//             final), clear of the hills. It dives for it at once, as steeply
+//             as the jet's drag can hold the speed (up to 35 degrees), then
+//             runs in low and fast.
+//  APPROACH   it flies that route: hard turns, and the braking left as late as
+//             it can be. A full circle is the last thing it tries.
+//  FINAL      the last mile and a half or more, down the 3 degree glideslope,
+//             slowing to the jet's landing speed with the gear down.
 //  FLARE      a few metres up it rounds out and closes the throttle.
 //  ROLLOUT    speedbrake, nose down, wheel brakes, steering on the centreline,
 //             to a full stop. Then it hands the jet back.
@@ -46,7 +45,7 @@ import { FT, KT, NM, DEG } from '../core/constants';
 import { clamp } from '../core/math';
 import { wind } from '../core/weather';
 import { GLIDESLOPE_DEG, GS_AIMPOINT } from '../avionics/nav';
-import { type Arrival, DECK_FINAL, RUNWAY_FINAL, type Runway, distanceFor, heightAt, planArrival, runwayEnds, speedAt } from './arrival';
+import { type Arrival, DECK_FINAL, Descent, RUNWAY_FINAL, type Runway, planArrival, runwayEnds } from './arrival';
 import { Carrier, carrierOf } from '../world/carriers';
 import { DECK_HEIGHT, LANDING_AREA } from '../world/islands';
 import { Tanker, aarKind, contactTarget, receiverPoint } from './tanker';
@@ -79,16 +78,15 @@ const _bk = new THREE.Vector3();
 const _pt = { x: 0, z: 0 };
 const _q = { x: 0, z: 0 };
 
-/** How well a jet slows down with the throttle closed and the speedbrake out (1 = a fighter). */
-const DRAG: Partial<Record<string, number>> = { SR71: 0.6, MIG31: 0.8, X15: 0.8 };
-/** The turn onto final (m): wider for the heavy, fast landers. */
-const TURN_RADIUS: Partial<Record<string, number>> = { SLEIGH: 700, SR71: 2800, X15: 5000, MIG31: 2100 };
-
+/** How hard each jet slows down at 300 kt, full of fuel, throttle closed and speedbrake out (m/s/s, measured). */
+const BRAKE: Partial<Record<string, number>> = {
+  F15EX: 3.2, FA18EF: 2.4, F16C: 2.3, TYPHOON: 3.5, SU35: 2.8, RAFALE: 3, F22: 2.8, MIG31: 2, SR71: 1.4, X15: 2, SU57: 3, GRIPEN: 3, J20: 2.8, F35A: 2.6, SLEIGH: 8,
+};
 export class AutoFly {
   engaged = false;
   /** null = hold the heading it was engaged on */
   dest: Steerpoint | null = null;
-  speedKts = 480;
+  speedKts = 600;
   altFt = 20000;
   /** land at the destination airfield */
   autoLand = true;
@@ -106,9 +104,11 @@ export class AutoFly {
   private clock = 0;
   /** how far above its route it was when it last planned again for that (m) */
   private wasHigh = 0;
+  /** its speed at the start of the route's first turn (m/s, calibrated) */
+  private leadV = 0;
   private readonly sleighAim = new THREE.Vector3();
-  /** how well the jet slows down (sets how steep the way in may be) */
-  private landDrag = 1;
+  /** how this jet comes down, at today's weight */
+  private way: Descent = new Descent(2.6, 100, RUNWAY_FINAL);
   /** the height it holds until it is time to come down (m) */
   private holdY = 0;
   private goArounds = 0;
@@ -178,7 +178,7 @@ export class AutoFly {
     this.arr = null;
     this.clock = 0;
     this.wasHigh = 0;
-    this.landDrag = DRAG[p.type] ?? 1;
+    this.way = this.wayDown(p);
     this.locCap = this.gsCap = false;
     this.holdDir.set(p.fm.fwd.x, 0, p.fm.fwd.z);
     if (this.holdDir.lengthSq() < 1e-6) this.holdDir.set(0, 0, -1);
@@ -283,7 +283,7 @@ export class AutoFly {
 
   /** Glide path height (world) at `s` metres before the aim point. */
   private glideY(s: number): number {
-    return this.rwy!.f.elev + heightAt(s, this.landDrag);
+    return this.rwy!.f.elev + this.way.height(s);
   }
 
   // -------------------------------------------------------------------------
@@ -336,7 +336,7 @@ export class AutoFly {
 
   /** Is the powered-approach (gear-down) control law in charge? */
   private gearLaw(p: Aircraft): boolean {
-    return p.type !== 'SLEIGH' && p.fm.gearPos > 0.5 && p.fm.cas < 280 * KT;
+    return p.type !== 'SLEIGH' && p.fm.gearPos > 0.5 && p.fm.cas < 300 * KT;
   }
 
   /** Highest ground along a direction ahead. */
@@ -422,7 +422,7 @@ export class AutoFly {
       if (this.phase === 'rollout' || this.phase === 'stopped' || fm.trap) return this.carrierRollout(p);
       const dShip = Math.hypot(fm.pos.x - this.carrier.x, fm.pos.z - this.carrier.z);
       // start in time to get down from cruise height
-      const startAt = distanceFor(fm.pos.y, this.landDrag, DECK_FINAL) + 14000 + (fm.tas * fm.tas) / 9.81;
+      const startAt = this.way.distance(fm.pos.y) + 14000 + (fm.tas * fm.tas) / 9.81;
       if (this.phase === 'approach' || this.phase === 'final' || dShip < startAt) return this.carrierApproach(p, dt);
     }
     if (this.phase === 'rollout' || this.phase === 'stopped') return this.rollout(p, dt);
@@ -516,9 +516,13 @@ export class AutoFly {
     const vsMax = err > 0 ? Math.min(160, V * Math.sin((fm.cas > 280 * KT ? 30 : 12) * DEG)) : 60;
     const vs = clamp(e * 0.08, -vsMax, vsMax);
     const climb = Math.asin(clamp(vs / V, -0.6, 0.6));
-    _dir.multiplyScalar(Math.cos(climb)).setY(Math.sin(climb));
-    // hard turns: up to 7 G when there is the speed for it
-    this.steer(p, _dir, { gCap: fm.cas > 300 * KT ? 7 : 5, tau: 0.6, maxBank: 85 });
+    // hard turns, as hard as it can hold its height in; the ground coming up ahead: wings nearly level and climb
+    const near = this.groundComing(p);
+    this.turnTo(p, fm.pos.x + _dir.x * V * 4, fm.pos.z + _dir.z * V * 4, near ? (near > 1 ? 40 : 25) * DEG : climb, near ? 30 : 80, near ? 7 : 6);
+    if (near) {
+      c.throttle = this.abMode === 'off' ? 1 : 1.1;
+      return;
+    }
     this.thrust(p, this.casFor(p, wantKts), dt, 0.45);
   }
 
@@ -686,8 +690,30 @@ export class AutoFly {
     const ahead = (dx * ux + dz * uz) / L;
     const side = (2 * vh * vh * (ahead > 0 ? cross : Math.sign(cross || 1))) / L;
     const g0 = Math.asin(clamp(fm.vel.y / V, -1, 1));
-    const lift = 9.81 * Math.cos(g0) + clamp((V * (gam - g0)) / 1.1, -3.5, 9.81 * (gCap - 1));
-    const want = clamp(Math.atan2(side, Math.max(4, lift)) / DEG, -maxBank, maxBank);
+    // a hard turn with height to lose: roll right over and pull, so the same G turns the jet and
+    // brings the nose down (a slice), instead of hanging in the bank with nothing on the wings
+    const most = Math.min(this.pull(p, fm.cas), gCap) * 9.81;
+    // (only with plenty of air underneath)
+    if (gam - g0 < -5 * DEG && Math.abs(side) > 6 && maxBank > 60 && fm.agl > 600) {
+      const down = 9.81 * Math.cos(g0) + clamp((V * (gam - g0)) / 1.1, -22, 0);
+      const across = clamp(side, -most, most);
+      const over = fm.agl > 1400 ? 125 : 95;
+      const bank = clamp(Math.atan2(across, down) / DEG, -over, over);
+      c.roll = clamp((bank - fm.bank) * 0.035 - fm.rollRate * 0.006, -1, 1);
+      c.yaw = 0;
+      c.gOverride = false;
+      const b = fm.bank * DEG;
+      const n = clamp((across * Math.sin(b) + down * Math.cos(b)) / 9.81, 0, most / 9.81);
+      const n0 = Math.cos(g0) * Math.cos(b);
+      c.pitch = clamp(n >= n0 ? (n - n0) / Math.max(0.2, p.spec.gLimit - n0) : (n - n0) / Math.max(0.2, n0 - p.spec.gNeg), -1, 1);
+      return;
+    }
+    // (low in a hard turn, the turn comes first: pushing the nose down would take the pull out of it)
+    const lift = 9.81 * Math.cos(g0) + clamp((V * (gam - g0)) / 1.1, Math.abs(side) > 6 && maxBank > 60 ? -1.5 : gam - g0 < -6 * DEG ? -7.5 : -3.5, 9.81 * (gCap - 1));
+    // (never banked further than it can hold itself up at this speed)
+    const able = Math.acos(clamp(1 / Math.min(this.pull(p, fm.cas) * 1.15, gCap), 0.17, 0.95)) / DEG;
+    const lim = Math.min(maxBank, able);
+    const want = clamp(Math.atan2(side, Math.max(4, lift)) / DEG, -lim, lim);
     c.roll = clamp((want - fm.bank) * 0.035 - fm.rollRate * 0.006, -1, 1);
     c.yaw = 0;
     c.gOverride = false;
@@ -711,23 +737,65 @@ export class AutoFly {
     return clamp(v, p.spec.approachKts * KT, (p.spec.approachKts + (p.spec.rocket ? 170 : 90)) * KT);
   }
 
+  /** The G it can pull and keep at a speed (m/s, calibrated), with some in hand. */
+  private pull(p: Aircraft, cas: number): number {
+    return clamp(1.1 * (cas / this.way.onSpeed) ** 2, 1.35, Math.min(4.2, p.spec.gLimit * 0.7));
+  }
+
+  /** Speed (m/s, calibrated) for the turn onto final: a hard fighter turn. */
+  private lastTurn(): number {
+    return Math.max(280 * KT, this.way.onSpeed * 1.45);
+  }
+
+  /** Radius (m) of the turn onto a final this long: at the end of it the jet is already slowing for the landing. */
+  private lastRadius(p: Aircraft, final: number): number {
+    const v = Math.min(this.lastTurn(), this.way.speed(final + 400));
+    const n = Math.min(3, this.pull(p, v));
+    return (1.15 * v * v) / (9.81 * Math.sqrt(n * n - 1));
+  }
+
+  /** Radius (m) of a hard turn at the speed it has now. */
+  private radiusNow(p: Aircraft): number {
+    const n = this.pull(p, p.fm.cas) * 0.9;
+    const v = Math.hypot(p.fm.vel.x, p.fm.vel.z);
+    return Math.max(700, (v * v) / (9.81 * Math.sqrt(Math.max(1.2, n) ** 2 - 1)));
+  }
+
+  /** Is the ground coming up straight ahead? 0 no, 1 within ten seconds, 2 within four. */
+  private groundComing(p: Aircraft): number {
+    const fm = p.fm;
+    const out = clamp((Math.min(this.pull(p, fm.cas), 4) - 1) * 9.81 * 0.75, 7, 22);
+    for (let t = 1; t <= 10; t++) {
+      const tp = fm.vel.y < 0 ? Math.min(t, -fm.vel.y / out) : 0;
+      const y = fm.pos.y + fm.vel.y * (tp || t) + 0.5 * out * tp * tp;
+      if (y < terrainHeight(fm.pos.x + fm.vel.x * t, fm.pos.z + fm.vel.z * t) + 60) return t <= 4 ? 2 : 1;
+    }
+    return 0;
+  }
+
+  /** How this jet comes down, at the weight it has now. */
+  private wayDown(p: Aircraft): Descent {
+    const full = p.spec.emptyMass + p.spec.internalFuel;
+    const brake = (BRAKE[p.type] ?? 2.6) * clamp(full / p.fm.mass, 0.7, 1.5);
+    return this.carrier ? new Descent(brake, this.cvSpeed(p), DECK_FINAL) : new Descent(brake, this.landingSpeed(p), RUNWAY_FINAL);
+  }
+
   /** Close enough to the field to start down? (With a margin: the arrival stays high until the last moment itself.) */
   private arrivalDue(p: Aircraft): boolean {
     const fm = p.fm;
     const r = this.rwy!;
     const dist = Math.hypot(fm.pos.x - r.f.x, fm.pos.z - r.f.z);
-    const q = this.landDrag;
-    const on = this.landingSpeed(p);
-    const slow = Math.max(0, fm.cas * fm.cas - on * on) / (2.6 * q);
-    // (and room for the turn at the speed it has)
     const v = Math.hypot(fm.vel.x, fm.vel.z);
-    return dist < Math.max(distanceFor(fm.pos.y - r.f.elev, q), slow) + 9000 + (v * v) / 9.81;
+    // (and room for the turn at the speed it has, and to slow down from that)
+    const slow = Math.max(0, fm.cas - 470 * KT) * 60;
+    return dist < this.way.distance(fm.pos.y - r.f.elev) + slow + 7000 + (v * v) / 9.81;
   }
 
   /** The highest cruise worth climbing to with `dist` metres to go (world, m). */
   private usefulHeight(p: Aircraft, dist: number): number {
     const v = Math.hypot(p.fm.vel.x, p.fm.vel.z);
-    const h = heightAt(Math.max(0, dist - 14000 - (v * v) / 9.81), this.landDrag, this.carrier ? DECK_FINAL : RUNWAY_FINAL);
+    // (half of what it could just get down from: on a short trip the climb costs more than it gives)
+    const h = this.way.height(Math.max(0, dist - 12000 - (v * v) / 9.81)) * 0.5;
     return (this.rwy ? this.rwy.f.elev : 0) + Math.max(900, h);
   }
 
@@ -735,8 +803,9 @@ export class AutoFly {
   private planNow(p: Aircraft, keepEnd: boolean): void {
     const fm = p.fm;
     const r = this.rwy!;
+    this.way = this.wayDown(p);
     this.arr = planArrival(
-      { x: fm.pos.x, y: fm.pos.y + Math.max(0, fm.vel.y) * 5, z: fm.pos.z, vx: fm.vel.x, vz: fm.vel.z, cas: fm.cas, onSpeed: this.landingSpeed(p), drag: this.landDrag, radius: TURN_RADIUS[p.type] ?? 1500, fin: RUNWAY_FINAL },
+      { x: fm.pos.x, y: fm.pos.y + Math.max(0, fm.vel.y) * 5, z: fm.pos.z, vx: fm.vel.x, vz: fm.vel.z, cas: fm.cas, way: this.way, steep: p.spec.rocket ? 1 : this.goArounds > 0 ? 1.1 : 1.52, radius: (f: number) => this.lastRadius(p, f), radiusNow: this.radiusNow(p) },
       keepEnd ? [r] : runwayEnds(r.f),
     );
     this.rwy = this.arr.rwy;
@@ -753,10 +822,10 @@ export class AutoFly {
     const r0 = this.rwy!;
     const off = arr.advance(fm.pos.x, fm.pos.z);
     // blown well off the route, or too high on it to get down in time: a new one from here
-    const high = fm.pos.y - r0.f.elev - heightAt(arr.left, this.landDrag);
-    if (this.clock - this.arrT > 8 && (off > 900 || (high > 250 + arr.left * 0.035 && arr.left > 2500 && high > this.wasHigh * 0.8 + 100))) {
+    const high = fm.pos.y - r0.f.elev - this.way.over(arr.left) * 1.25;
+    if (this.clock - this.arrT > 8 && (off > 900 || (high > 300 && arr.left > 2500 && high > this.wasHigh * 0.8 + 100))) {
       this.wasHigh = high;
-      this.planNow(p, true);
+      this.planNow(p, arr.left < 6000);
       arr = this.arr!;
     }
     const r = this.rwy!;
@@ -776,8 +845,7 @@ export class AutoFly {
     // past the end of the route without ever getting onto final: plan again
     if (left < 1500) this.planNow(p, false);
 
-    const on = Math.max(this.landingSpeed(p), p.spec.approachKts * KT);
-    this.follow(p, dt, off, speedAt(left, on, this.landDrag));
+    this.follow(p, dt, off, this.way.speed(left, fm.pos.y - r.f.elev));
   }
 
   /** Fly along the planned route, no faster than `fastest` (m/s, calibrated). */
@@ -796,10 +864,18 @@ export class AutoFly {
     const ahead = V * 2.5;
     const y0 = arr.height(arr.at, this.holdY), y1 = arr.height(arr.at + ahead / arr.step, this.holdY);
     const err = y0 - fm.pos.y;
-    let gam = Math.atan2(y1 - y0, ahead) + clamp(err / (V * 4), -0.22, 0.3);
-    gam = clamp(gam, -24 * DEG, (fm.cas > 250 * KT ? 22 : 12) * DEG);
+    // (far above it: straight down at it, as steeply as the jet can without running away)
+    let gam = Math.atan2(y1 - y0, ahead) + clamp(err / (V * (err < 0 ? 4.5 : 4)), -this.way.dive, 0.3);
+    gam = clamp(gam, -Math.max(this.way.dive, 12 * DEG), (fm.cas > 250 * KT ? 22 : 12) * DEG);
+    // too high to come in fast: a straight, steep, slower way down to the start of the glide path
+    const y = fm.pos.y - arr.rwy.aim.y, len = this.way.fin.len;
+    if (y > this.way.height(left) + 120 && left > len + 300) {
+      const direct = Math.atan2(y - this.way.height(len), left - len - 200);
+      if (fm.cas > this.way.speed(left, y) + 15) gam = Math.max(gam, -Math.min(0.45, direct * 1.12));
+    }
     // the ground coming up in the next few seconds, wherever the route says it should be: climb
     let danger = false, hard = false;
+    const out = clamp((Math.min(this.pull(p, fm.cas), 4) - 1) * 9.81 * 0.75, 7, 22);
     for (let t = 1; t <= 8 && left > 3000; t++) {
       let gx = fm.pos.x + fm.vel.x * t, gz = fm.pos.z + fm.vel.z * t;
       if (off < 250) {
@@ -807,23 +883,33 @@ export class AutoFly {
         gx = q.x;
         gz = q.z;
       }
-      if (fm.pos.y + fm.vel.y * t < terrainHeight(gx, gz) + (left > 9000 ? 80 : 45)) {
+      // (where it would be if it started to pull out now)
+      const tp = fm.vel.y < 0 ? Math.min(t, -fm.vel.y / out) : 0;
+      const y = fm.pos.y + fm.vel.y * (tp || t) + 0.5 * out * tp * tp;
+      if (y < terrainHeight(gx, gz) + (left > 9000 ? 80 : 45)) {
         danger = true;
         if (t <= 3) hard = true;
       }
     }
     if (danger) gam = (hard ? 40 : 22) * DEG;
-    this.turnTo(p, _pt.x, _pt.z, gam, hard ? 25 : danger ? 45 : 74, hard ? 7 : danger ? 5 : 4.5);
+    this.turnTo(p, _pt.x, _pt.z, gam, hard ? 25 : danger ? 45 : 78, hard || danger ? 7 : 5.5);
     if (this.gearLaw(p)) this.pathPitch(p, gam, dt, 1.3);
     else this.lastGam = Math.asin(clamp(fm.vel.y / V, -1, 1));
 
     // --- the speed: as fast as it was told to go, until it has to slow down for the landing
-    const cruise = Math.max(this.casFor(p, this.speedKts), 350 * KT);
-    const want = Math.min(cruise, fastest);
+    // (never slower than 640 kt on the way in, burner and all, unless it has been told not to use it)
+    const cruise = Math.max(this.casFor(p, this.speedKts), Math.min(this.abMode === 'off' ? 450 : 640, p.spec.maxIasKts * 0.87) * KT);
+    // (and no faster round the turn onto final than its radius allows)
+    const toBend = left - arr.final - arr.bend - 300;
+    const bend = arr.bend > 400 && left > arr.final - 300 ? this.lastTurn() * 1.05 * Math.exp((0.8 * this.way.brake * Math.max(0, toBend)) / 23700) : Infinity;
+    // (and it speeds up only once it is out of the first turn, which would grow wider and wider)
+    if (arr.length - left < 150) this.leadV = Math.max(fm.cas, this.way.onSpeed * 1.5);
+    const lead = arr.length - left < arr.lead - 400 && arr.lead > 900 ? this.leadV * 1.04 : Infinity;
+    const want = Math.min(cruise, fastest, bend, lead);
     if (danger) {
       c.throttle = this.abMode === 'off' ? 1 : 1.1;
       c.speedbrake = false;
-    } else this.thrust(p, want, dt, 0.0, left > 12000, 10, true);
+    } else this.thrust(p, want, dt, 0.0, left > 6000, 10, true);
     // (the gear comes down on the straight final: it changes how the stick works, no thing for a hard turn)
     c.gearDown = false;
   }
@@ -915,12 +1001,20 @@ export class AutoFly {
     let gam = -slope + clamp(pathErr / 25 + this.gsI * 0.004, -3, s > 1500 && pathErr > 40 ? 8 : 3) * DEG;
     if (!this.gsCap && pathErr < 0 && fm.pos.y - this.glideY(s) > 0) gam = Math.max(gam, -slope - 5 * DEG);
     if (!this.gsCap && pathErr > 0) gam = Math.max(gam, 0);
+    // well above it: straight down to where the glide path starts
+    const len = this.way.fin.len;
+    if (pathErr < -120 && s > len * 0.6) gam = -clamp(Math.atan2(hRwy - this.way.height(len * 0.5), s - len * 0.5) * 1.05, slope, 0.4);
+    // (never diving faster than it can still pull out of above the runway)
+    const most = Math.sqrt(11 * Math.max(0, hRwy - 18 + Math.min(0, fm.vs) * 1.1) + (0.055 * V) ** 2);
+    gam = Math.max(gam, -Math.asin(clamp(most / V, 0.05, 0.6)));
     this.turnTo(p, cx, cz, gam, s < 1500 ? 15 : s < 3000 ? 30 : 45, 3.5);
     if (this.gearLaw(p)) this.pathPitch(p, gam, dt, 1.3);
     else this.lastGam = Math.asin(clamp(fm.vel.y / Math.max(40, fm.vel.length()), -1, 1));
-    c.gearDown = true;
+    // (the gear waits until it is slow enough: near 300 kt the stick is half in one control law and half
+    // in the other, which makes a weak pull-out)
+    c.gearDown = fm.gearPos > 0.02 || fm.cas < 272 * KT || s < 1700;
     // fast for as long as it can be, on-speed for the last mile
-    const base = speedAt(s, onSpeed * KT, this.landDrag) / KT;
+    const base = this.way.speed(s, hRwy, onSpeed * KT) / KT;
     // below the path: carry a little more energy (the throttle helps the climb back up)
     const target = base + clamp(pathErr * 0.4, -5, 15);
     this.thrust(p, target * KT, dt, s < 2500 && !p.spec.rocket ? 0.2 : 0, false, 5, true);
@@ -960,7 +1054,7 @@ export class AutoFly {
     }
     // derotate, then brakes
     c.pitch = p.type === 'SLEIGH' ? 0 : this.phaseT < 1.2 ? -0.1 : -0.25;
-    c.wheelBrake = this.phaseT > 1.5 ? 1 : 0;
+    c.wheelBrake = this.phaseT > 0.8 ? 1 : 0;
     if (r) {
       const hdgErr = ((r.hdg - fm.heading + 540) % 360) - 180;
       const { e } = this.track(p);
@@ -1014,12 +1108,12 @@ export class AutoFly {
     const fm = p.fm;
     const cv = this.cv;
     const on = this.cvSpeed(p);
-    const cruise = Math.max(this.casFor(p, this.speedKts), 350 * KT);
+    const cruise = Math.max(this.casFor(p, this.speedKts), Math.min(this.abMode === 'off' ? 450 : 640, p.spec.maxIasKts * 0.87) * KT);
     const tas = fm.cas > 30 ? clamp(fm.tas / fm.cas, 1, 1.6) : 1;
     const w = wind.surfaceKts * KT * 1.08;
     const wx = -Math.sin(wind.fromDeg * DEG) * w, wz = Math.cos(wind.fromDeg * DEG) * w;
     // the speed it has now runs into the planned one over the next few seconds
-    const lag = fm.cas - Math.min(cruise, speedAt(d, on, this.landDrag, DECK_FINAL));
+    const lag = fm.cas - Math.min(cruise, this.way.speed(d, fm.pos.y - cv.y, on));
     const n = arr ? 40 : 16;
     let t = 0;
     for (let i = 0; i < n; i++) {
@@ -1032,7 +1126,7 @@ export class AutoFly {
         ux = (q.x - ax) / l;
         uz = (q.z - az) / l;
       }
-      const cas = Math.min(cruise, speedAt(left, on, this.landDrag, DECK_FINAL)) + lag * Math.exp(-(d - left) / 700);
+      const cas = Math.min(cruise, this.way.speed(left, Infinity, on)) + lag * Math.exp(-(d - left) / (lag < 0 ? 3500 : 1200));
       t += d / n / Math.max(40, cas * (1 + (tas - 1) * (left / Math.max(1, d))) + wx * ux + wz * uz);
     }
     return t;
@@ -1045,7 +1139,7 @@ export class AutoFly {
       // refine the touchdown time smoothly (a jump would swing the final course about), and
       // less and less close in: a fixed aim point the jet can line up on exactly
       const want = now + this.cvTimeNeeded(p, Math.max(0, this.cv.d), null);
-      const rate = this.cv.d < 250 ? 0 : this.cv.d < 1500 ? 0.4 : 1;
+      const rate = this.cv.d < 250 ? 0 : this.cv.d < 1500 ? 0.4 : this.cv.d < 3000 ? 1 : 3;
       this.cvTd += clamp(want - this.cvTd, -rate * this.dtLast, rate * this.dtLast);
       this.cvGeometry(p, this.cvTd);
       return;
@@ -1054,33 +1148,40 @@ export class AutoFly {
     // the plan holds as long as the jet is on time for it (a few seconds are made up on the way)
     if (arr && this.cvTd > 0) {
       this.cvLate = now + this.cvTimeNeeded(p, arr.left, arr) - this.cvTd;
-      const redo = this.clock - this.arrT > 5 && ((Math.abs(this.cvLate) > 4 && arr.left > arr.final + 4500) || arr.left < 1500);
+      const redo = this.clock - this.arrT > 5 && ((Math.abs(this.cvLate) > 5 && arr.left > arr.final + 4500) || arr.left < 1500);
       if (!redo) {
         this.cvGeometry(p, this.cvTd);
         return;
       }
     }
     const fm = p.fm;
-    const jet = { x: fm.pos.x, y: fm.pos.y + Math.max(0, fm.vel.y) * 5, z: fm.pos.z, vx: fm.vel.x, vz: fm.vel.z, cas: fm.cas, onSpeed: this.cvSpeed(p), drag: this.landDrag, radius: (TURN_RADIUS[p.type] ?? 1500) * 1.1, fin: DECK_FINAL };
-    // where the ship will be depends on how long the way there takes, and the other way round:
-    // from a few guesses, soonest first, until the two agree
-    const direct = Math.hypot(fm.pos.x - this.carrier!.x, fm.pos.z - this.carrier!.z) / 170;
-    let miss = Infinity;
-    for (const guess of [direct, direct + 45, direct + 90, direct + 150]) {
-      let td = now + guess;
-      for (let k = 0; k < 4 && miss > 1.5; k++) {
-        this.cvGeometry(p, td);
-        const cv = this.cv;
-        const hdg = (Math.atan2(cv.ux, -cv.uz) / DEG + 360) % 360;
-        const arr = planArrival(jet, [{ f: this.dest!.field!, ux: cv.ux, uz: cv.uz, aim: { x: cv.x, y: cv.y, z: cv.z }, hdg, name: '' }]);
-        const t = now + this.cvTimeNeeded(p, arr.length, arr);
-        if (Math.abs(t - td) < miss) {
-          miss = Math.abs(t - td);
-          this.arr = arr;
-          this.cvTd = td;
-        }
-        td = t;
+    const jet = { x: fm.pos.x, y: fm.pos.y + Math.max(0, fm.vel.y) * 5, z: fm.pos.z, vx: fm.vel.x, vz: fm.vel.z, cas: fm.cas, way: this.way, steep: 1, radius: (f: number) => this.lastRadius(p, f) * 1.1, radiusNow: this.radiusNow(p) };
+    this.way = this.wayDown(p);
+    // where the ship will be depends on how long the way there takes, and the other way round: try
+    // one arrival time after another, soonest first, until there is a route that takes just that long
+    const direct = Math.hypot(fm.pos.x - this.carrier!.x, fm.pos.z - this.carrier!.z) / 260;
+    const cv = this.cv;
+    const route = (td: number, slack: number, most: number): number => {
+      this.cvGeometry(p, now + td);
+      const hdg = (Math.atan2(cv.ux, -cv.uz) / DEG + 360) % 360;
+      const arr = planArrival(jet, [{ f: this.dest!.field!, ux: cv.ux, uz: cv.uz, aim: { x: cv.x, y: cv.y, z: cv.z }, hdg, name: '' }], (l, round, high) => round < most && high < (most > 900 ? 400 : 1) && Math.abs(this.cvTimeNeeded(p, l, null) - td) < slack);
+      if (!arr) return Infinity;
+      const t = this.cvTimeNeeded(p, arr.length, arr);
+      if (Math.abs(t - td) < miss) {
+        miss = Math.abs(t - td);
+        this.arr = arr;
+        this.cvTd = now + td;
       }
+      return t;
+    };
+    let miss = Infinity;
+    for (const most of [270, 400, 999]) {
+      for (let td = direct; td < direct + 260 && miss > 5; td += 6) {
+        const t = route(td, 14, most);
+        // near enough: home in on it
+        if (Math.abs(t - td) < 9) for (let k = 0, x = t; k < 3 && miss > 1 && Number.isFinite(x); k++) x = route(x, 14, most);
+      }
+      if (miss < 5) break;
     }
     this.cvGeometry(p, this.cvTd);
     this.cvLate = 0;
@@ -1101,7 +1202,7 @@ export class AutoFly {
 
   /** Glide path height (world) for the wheels, `d` metres short of touchdown. */
   private cvPathY(d: number): number {
-    return this.cv.y + heightAt(d, this.landDrag, DECK_FINAL);
+    return this.cv.y + this.way.height(d);
   }
 
   private carrierApproach(p: Aircraft, dt: number): void {
@@ -1185,7 +1286,7 @@ export class AutoFly {
         this.cvPlan(p);
       }
       // a touch faster when late for the deck, a touch slower when early
-      this.follow(p, dt, off, speedAt(this.arr!.left, this.cvSpeed(p), this.landDrag, DECK_FINAL) * clamp(1 + this.cvLate * 0.015, 0.94, 1.06));
+      this.follow(p, dt, off, this.way.speed(this.arr!.left, fm.pos.y - cv.y) * clamp(1 + this.cvLate * 0.015, 0.94, 1.06));
       return;
     }
     // --- final: the line to where the deck will be, on a 3.5 degree path --------
@@ -1193,7 +1294,7 @@ export class AutoFly {
     // the speed is set per jet (a steady speed keeps the touchdown time, and so the aim
     // point, steady); a jet that still runs out of angle of attack gets more, slowly
     if (this.gearLaw(p)) this.aoaGuard = clamp(this.aoaGuard + (aoa > 15 ? (aoa - 15) * 2 : 0) * dt, 0, 30);
-    const onSpeed = speedAt(d, this.cvSpeed(p), this.landDrag, DECK_FINAL) / KT;
+    const onSpeed = this.way.speed(d, fm.pos.y - cv.y, this.cvSpeed(p)) / KT;
     const V = Math.max(40, fm.vel.length());
     const Lc = d < 3000 ? clamp(V * 2.6, 150, 1400) : clamp(V * 4, 200, 1400);
     const sc = d - Lc;

@@ -3,6 +3,21 @@
 Every update gets a version number and notes here. The game shows the same
 notes under **NOTES** in the menu.
 
+## v7.34.0 (2026-12-25)
+
+### Air Combat: The autopilot attacks the runway
+
+- **Improved: Auto-land dives straight in**
+  - It stops holding back: full speed in, a dive of up to 35 degrees with the brakes out, one hard turn and late braking onto a short final. From where free flight starts in the air, most fighters are down and stopped in about 90 seconds.
+- **Fixed: No more 360s before landing**
+  - It no longer flies a full circle to lose height or speed. It dives instead, or turns back onto the other end of the runway. Only high mountains in the way, or some of the heaviest jets, can still make it circle.
+- **Fixed: Hard turns that did not turn**
+  - When it had to turn and descend together it banked hard but hardly pulled, so it drifted wide. Now it rolls over and pulls, like a real fighter pilot.
+- **Improved: Carrier landings**
+  - It meets the ship the first time almost every time: far fewer wave-offs and missed wires.
+- **Improved: Faster trips**
+  - Auto-Fly now starts at 600 knots instead of 480, and short trips stay lower. The speed slider still sets what you like.
+
 ## v7.33.1 (2026-12-25)
 
 ### Air Combat: Flaps

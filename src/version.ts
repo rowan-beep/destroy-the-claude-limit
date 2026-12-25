@@ -39,6 +39,20 @@ const note = (h: string, ...d: string[]): Note => ({ h, d });
 
 export const RELEASES: Release[] = [
   {
+    version: '7.34.0',
+    date: '2026-12-25',
+    air: {
+      title: 'The autopilot attacks the runway',
+      notes: [
+        improved('Auto-land dives straight in', 'It stops holding back: full speed in, a dive of up to 35 degrees with the brakes out, one hard turn and late braking onto a short final. From where free flight starts in the air, most fighters are down and stopped in about 90 seconds.'),
+        fixed('No more 360s before landing', 'It no longer flies a full circle to lose height or speed. It dives instead, or turns back onto the other end of the runway. Only high mountains in the way, or some of the heaviest jets, can still make it circle.'),
+        fixed('Hard turns that did not turn', 'When it had to turn and descend together it banked hard but hardly pulled, so it drifted wide. Now it rolls over and pulls, like a real fighter pilot.'),
+        improved('Carrier landings', 'It meets the ship the first time almost every time: far fewer wave-offs and missed wires.'),
+        improved('Faster trips', 'Auto-Fly now starts at 600 knots instead of 480, and short trips stay lower. The speed slider still sets what you like.'),
+      ],
+    },
+  },
+  {
     version: '7.33.1',
     date: '2026-12-25',
     air: {
