@@ -39,6 +39,22 @@ const note = (h: string, ...d: string[]): Note => ({ h, d });
 
 export const RELEASES: Release[] = [
   {
+    version: '7.35.0',
+    date: '2026-12-26',
+    air: {
+      title: 'The F-35A, remade',
+      notes: [
+        improved('New F-35A body', 'The whole jet is remodelled from fresh measurements: nose, canopy, intakes, spine, wings, fins and tailplanes, with new paint, panel lines, tapes and markings.'),
+        improved('New F-35A landing gear and bays', 'New legs, wheels, hoses and toothed doors, and wheel and weapon bays with frames, pipes and boxes inside.'),
+        improved('New F-35A nozzle', 'Fifteen separate petals that open and close with the throttle.'),
+        improved('New F-35A cockpit', 'A new wide screen panel, side consoles, seat and pilot, and no mirrors on the canopy frame.'),
+        improved('F-35A wing weapons in the right places', 'All six wing stations stand where the real ones do, each on its own real pylon.'),
+        improved('F-35A air brake you can see', 'The brake key now swings the rudders and flaps out, like the real jet does.'),
+        fixed('F-35A front flaps', 'They now point down when the flaps come out.'),
+      ],
+    },
+  },
+  {
     version: '7.34.0',
     date: '2026-12-25',
     air: {

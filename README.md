@@ -8,7 +8,7 @@ is generated procedurally at start-up.
 
 Fly real jets over several theaters: dogfights, campaigns, ranked 5v5, airstrikes, spy flights, carrier ops, aerial refuelling, airshows and online battles.
 
-Current version: **7.34.0**. Full history in [CHANGELOG.md](CHANGELOG.md).
+Current version: **7.35.0**. Full history in [CHANGELOG.md](CHANGELOG.md).
 
 ---
 
@@ -663,10 +663,16 @@ public/            static assets served as-is (cinematic stills)
 
 ## Credits
 
-The F-35A's shape is fitted to measurements of "F-35A Lightning II" by shangus930 on Sketchfab
-(https://sketchfab.com/3d-models/f-35a-lightning-ii-a06d6113cfb44a0aa7b8f17106aca9c4), licensed
-CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). None of its mesh or textures are in the game,
-only numbers measured from it.
+The F-35A's shape is fitted to measurements of two models on Sketchfab, both licensed under
+Creative Commons Attribution (https://creativecommons.org/licenses/by/4.0/):
+
+- "F-35A Lightning II" by Jeyhun1985
+  (https://sketchfab.com/3d-models/f-35a-lightning-ii-8f7f6386f242492caccbf0e9aee4d023)
+- "F-35A Lightning II" by shangus930
+  (https://sketchfab.com/3d-models/f-35a-lightning-ii-a06d6113cfb44a0aa7b8f17106aca9c4), used for
+  the first version of the jet
+
+None of their meshes or textures are in the game, only numbers measured from them.
 
 ## Release notes
 

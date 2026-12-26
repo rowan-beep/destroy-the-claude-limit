@@ -3,6 +3,25 @@
 Every update gets a version number and notes here. The game shows the same
 notes under **NOTES** in the menu.
 
+## v7.35.0 (2026-12-26)
+
+### Air Combat: The F-35A, remade
+
+- **Improved: New F-35A body**
+  - The whole jet is remodelled from fresh measurements: nose, canopy, intakes, spine, wings, fins and tailplanes, with new paint, panel lines, tapes and markings.
+- **Improved: New F-35A landing gear and bays**
+  - New legs, wheels, hoses and toothed doors, and wheel and weapon bays with frames, pipes and boxes inside.
+- **Improved: New F-35A nozzle**
+  - Fifteen separate petals that open and close with the throttle.
+- **Improved: New F-35A cockpit**
+  - A new wide screen panel, side consoles, seat and pilot, and no mirrors on the canopy frame.
+- **Improved: F-35A wing weapons in the right places**
+  - All six wing stations stand where the real ones do, each on its own real pylon.
+- **Improved: F-35A air brake you can see**
+  - The brake key now swings the rudders and flaps out, like the real jet does.
+- **Fixed: F-35A front flaps**
+  - They now point down when the flaps come out.
+
 ## v7.34.0 (2026-12-25)
 
 ### Air Combat: The autopilot attacks the runway

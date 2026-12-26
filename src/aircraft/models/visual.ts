@@ -1184,6 +1184,7 @@ export class AirframeVisual {
       g.position.set(cx, cy, p[2]);
       const store = this.storeMesh(st.store, this.ac.type);
       store.rotation.z = storeRoll(st.def);
+      if (st.def.noseDown) store.rotation.x = -st.def.noseDown;
       store.castShadow = true;
       g.add(store);
       if (racks.handled.has(st.def.id)) {

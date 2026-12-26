@@ -38,7 +38,11 @@ export function cut(g: THREE.BufferGeometry, planes: Plane[]): THREE.BufferGeome
   const sizes = attrs.map((a) => a.itemSize);
   const at = names.indexOf('position');
   const po = sizes.slice(0, at).reduce((a, b) => a + b, 0);
-  const row = (i: number): number[] => attrs.flatMap((a, k) => Array.from({ length: sizes[k] }, (_, c) => a.getComponent(i, c)));
+  const row = (i: number): number[] => {
+    const r: number[] = [];
+    for (let k = 0; k < attrs.length; k++) for (let c = 0; c < sizes[k]; c++) r.push(attrs[k].getComponent(i, c));
+    return r;
+  };
   const side = (r: number[], p: Plane) => r[po] * p.n.x + r[po + 1] * p.n.y + r[po + 2] * p.n.z - p.d;
   const keep: number[] = [], add: number[][] = [], out: number[][] = [];
   const n = g.index ? g.index.count : attrs[0].count;
@@ -46,17 +50,24 @@ export function cut(g: THREE.BufferGeometry, planes: Plane[]): THREE.BufferGeome
   const fan = (poly: number[][], to: number[][]) => {
     for (let i = 1; i + 1 < poly.length; i++) to.push(poly[0], poly[i], poly[i + 1]);
   };
+  // (which corners lie outside each plane, a bit a plane: worked out once a corner, most of them are nowhere near)
+  const P = attrs[at], fars = Array.from({ length: Math.ceil(planes.length / 31) }, () => new Int32Array(P.count)), plain = P.array instanceof Float32Array && !(P as { isInterleavedBufferAttribute?: boolean }).isInterleavedBufferAttribute && P.itemSize === 3 ? P.array : null;
+  planes.forEach((p, k) => {
+    const { x, y, z } = p.n, d = p.d, far = fars[Math.floor(k / 31)], bit = 1 << k % 31;
+    if (plain) for (let q = 0, o = 0; q < far.length; q++, o += 3) { if (plain[o] * x + plain[o + 1] * y + plain[o + 2] * z >= d) far[q] |= bit; }
+    else for (let q = 0; q < far.length; q++) if (P.getX(q) * x + P.getY(q) * y + P.getZ(q) * z >= d) far[q] |= bit;
+  });
   let hit = false;
   for (let i = 0; i < n; i += 3) {
-    const ids = [ix(i), ix(i + 1), ix(i + 2)];
-    // (most of the skin is nowhere near)
-    const P = ids.map((q) => [attrs[at].getX(q), attrs[at].getY(q), attrs[at].getZ(q)]);
-    if (planes.some((p) => P.every((q) => q[0] * p.n.x + q[1] * p.n.y + q[2] * p.n.z >= p.d))) {
-      keep.push(...ids);
+    const i0 = ix(i), i1 = ix(i + 1), i2 = ix(i + 2);
+    let away = false;
+    for (const far of fars) if (far[i0] & far[i1] & far[i2]) away = true;
+    if (away) {
+      keep.push(i0, i1, i2);
       continue;
     }
     hit = true;
-    let poly = ids.map(row);
+    let poly = [row(i0), row(i1), row(i2)];
     for (const p of planes) {
       const inside: number[][] = [], outside: number[][] = [];
       for (let a = 0; a < poly.length; a++) {
@@ -80,7 +91,8 @@ export function cut(g: THREE.BufferGeometry, planes: Plane[]): THREE.BufferGeome
     names.forEach((name, k) => {
       const s = sizes[k], old = base ? base[k].count : 0;
       const arr = new Float32Array((old + rows.length) * s);
-      for (let i = 0; i < old; i++) for (let c = 0; c < s; c++) arr[i * s + c] = base![k].getComponent(i, c);
+      if (base && base[k].array instanceof Float32Array && !(base[k] as { isInterleavedBufferAttribute?: boolean }).isInterleavedBufferAttribute) arr.set(base[k].array);
+      else for (let i = 0; i < old; i++) for (let c = 0; c < s; c++) arr[i * s + c] = base![k].getComponent(i, c);
       rows.forEach((r, i) => { for (let c = 0; c < s; c++) arr[(old + i) * s + c] = r[o + c]; });
       o += s;
       geo.setAttribute(name, new THREE.BufferAttribute(arr, s));
@@ -88,7 +100,8 @@ export function cut(g: THREE.BufferGeometry, planes: Plane[]): THREE.BufferGeome
   };
   const first = attrs[0].count;
   pack(add, g, attrs);
-  g.setIndex([...keep, ...add.map((_, i) => first + i)]);
+  for (let i = 0; i < add.length; i++) keep.push(first + i);
+  g.setIndex(keep);
   if (!out.length) return null;
   const piece = new THREE.BufferGeometry();
   pack(out, piece, null);
@@ -198,8 +211,8 @@ export function press(face: Face, outline: P2[], holes: P2[][], h: number, base 
   for (let pass = 0; pass < 9; pass++) {
     let more = false;
     tris = tris.flatMap((t) => {
-      const l = [0, 1, 2].map((k) => Math.max(Math.abs(t[k].y - t[(k + 1) % 3].y) / 0.075, Math.abs(t[k].x - t[(k + 1) % 3].x) / 0.16)), k = l.indexOf(Math.max(...l));
-      if (l[k] < 1) return [t];
+      const long = (p: THREE.Vector3, q: THREE.Vector3) => Math.max(Math.abs(p.y - q.y) / 0.075, Math.abs(p.x - q.x) / 0.16), l0 = long(t[0], t[1]), l1 = long(t[1], t[2]), l2 = long(t[2], t[0]), L = Math.max(l0, l1, l2), k = l0 === L ? 0 : l1 === L ? 1 : 2;
+      if (L < 1) return [t];
       more = true;
       const a = t[k], b = t[(k + 1) % 3], c = t[(k + 2) % 3], m = a.clone().add(b).multiplyScalar(0.5);
       return [[a, m, c], [m, b, c]];

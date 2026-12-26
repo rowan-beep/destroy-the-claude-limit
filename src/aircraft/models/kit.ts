@@ -790,6 +790,13 @@ export interface SkinParams {
   seamDepth?: number;
   /** upright sides standing over the wing's root, kept out of the coarse occlusion volume's shade: from z to z, above y, how light (0..1) */
   openSide?: [number, number, number, number];
+  /**
+   * fins that stand beside the body at the same length and height, so that both would show the same piece of the side sheets: outside x,
+   * behind z and above y the paint is read `dz` along and `dy` up from its place (the livery draws the fins there)
+   */
+  finSheet?: { x: number; z: number; y: number; dz: number; dy: number };
+  /** a wall inside an intake, seen past the outer side at the same length and height: inside x, from z0 to z1 and below y it is plain, in the paint found at one place [z, y] of the side sheets */
+  plainWall?: { x: number; z0: number; z1: number; y: number; at: [number, number] };
   /** camouflage patches over the factory paint: their colour and strength (0..1) */
   camo?: { color: THREE.Color; amount: number; /** 'spine': one darker patch over the back and the inner wings (the F-16's) instead of the mottled ones */ layout?: 'spine' };
 }
@@ -828,6 +835,10 @@ uniform vec3 aoMin;
 uniform vec3 aoSize;
 uniform float aoOn;
 uniform vec4 camo;        // the factory scheme's camouflage patches: colour, strength (0 = none)
+uniform vec3 finFrom;     // the fins' own piece of the side sheets: outside x (0 = off), behind z, above y
+uniform vec2 finMove;     // and how far off it lies, along and up
+uniform vec4 plainIn;     // the plain wall inside an intake: inside x (0 = off), from z, to z, below y
+uniform vec2 plainAt;     // where its paint is found on the side sheets
 uniform float camoSpine;  // 1 = the F-16's single patch over the back (spineMask) instead of the mottled ones
 uniform vec4 aoOpen;     // upright sides kept light: z from, z to, y above, how light (0 = off)
 varying vec3 vSkin;
@@ -916,8 +927,20 @@ const SKIN_FRAG = /* glsl */ `
     if ( wT > 0.01 ) { vec4 t = texture2D( skinTop, uT ); m += vec4( t.rgb * t.a, t.a ) * wT; vec4 b = texture2D( skinTop, uT, 3.5 ); mb += vec4( b.rgb * b.a, b.a ) * wT; }
     if ( wB > 0.01 ) { vec4 t = texture2D( skinBot, uB ); m += vec4( t.rgb * t.a, t.a ) * wB; vec4 b = texture2D( skinBot, uB, 3.0 ); mb += vec4( b.rgb * b.a, b.a ) * wB; }
     if ( wS > 0.01 ) {
-      vec4 t = sn.x > 0.0 ? texture2D( skinSideR, uS ) : texture2D( skinSide, uS );
-      vec4 b = sn.x > 0.0 ? texture2D( skinSideR, uS, 3.5 ) : texture2D( skinSide, uS, 3.5 );
+      vec4 t, b;
+      if ( finFrom.x > 0.0 && abs( vSkin.x ) > finFrom.x && vSkin.z > finFrom.y && vSkin.y > finFrom.z ) {
+        // (with the slopes of the unmoved place: the jump at the fin's foot is not one)
+        vec2 sx = dFdx( vSkin.zy ) / vec2( skinBox.z, skinH ), sy = dFdy( vSkin.zy ) / vec2( skinBox.z, skinH );
+        vec2 uF = uS + finMove / vec2( skinBox.z, skinH );
+        t = sn.x > 0.0 ? textureGrad( skinSideR, uF, sx, sy ) : textureGrad( skinSide, uF, sx, sy );
+        b = sn.x > 0.0 ? textureGrad( skinSideR, uF, sx * 11.3, sy * 11.3 ) : textureGrad( skinSide, uF, sx * 11.3, sy * 11.3 );
+      } else if ( abs( vSkin.x ) < plainIn.x && vSkin.z > plainIn.y && vSkin.z < plainIn.z && vSkin.y < plainIn.w ) {
+        vec2 uP = ( plainAt - vec2( skinBox.y, skinBox.w ) ) / vec2( skinBox.z, skinH );
+        t = b = sn.x > 0.0 ? textureLod( skinSideR, uP, 3.0 ) : textureLod( skinSide, uP, 3.0 );
+      } else {
+        t = sn.x > 0.0 ? texture2D( skinSideR, uS ) : texture2D( skinSide, uS );
+        b = sn.x > 0.0 ? texture2D( skinSideR, uS, 3.5 ) : texture2D( skinSide, uS, 3.5 );
+      }
       m += vec4( t.rgb * t.a, t.a ) * wS;
       mb += vec4( b.rgb * b.a, b.a ) * wS;
     }
@@ -1252,6 +1275,10 @@ export function skinMaterial(p: SkinParams): THREE.MeshStandardMaterial {
     aoSize: { value: new THREE.Vector3(1, 1, 1) },
     aoOn: { value: 0 },
     aoOpen: { value: new THREE.Vector4(...(p.openSide ?? [0, 0, 0, 0])) },
+    finFrom: { value: p.finSheet ? new THREE.Vector3(p.finSheet.x, p.finSheet.z, p.finSheet.y) : new THREE.Vector3() },
+    plainIn: { value: p.plainWall ? new THREE.Vector4(p.plainWall.x, p.plainWall.z0, p.plainWall.z1, p.plainWall.y) : new THREE.Vector4() },
+    plainAt: { value: new THREE.Vector2(...(p.plainWall?.at ?? [0, 0])) },
+    finMove: { value: p.finSheet ? new THREE.Vector2(p.finSheet.dz, p.finSheet.dy) : new THREE.Vector2() },
     camoSpine: { value: p.camo?.layout === 'spine' ? 1 : 0 },
     camo: { value: p.camo ? new THREE.Vector4(p.camo.color.r, p.camo.color.g, p.camo.color.b, p.camo.amount) : new THREE.Vector4(0, 0, 0, 0) },
   };

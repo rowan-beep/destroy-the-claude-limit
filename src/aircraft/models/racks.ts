@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 import { join, colorize, roundBox, rod, P2, loftProfile, stations } from './kit';
 import type { AircraftSpec, StationDef, StoreType } from '../specs';
-import { storeCenterX, storeCenterY, storeRadius, storeRoll, hungOnRack, onShoulder } from './stores';
+import { storeCenterX, storeCenterY, storeRadius, storeRoll, hungOnRack, onShoulder, PYLON_DROP } from './stores';
 
 type V3 = THREE.Vector3;
 const v3 = (x: number, y: number, z: number): V3 => new THREE.Vector3(x, y, z);
@@ -470,6 +470,8 @@ const RACKS: Partial<Record<string, RackStyle>> = {
   // Each station its own: the outer wing pylon a small MICA pylon; the fuselage pylons short (1.9 m) with their
   // front edge leaning back from a low nose, starting just ahead of the missile's middle (a Greek Rafale's
   // Meteor station close up; an empty one after a Meteor launch, omnirole-rafale.com).
+  // F-35A (drawn by lightning() above; its rails and pylons wear the jet's own dark grey)
+  F35A: { len: 2.97, front: 0.93, half: 0.07, nose: 0.2, tail: 0.3, launcher: 'us', lauLen: [2.85, 2.5], lauAft: 0.1, lauW: 0.1, lauH: 0.1, pylon: '#5b6063', rail: '#64696c' },
   RAFALE: { len: 2.15, front: 0.92, heavyLen: 2.2, heavyFront: 0.92, heavyGap: 0.045, half: 0.075, nose: 0.5, tail: 0.25, noseCut: 0.55, keel: 0.92, round: 0.12, launcher: 'eu', lauLen: [3.05, 2.75], lauAft: 0.15, lauW: 0.1, lauH: 0.1, over: 0.3, by: [{ min: 4.0, max: 4.5, s: { len: 1.75, front: 0.75, half: 0.06 } }, { min: 1.9, max: 2.3, s: { front: 1.35, heavyLen: 2.9, heavyFront: 1.45 } }, { min: 1.3, max: 1.4, s: { len: 2.4, front: 1.03, half: 0.07, nose: 0.45, noseCut: 0.92, tail: 0.12, keel: 0.92, round: 0.08 } }, { min: 0.9, max: 1.2, s: { len: 1.68, front: 0.84, half: 0.06, rake: 0.2, nose: 0.2, noseCut: 0 } }], pylon: '#8b9398', rail: '#a7adb1' },
   // Gripen E (photo: a Meteor under the wing beside the main gear, on the ramp): short, compact pylons with
   // rounded noses, a bulky launcher right under them and the missile tucked close; IRIS-Ts under the
@@ -544,6 +546,105 @@ function slanted(parts: THREE.BufferGeometry[], ss: RackStyle, d: StationDef, cx
   const own: THREE.BufferGeometry[] = [paint(slab({ x: 0, z0, z1: z0 + ss.len, top: (q) => h + 0.035 + (top(q) - fy) * up, bot: () => keel, half: ss.half, nose: ss.nose, tail: ss.tail, noseCut: ss.noseCut, keel: ss.keel, round: ss.round, tailRise: 0.2 }), colour)];
   for (const q of [-0.42, 0.42]) for (const s of [-1, 1]) own.push(paint(rod(v3(s * ss.half * 0.8, keel + 0.012, z + q), v3(s * r * 0.93, r * 0.45, z + q), 0.011, 0.008, 8), metal), paint(rb(0.018, 0.045, 0.05, 0.004).translate(s * r * 0.98, r * 0.42, z + q), metal));
   for (const g of own) parts.push(g.rotateZ(storeRoll(d)).translate(cx, cy, 0));
+}
+
+/**
+ * A flat-sided body through rings of points (every ring the same count, going round the same way): each face has its own corners,
+ * so its edges stay sharp. The first and last ring are closed.
+ */
+function facets(rings: V3[][]): THREE.BufferGeometry {
+  const pos: number[] = [], nor: number[] = [], idx: number[] = [], n = new THREE.Vector3(), e = new THREE.Vector3(), f = new THREE.Vector3();
+  const face = (p: V3[]) => {
+    n.set(0, 0, 0);
+    for (let i = 1; i + 1 < p.length; i++) n.add(e.subVectors(p[i], p[0]).cross(f.subVectors(p[i + 1], p[0])));
+    if (n.lengthSq() < 1e-14) return;
+    n.normalize();
+    const at = pos.length / 3;
+    for (const q of p) pos.push(q.x, q.y, q.z), nor.push(n.x, n.y, n.z);
+    for (let i = 1; i + 1 < p.length; i++) idx.push(at, at + i, at + i + 1);
+  };
+  const m = rings[0].length;
+  for (let i = 0; i + 1 < rings.length; i++) for (let j = 0; j < m; j++) face([rings[i][j], rings[i][(j + 1) % m], rings[i + 1][(j + 1) % m], rings[i + 1][j]]);
+  face(rings[0].slice().reverse());
+  face(rings[rings.length - 1]);
+  // (whichever way round the rings were given, the faces look outward)
+  let vol = 0;
+  const a = v3(0, 0, 0), b = v3(0, 0, 0), c = v3(0, 0, 0);
+  for (let i = 0; i < idx.length; i += 3) vol += a.fromArray(pos, idx[i] * 3).dot(b.fromArray(pos, idx[i + 1] * 3).cross(c.fromArray(pos, idx[i + 2] * 3)));
+  if (vol < 0) {
+    for (let i = 0; i < idx.length; i += 3) [idx[i + 1], idx[i + 2]] = [idx[i + 2], idx[i + 1]];
+    for (let i = 0; i < nor.length; i++) nor[i] = -nor[i];
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setIndex(idx);
+  return g;
+}
+
+/** A swept blade between the wing and what hangs under it: sharp-edged fore and aft, its upper end following the skin. z: [front, rear] at the foot and at the wing. */
+function blade(x: number, half: number, foot: [number, number], wing: [number, number], bot: (z: number) => number, top: (z: number) => number, edge: [number, number]): THREE.BufferGeometry {
+  const rings: V3[][] = [];
+  for (let k = 0; k <= 4; k++) {
+    const h = k / 4, a = foot[0] + (wing[0] - foot[0]) * h, b = foot[1] + (wing[1] - foot[1]) * h, m = (a + b) / 2;
+    const at = (w: number, z: number) => v3(x + w, bot(z) + h * (top(z) - bot(z)), z);
+    rings.push([at(0, a), at(half, a + edge[0]), at(half, m), at(half, b - edge[1]), at(0, b), at(-half, b - edge[1]), at(-half, m), at(-half, a + edge[0])]);
+  }
+  return facets(rings);
+}
+
+/** the two side braces that steady an F-35 pylon under the wing, and the pin at the end of each */
+function braces(x: number, half: number, out: number, z: number, deep: number, long: number, top: (z: number) => number): THREE.BufferGeometry[] {
+  const gs: THREE.BufferGeometry[] = [];
+  for (const s of [-1, 1]) {
+    const ring = (w: number, d: number, l: number) => [v3(x + s * w, top(z - l) - d, z - l), v3(x + s * w, top(z + l) - d, z + l), v3(x + s * w, top(z + l) + 0.008, z + l), v3(x + s * w, top(z - l) + 0.008, z - l)];
+    gs.push(facets([ring(half * 0.6, deep, long), ring(half + (out - half) * 0.3, deep * 0.52, long * 0.72), ring(half + (out - half) * 0.62, deep * 0.28, long * 0.55), ring(out, deep * 0.2, long * 0.48)]));
+    gs.push(rod(v3(x + s * (out - 0.035), top(z) - deep * 0.2 - 0.007, z), v3(x + s * (out - 0.035), top(z) + 0.01, z), 0.02, 0.02, 10));
+  }
+  return gs;
+}
+
+/**
+ * The F-35A's own wing pylons. The two inner ones (the bomb pylon both share: a long low beam with the ejector in its wider front half,
+ * a pointed dark nose and a tail tapering to a round end, held under the wing by a short swept blade and two side braces) from the
+ * programme office's stores drawing (where, and how long) and a photograph from below (the shape). The outer one, a swept blade with
+ * its rail tilted 45 degrees outward and the missile on the rail's outer side, is measured on the reference model.
+ */
+function lightning(parts: THREE.BufferGeometry[], ss: RackStyle, d: StationDef, store: StoreType, sk: Skin): void {
+  const top = skinFn(sk), s = Math.sign(sk.x), x = sk.x, sunk = (z: number) => top(z) + 0.03;
+  const pylonC = C(ss.pylon), railC = C(ss.rail), metal = C('#a4aaad'), dark = C('#1f2326');
+  const cx = storeCenterX(d, store), cy = storeCenterY(d, store), r = storeRadius(store), z = d.pos[2];
+  const put = (c: THREE.Color, ...gs: THREE.BufferGeometry[]) => parts.push(...gs.map((g) => paint(g, c)));
+  if (d.cant !== undefined) {
+    const line = (q: number) => -0.39 + 0.1 * (q - 1.79);
+    put(pylonC, blade(x, 0.061, [1.79, 3.14], [2.25, 2.88], line, sunk, [0.16, 0.12]), ...braces(x, 0.061, 0.126, 2.4, 0.075, 0.11, top));
+    // the fairing between the blade's foot and the rail, bulging toward the body
+    const sec = (q: number, k: number) => ([[0.05, 0.12], [-0.055, 0.11], [-0.078, 0.06], [-0.078, -0.045], [-0.01, -0.125], [0.06, -0.06]] as P2[]).map(([a, b]) => v3(x + s * a * k, line(q) + b * k + 0.02 * (1 - k), q));
+    put(pylonC, facets([sec(1.7, 0.45), sec(1.84, 1), sec(3.02, 1), sec(3.18, 0.6)]));
+    const lp: THREE.BufferGeometry[] = [];
+    lauUS(lp, r, 2.5, 0.225, 0.09, 0.13);
+    put(railC, ...lp.map((g) => g.rotateZ(d.cant as number).rotateX(-(d.noseDown ?? 0)).translate(cx, cy, z)));
+    return;
+  }
+  // b: where the side braces stand (the drawing and the reference model's covers agree on both); k: the keel
+  const b = Math.abs(x) < 3.7 ? 1.27 : 2.11, k = (d.attach ?? d.hang ?? 0) - PYLON_DROP;
+  put(pylonC, blade(x, 0.07, [b - 0.62, b + 2.0], [b - 0.2, b + 0.98], () => k + 0.12, sunk, [0.2, 0.3]), ...braces(x, 0.07, 0.24, b, 0.27, 0.17, top));
+  const ring = (q: number, w: number, y0: number, y1: number, c: number) => ([[-w + c, y0], [w - c, y0], [w, y0 + c], [w, y1 - c], [w - c, y1], [-w + c, y1], [-w, y1 - c], [-w, y0 + c]] as P2[]).map(([a, y]) => v3(x + a, k + y, b + q));
+  put(pylonC, facets([ring(-0.73, 0.085, 0.015, 0.15, 0.03), ring(-0.56, 0.13, 0, 0.19, 0.03), ring(0.16, 0.13, 0, 0.2, 0.03), ring(0.33, 0.08, 0, 0.2, 0.025), ring(1.5, 0.075, 0, 0.17, 0.025), ring(1.94, 0.07, 0.004, 0.15, 0.025), ring(2.02, 0.055, 0.03, 0.125, 0.025), ring(2.05, 0.03, 0.055, 0.1, 0.015)]));
+  put(dark, facets([ring(-0.93, 0.008, 0.055, 0.07, 0.003), ring(-0.85, 0.045, 0.035, 0.11, 0.015), ring(-0.725, 0.08, 0.02, 0.145, 0.03)]));
+  // under the keel: the ejector's well with its bright beam, and the three openings behind it
+  put(dark, rb(0.17, 0.006, 0.66, 0.002).translate(x, k - 0.002, b - 0.2), ...([[0.5, 0.17], [0.73, 0.16], [0.94, 0.06]] as P2[]).map(([q, l]) => rb(0.07, 0.006, l, 0.002).translate(x, k - 0.002, b + q)));
+  put(metal, rb(0.07, 0.008, 0.46, 0.002).translate(x, k - 0.004, b - 0.2));
+  const p0 = parts.length;
+  if (hungOnRack(store)) swayBraces(parts, x, k, cy, b - 0.2, r, 0.5);
+  else {
+    const lp: THREE.BufferGeometry[] = [];
+    const yt = lauUS(lp, r, isIr(store) ? 2.5 : 2.85, isIr(store) ? 0.225 : 0.1, 0.1, ss.lauH);
+    for (const q of [-0.45, 0.05]) lp.push(rb(0.09, Math.max(0.01, k + 0.02 - cy - yt), 0.14, 0.006).translate(0, (yt + k + 0.02 - cy) / 2, b - 0.2 + q + 0.2 - z));
+    put(railC, ...lp.map((g) => g.translate(cx, cy, z)));
+    return;
+  }
+  for (let i = p0; i < parts.length; i++) paint(parts[i], metal);
 }
 
 export interface JetRacks {
@@ -711,6 +812,14 @@ export function jetRacks(spec: AircraftSpec, loaded: Loaded[]): JetRacks {
     const d = l.def;
     if (d.mount === 'internal' || handled.has(d.id) || (d.rack !== undefined && d.hang !== undefined)) continue;
     const ss = styleAt(st, d.pos[0]);
+    if (spec.type === 'F35A') {
+      // (the outer missile hangs beside its pylon: the skin over the pylon, not over the missile)
+      const own = SKIN.F35A?.[d.id];
+      if (!own) continue;
+      lightning(parts, ss, d, l.store, own);
+      handled.add(d.id);
+      continue;
+    }
     const cx = storeCenterX(d, l.store), cy = storeCenterY(d, l.store), r = storeRadius(l.store);
     const z = d.pos[2];
     if (d.mount === 'rail' && d.attachX !== undefined) {
@@ -795,6 +904,15 @@ const SKIN: Partial<Record<string, Record<number, Skin>>> = {
     8: { x: 2.3, z: 1.25, y: [null, 0.292, 0.262, 0.239, 0.226, 0.224, 0.231, 0.244, 0.261] },
     9: { x: 3.45, z: 1.6, y: [null, null, 0.255, 0.233, 0.216, 0.212, 0.22, 0.235, 0.255] },
     10: { x: 4.3, z: 2, y: [null, null, 0.239, 0.226, 0.211, 0.211, 0.223, 0.241, 0.263] },
+  },
+  F35A: {
+    // (1 and 10: over the pylons, which stand inboard of their missiles)
+    1: { x: -4.914, z: 2.4, y: [null, null, -0.021, 0.006, 0.023, 0.058, 0.087, 0.109, null] },
+    2: { x: -4.2545, z: 2.3, y: [null, -0.01, -0.008, -0.012, -0.001, 0.023, 0.048, 0.067, 0.087] },
+    3: { x: -3.073, z: 1.45, y: [null, null, -0.019, -0.037, -0.045, -0.051, -0.046, -0.041, -0.032] },
+    8: { x: 3.073, z: 1.45, y: [null, null, -0.019, -0.037, -0.045, -0.051, -0.046, -0.041, -0.032] },
+    9: { x: 4.2545, z: 2.3, y: [null, -0.01, -0.008, -0.012, -0.001, 0.023, 0.048, 0.067, 0.087] },
+    10: { x: 4.914, z: 2.4, y: [null, null, -0.021, 0.006, 0.023, 0.058, 0.087, 0.109, null] },
   },
   F15EX: {
     1: { x: -4.55, z: 3.45, y: [null, 0.297, 0.291, 0.286, 0.283, 0.286, 0.294, 0.306, 0.321] },

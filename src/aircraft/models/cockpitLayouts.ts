@@ -97,6 +97,8 @@ export interface CockpitLayout {
   rhino?: boolean;
   /** the Rafale's own fittings (rafalePanel.ts): the coaming, the head-level display's block, the HUD's fins and plate */
   rafale?: boolean;
+  /** the F-35A's own fittings (f35aPanel.ts): the hood, the slanting side panels, the pedestal, the sills, the broad bow; no mirrors */
+  lightning?: boolean;
   /** the panel's outline: the usual one with the knee notch, or the X-15's arched top */
   panelShape?: 'std' | 'arch';
   /** language of the lit legends (master caution, fire) */
@@ -122,15 +124,16 @@ export const COCKPIT_LAYOUTS: Record<AircraftType, CockpitLayout> = {
   // under its middle; no HUD -- the glare shield is low and bare, the symbology is on the helmet; dark grey
   // panels and consoles; the side-stick on the right console, the throttle on the left; the US16E seat.
   F35A: {
-    panelDist: 0.62,
-    panelDrop: 0.25,
-    panelTilt: 0.28,
-    panelHalfWidth: 0.38,
-    panelHeight: 0.36,
-    glareDrop: 0.19,
-    glareLip: 0.06,
+    lightning: true,
+    panelDist: 0.7,
+    panelDrop: 0.2,
+    panelTilt: 0.2,
+    panelHalfWidth: 0.41,
+    panelHeight: 0.42,
+    glareDrop: 0.144,
+    glareLip: 0.075,
     hud: { dist: 0.58, halfW: 0.12, top: 0.09, bottom: -0.16, style: 'hmd' },
-    consoleDrop: 0.47,
+    consoleDrop: 0.58,
     tub: 0x45494e,
     panel: 0x222528,
     console: 0x2a2d31,
@@ -139,7 +142,7 @@ export const COCKPIT_LAYOUTS: Record<AircraftType, CockpitLayout> = {
     glare: 0x17191b,
     seatKind: 'mk16',
     label: 'F-35A',
-    gear: { px: -0.32, py: 0.2 },
+    gear: { px: -0.316, py: 0.19 },
     lockShoot: false,
     stick: 'side',
     grip: 'side',
@@ -158,14 +161,14 @@ export const COCKPIT_LAYOUTS: Record<AircraftType, CockpitLayout> = {
           slots: [0, 2],
         },
         px: 0,
-        py: 0.13,
+        py: 0.115,
         sw: 0.508,
         sh: 0.203,
         bezel: 'touch',
       },
-      // the standby (ISI) under the middle, and the caution panel low left
-      { def: { id: 'sfd', kind: 'standby', w: 256, h: 256, hz: 15 }, px: 0, py: 0.3, sw: 0.075, sh: 0.075, bezel: 'plain' },
-      { def: { id: 'cau', kind: 'dwp', w: 256, h: 384, hz: 4 }, px: -0.3, py: 0.31, sw: 0.05, sh: 0.075, bezel: 'plain', yaw: 0.15 },
+      // the standby (ISI) on the pedestal under it, and the caution panel over the master arm's switch
+      { def: { id: 'sfd', kind: 'standby', w: 256, h: 256, hz: 15 }, px: 0.045, py: 0.308, sw: 0.066, sh: 0.066, bezel: 'plain', raise: 0.02 },
+      { def: { id: 'cau', kind: 'dwp', w: 256, h: 384, hz: 4 }, px: 0.316, py: 0.135, sw: 0.042, sh: 0.063, bezel: 'plain', raise: 0.075 },
     ],
   },
   // one wide touch screen across the panel, a small display over it, a wide-angle HUD

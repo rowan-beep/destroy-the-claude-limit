@@ -20,6 +20,7 @@ import { consoleTexture, panelTexture, keypadTexture, stripeTexture, legendTextu
 import { osbPosition } from '../../avionics/draw';
 import { EAGLE_UFC, eagleHudFrame, eagleKeyTexture, eagleSideKeys, eagleUfc } from './f15exPanel';
 import { PLATE, rhinoHandle, rhinoHood, rhinoHud, rhinoKnobs } from './fa18Panel';
+import { labels35, lightningParts } from './f35aPanel';
 import { COAM, coamDrop, LEGWELL, MIRRORS, rafaleBlock, rafaleCoaming, rafaleHud, rafaleMirror } from './rafalePanel';
 import { COAMING, PEDESTAL, viperCoaming, viperHud, viperIcp, viperKeyTexture, viperPedestal } from './f16Panel';
 import { clamp, lerp } from '../../core/math';
@@ -223,6 +224,7 @@ export class Cockpit {
     this.buildSeat(M);
     this.buildPilot(M);
     this.buildCanopyFrame(M);
+    if (L.lightning) this.handle35();
     this.flushStatics();
     this.root.traverse((o) => {
       const m = o as THREE.Mesh;
@@ -448,7 +450,7 @@ export class Cockpit {
     aft.translate(0, this.sillY + 0.14, zBack - 0.02);
     this.addStatic(aft, M.tub);
     // canopy sills (rails) along both sides
-    for (const sx of [-1, 1]) {
+    for (const sx of L.lightning ? [] : [-1, 1]) {
       const zs = this.v.windscreenArchZ || eye.z - 0.55;
       const len = zBack - zs;
       const rail = new THREE.BoxGeometry(0.07, 0.045, len);
@@ -486,6 +488,9 @@ export class Cockpit {
       for (const [x] of COAM.slice(1).reverse()) s.lineTo(-x, y(x));
       for (const [x] of COAM.slice(1)) s.lineTo(x, y(x));
       s.lineTo(W, y(W));
+    } else if (L.lightning) {
+      // the F-35's: behind the screen; the panels on either side of it stand further out
+      for (const [i, [x, y]] of [[-W, 0.16], [-0.28, 0.08], [-0.27, 0], [0.27, 0], [0.28, 0.08], [W, 0.16]].entries()) i ? s.lineTo(x, -y) : s.moveTo(x, -y);
     } else {
       s.moveTo(-W, 0);
       s.lineTo(W, 0);
@@ -498,6 +503,9 @@ export class Cockpit {
       // (a well for each leg either side of the pedestal)
       const w = LEGWELL;
       for (const [x, y] of [[w.x1 + 0.008, H], [w.x1, w.top], [w.x0, w.top], [w.x0 - 0.005, H], [-w.x0 + 0.005, H], [-w.x0, w.top], [-w.x1, w.top], [-w.x1 - 0.008, H]]) s.lineTo(x, -y);
+    } else if (L.lightning) {
+      // (open for the legs on either side of the pedestal)
+      for (const [x, y] of [[0.283, H], [0.28, 0.225], [0.09, 0.225], [0.09, H], [-0.09, H], [-0.09, 0.225], [-0.28, 0.225], [-0.283, H]]) s.lineTo(x, -y);
     } else if (notchH > 0) {
       s.lineTo(notchW, -H);
       s.lineTo(notchW - 0.03, -H + notchH);
@@ -520,6 +528,7 @@ export class Cockpit {
     g.translate(0, 0, -0.056);
     // shape y runs up the panel: map (x, y, z) -> right, up-along-panel, normal
     this.addStatic(this.toPanel(g, 0, 0, 0), M.panel);
+    if (L.lightning) return;
     if (L.viper || L.rafale) {
       // (the leg tunnels stay open; the outer panels run on into the consoles)
       const z0 = this.panelPoint(0, H).z - 0.05, z1 = this.eye.z - 0.375, x0 = L.rafale ? LEGWELL.x1 + 0.006 : 0.19, low = L.rafale ? 0.075 : 0;
@@ -583,6 +592,7 @@ export class Cockpit {
       for (let x = -W + 0.035; x < W - 0.03; x += 0.044) {
         n++;
         const h = Math.abs(Math.sin(n * 12.9898 + L.label.length * 78.233) * 43758.5453) % 1;
+        if (L.lightning) continue; // (they come with its own panels)
         if (L.viper && (Math.abs(x) < 0.3 || y < 0.19)) continue; // (its switches are on the outer panels only)
         if (L.rafale && (y < coamDrop(x) + 0.03 || (y > LEGWELL.top - 0.03 && Math.abs(x) < LEGWELL.x1 + 0.03))) continue;
         if (h < 0.35) continue;
@@ -655,6 +665,14 @@ export class Cockpit {
       for (const g of rhinoHood(gy, eye.z - L.panelDist, L.glareLip, (z) => (can.length ? sectionAt(can, z).w : 0.4))) this.addStatic(g, M.glare);
       const yellow = this.mat(std(0xb98a1c, 0.6, 0.05));
       for (const [g, m] of rhinoHandle(V(-0.333, -0.3, -0.45), V(-0.327, -0.44, -0.38), { yellow, dark: M.dark })) this.addStatic(g, m);
+      return;
+    }
+    if (L.lightning) {
+      const map = labels35();
+      this.textures.push(map);
+      const words = this.mat(new THREE.MeshStandardMaterial({ map, transparent: true, alphaTest: 0.2, roughness: 0.7, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.12 }));
+      const make = (c: number, r: number, both = false) => { const m = this.mat(std(c, r, 0.05)); if (both) m.side = THREE.DoubleSide; return m; };
+      for (const [g, m] of lightningParts({ hood: make(0x1f2223, 0.85, true), black: make(0x121415, 0.7, true), pale: make(0x54595b, 0.65), metal: M.metal, white: M.white, make, words })) this.addStatic(g, m);
       return;
     }
     if (L.rafale) {
@@ -993,6 +1011,14 @@ export class Cockpit {
       }
       return;
     }
+    if (L.lightning) {
+      // (under the hood's edge, over the screen's two ends)
+      for (const [n, t, c, x] of [['caution', 'MASTER\nCAUTION', '#ffb21a', -0.2], ['fireL', 'FIRE', '#ff3322', 0.2]] as const) {
+        const l = this.lamp(n, t, c, x, 0.046, 0.022);
+        l.mesh.position.set(x, eye.y - 0.176, eye.z - 0.65);
+      }
+      return;
+    }
     this.lamp('caution', ru ? 'ВНИМАНИЕ' : 'MASTER\nCAUTION', '#ffb21a', -L.panelHalfWidth + 0.1, 0.052, 0.03);
     const twin = this.v.ac.spec.engines > 1;
     this.lamp('fireL', ru ? (twin ? 'ПОЖАР\nЛЕВ' : 'ПОЖАР') : twin ? 'L\nFIRE' : 'FIRE', '#ff3322', -L.hud.halfW - 0.06, 0.04, 0.028);
@@ -1032,6 +1058,16 @@ export class Cockpit {
       this.root.add(g);
       this.gearGreens.push({ mesh: g, mat: gm });
     }
+  }
+
+  /** The F-35's gear handle, on the side panel left of the screen, its three lights under it (the plate it has elsewhere lies behind that panel). */
+  private handle35(): void {
+    const px = -0.316, py = 0.19;
+    this.placeOnPanel(this.gearLever, px, py, 0.086);
+    this.gearGreens.forEach(({ mesh }, i) => {
+      this.placeOnPanel(mesh, px + [0, -0.014, 0.014][i], py + (i ? 0.092 : 0.078), 0.092);
+      mesh.rotateX(Math.PI / 2);
+    });
   }
 
   private buildConsoles(M: ReturnType<Cockpit['makeMaterials']>): void {
@@ -1323,7 +1359,7 @@ export class Cockpit {
     const hipR = new THREE.Vector3(0.11, panY + 0.09, eye.z + 0.24);
     const kneeR = new THREE.Vector3(0.14, eye.y - 0.64, eye.z - 0.22);
     const mid = hipR.clone().lerp(kneeR, 0.62);
-    kb.position.set(mid.x + 0.01, mid.y + 0.085, mid.z);
+    kb.position.set(mid.x + 0.01, mid.y + (this.layout.lightning ? 0.11 : 0.085), mid.z);
     kb.lookAt(eye);
     kb.rotateZ(0.08);
     this.root.add(kb);
@@ -1382,13 +1418,13 @@ export class Cockpit {
     const eye = this.eye;
     const archZ = v.windscreenArchZ || eye.z - 0.5;
     // windscreen arch: a wide flat frame, two tubes deep
-    for (const dz of [0, 0.035]) {
+    for (const dz of this.layout.lightning ? [] : [0, 0.035]) {
       this.addStatic(sectionArch(sectionAt(can, archZ + dz), 0.022, 0.028), M.frame);
     }
     for (const z of v.canopyBows) this.addStatic(sectionArch(sectionAt(can, z), 0.026, 0.03), M.frame);
     // lower canopy frame along each side
     const zEnd = can[can.length - 1].z - 0.3;
-    for (const sx of [-1, 1]) {
+    for (const sx of this.layout.lightning ? [] : [-1, 1]) {
       const pts: THREE.Vector3[] = [];
       for (let i = 0; i <= 10; i++) {
         const z = lerp(archZ, zEnd, i / 10);
@@ -1404,7 +1440,7 @@ export class Cockpit {
       // (the Rafale's are let into it: three long strips following its curve)
       for (const [a, b] of MIRRORS) for (const [g, m] of rafaleMirror(a, b, archZ + 0.075, (t) => sectionPoint(t, sec), sec.y ?? 0, M)) this.addStatic(g, m);
     }
-    for (const th of this.layout.rafale ? [] : [Math.PI / 2, Math.PI / 2 - 0.62, Math.PI / 2 + 0.62]) {
+    for (const th of this.layout.rafale || this.layout.lightning ? [] : [Math.PI / 2, Math.PI / 2 - 0.62, Math.PI / 2 + 0.62]) {
       const [x, y] = sectionPoint(th, sec);
       const cy = sec.y ?? 0;
       const dx = x, dy = y - cy;
@@ -1421,7 +1457,14 @@ export class Cockpit {
       this.root.add(back);
     }
     // faint inner canopy glass for glare and reflections
-    const glass = new THREE.Mesh(loft(can, 32, 6), M.canopyGlass);
+    const shell = loft(can, 32, 6);
+    if (this.layout.lightning) {
+      // (without its underside, that would mirror the sun below the sills)
+      const p = shell.getAttribute('position'), ix = shell.index!, keep: number[] = [];
+      for (let i = 0; i < ix.count; i += 3) { const t = [0, 1, 2].map((k) => ix.getX(i + k)); if (t.some((j) => p.getY(j) > (sectionAt(can, p.getZ(j)).y ?? 0) + 0.004)) keep.push(...t); }
+      shell.setIndex(keep);
+    }
+    const glass = new THREE.Mesh(shell, M.canopyGlass);
     glass.renderOrder = 20;
     this.root.add(glass);
   }

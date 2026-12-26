@@ -464,6 +464,8 @@ export interface PilotOptions {
   own?: boolean;
   /** the jet builds the whole seat itself (rafaleCockpit.ts) */
   seatless?: boolean;
+  /** where the ankles are, up and aft of the eye (the F-35's floor rises over the nose wheel's bay) */
+  ankle?: [number, number];
 }
 
 /**
@@ -644,7 +646,7 @@ export function addPilot(v: AirframeVisual, eye: THREE.Vector3, recline: number,
   for (const sx of [-1, 1]) {
     const hip = V(sx * 0.095, -0.81, 0.08);
     const knee = V(sx * 0.125, -0.73, -0.36);
-    const ankle = V(sx * 0.13, -1.15, -0.47);
+    const ankle = V(sx * 0.13, o.ankle?.[0] ?? -1.15, o.ankle?.[1] ?? -0.47);
     legG.push(along(limb(hip.distanceTo(knee), [[0.075, 0], [0.086, 0.12], [0.08, 0.5], [0.064, 0.9], [0.058, 1]]), hip, knee));
     leg.push(ellipsoid(0.062, 0.06, 0.066, knee, 14, 10));
     legG.push(along(limb(knee.distanceTo(ankle), [[0.058, 0], [0.062, 0.2], [0.052, 0.65], [0.042, 1]]), knee, ankle));

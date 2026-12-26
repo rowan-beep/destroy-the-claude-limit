@@ -59,6 +59,11 @@ export function takeMainWing(): WingStation[] {
   return w;
 }
 
+/** a model that builds its wing without wingPanels() names its stations here */
+export function setMainWing(secs: WingStation[]): void {
+  mainWing = secs.map((s) => ({ ...s }));
+}
+
 /** the widest gap (m) between two neighbouring flaps that is only the split between them, not a piece of wing */
 const SPLIT_GAP = 0.12;
 /**

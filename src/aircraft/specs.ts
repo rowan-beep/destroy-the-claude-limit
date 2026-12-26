@@ -82,6 +82,12 @@ export interface StationDef {
    */
   footX?: number;
   footY?: number;
+  /** a launcher tilted about its own axis (the F-35A's outer pylons): how far the store and its rail are rolled (rad, + turns the store's back toward -x) */
+  cant?: number;
+  /** how far the store and its rail hang nose down (rad; the F-35A's outer pylons) */
+  noseDown?: number;
+  /** a missile here rides this much lower than a bomb would (m): the depth of the rail under a pylon whose own size stays the same */
+  railDrop?: number;
   /** twin rack with a dual bomb rack (the Super Hornet's BRU-55): two bombs ride side by side, each at its own x, not one at the pylon centre */
   dual?: boolean;
   /**
@@ -1993,16 +1999,18 @@ const F35A: AircraftSpec = {
     port: [-1.48, 0.37, -2.48],
   },
   stations: [
-    { id: 1, label: 'LW OB', pos: [-4.7, 0.13, 2.55], allowed: [AIM9], mount: 'pylon', hang: -0.2 },
-    { id: 2, label: 'LW MID', pos: [-3.75, 0.087, 2.35], allowed: [AIM120, AIM9, GBU32], mount: 'pylon', hang: -0.2 },
-    { id: 3, label: 'LW IB', pos: [-2.75, 0.025, 2.15], allowed: [AIM120, GBU31, GBU32], mount: 'pylon', hang: -0.19 },
-    { id: 4, label: 'L BAY OUT', pos: [-0.74, -0.52, 1.1], allowed: [AIM120, GBU31, GBU32], mount: 'internal', bay: 'left', bayOut: [-0.78, -1.18, 1.1] },
-    { id: 5, label: 'L BAY IN', pos: [-0.3, -0.58, 1.1], allowed: [AIM120], mount: 'internal', bay: 'left', bayOut: [-0.32, -1.06, 1.1] },
-    { id: 6, label: 'R BAY IN', pos: [0.3, -0.58, 1.1], allowed: [AIM120], mount: 'internal', bay: 'right', bayOut: [0.32, -1.06, 1.1] },
-    { id: 7, label: 'R BAY OUT', pos: [0.74, -0.52, 1.1], allowed: [AIM120, GBU31, GBU32], mount: 'internal', bay: 'right', bayOut: [0.78, -1.18, 1.1] },
-    { id: 8, label: 'RW IB', pos: [2.75, 0.025, 2.15], allowed: [AIM120, GBU31, GBU32], mount: 'pylon', hang: -0.19 },
-    { id: 9, label: 'RW MID', pos: [3.75, 0.087, 2.35], allowed: [AIM120, AIM9, GBU32], mount: 'pylon', hang: -0.2 },
-    { id: 10, label: 'RW OB', pos: [4.7, 0.13, 2.55], allowed: [AIM9], mount: 'pylon', hang: -0.2 },
+    // (the wing stations: 121 and 167.5 inches from the middle in the programme office's stores drawing, where the covers sit under the
+    // reference model's wing; the outer missile 5.4 degrees nose down on its tilted rail, as on that model)
+    { id: 1, label: 'LW OB', pos: [-5.118, -0.51, 2.175], allowed: [AIM9], mount: 'pylon', cant: -Math.PI / 4, noseDown: 0.094 },
+    { id: 2, label: 'LW MID', pos: [-4.2545, -0.73, 2.3], allowed: [AIM120, AIM9, GBU32], mount: 'pylon', hang: -0.001, attach: -0.231, railDrop: 0.11 },
+    { id: 3, label: 'LW IB', pos: [-3.073, -0.82, 1.45], allowed: [AIM120, GBU31, GBU32], mount: 'pylon', hang: -0.045, attach: -0.275, railDrop: 0.11 },
+    { id: 4, label: 'L BAY OUT', pos: [-1.02, -0.5, 0], allowed: [AIM120, GBU31, GBU32], mount: 'internal', bay: 'left', bayOut: [-1.06, -1.22, 0] },
+    { id: 5, label: 'L BAY IN', pos: [-0.62, -0.68, -0.2], allowed: [AIM120], mount: 'internal', bay: 'left', bayOut: [-0.7, -1.14, -0.2] },
+    { id: 6, label: 'R BAY IN', pos: [0.62, -0.68, -0.2], allowed: [AIM120], mount: 'internal', bay: 'right', bayOut: [0.7, -1.14, -0.2] },
+    { id: 7, label: 'R BAY OUT', pos: [1.02, -0.5, 0], allowed: [AIM120, GBU31, GBU32], mount: 'internal', bay: 'right', bayOut: [1.06, -1.22, 0] },
+    { id: 8, label: 'RW IB', pos: [3.073, -0.82, 1.45], allowed: [AIM120, GBU31, GBU32], mount: 'pylon', hang: -0.045, attach: -0.275, railDrop: 0.11 },
+    { id: 9, label: 'RW MID', pos: [4.2545, -0.73, 2.3], allowed: [AIM120, AIM9, GBU32], mount: 'pylon', hang: -0.001, attach: -0.231, railDrop: 0.11 },
+    { id: 10, label: 'RW OB', pos: [5.118, -0.51, 2.175], allowed: [AIM9], mount: 'pylon', cant: Math.PI / 4, noseDown: 0.094 },
   ],
   loadouts: [
     {
@@ -2036,7 +2044,7 @@ const F35A: AircraftSpec = {
   // a conventional signature (no stealth advantage in the game)
   rcs: 7,
   irSignature: 1.0,
-  gear: { nose: -5.5, main: 1.35, track: 2.2, height: 1.85 },
+  gear: { nose: -4.0, main: 1.943, track: 2.126, height: 2.19 },
   hitRadius: 5.0,
   paint: { top: '#5f6368', bottom: '#62666b', accent: '#4a4e52' },
 };
