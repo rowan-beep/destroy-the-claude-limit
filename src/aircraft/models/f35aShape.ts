@@ -8,7 +8,7 @@
 // canopy's sill), so the edges stay sharp and everything between them smooth. Patches share their border points.
 
 import * as THREE from 'three';
-import { P2, P3, crSeg, dense, join, mirror } from './kit';
+import { crRun, P2, P3, crSeg, dense, join, mirror } from './kit';
 import { creased } from './f16Shape';
 import { NOSE, TOP, SIDE, SHOULDER, AFT, BOOM, WALL, WING, STAB, FIN, DEPTH, Zone, Foil } from './f35aSkin';
 
@@ -149,7 +149,7 @@ function fine(p: P2[], sub: number): P2[] {
   for (let i = 0; i < n - 1; i++) {
     const a = i ? p[i - 1] : end(p[0], p[1], p[2]), d = i < n - 2 ? p[i + 2] : end(p[n - 1], p[n - 2], p[n - 3]);
     out.push([...p[i]]);
-    for (let k = 1; k < s; k++) out.push(crSeg(a, p[i], p[i + 1], d, k / s, [0, 0]));
+    crRun(a, p[i], p[i + 1], d, 1, s, out);
   }
   out.push([...p[n - 1]]);
   return out;

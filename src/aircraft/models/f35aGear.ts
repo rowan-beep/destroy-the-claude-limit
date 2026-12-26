@@ -12,7 +12,7 @@
 // GUESS: the shock absorbers' travel, the nose wheel's arm (from photos), the hoses, valves and what is on the bays' walls.
 import * as THREE from 'three';
 import type { AirframeVisual, GearLeg } from './visual';
-import { P2, join, strip, mirror, lathe, rod, tube, roundBox, offsetLoop, modelDensity } from './kit';
+import { sameplace, P2, join, strip, mirror, lathe, rod, tube, roundBox, offsetLoop, modelDensity } from './kit';
 import { partMaterials } from './parts';
 import { doorRod } from './gear';
 import { frame } from './f15exBays';
@@ -71,11 +71,11 @@ export const lip = (plan: P2[], hole: P2[]): THREE.BufferGeometry => press((z, x
 /** The edges of a piece cut from the skin, `t` deep (its joints with other skins inside it left out): dark where they meet the outside, so that no light line shows round a shut door. */
 export function rim(skin: THREE.BufferGeometry, t: number, within: (m: THREE.Vector3) => boolean): THREE.BufferGeometry {
   const p = skin.attributes.position as THREE.BufferAttribute, q = skin.attributes.normal as THREE.BufferAttribute, pos: number[] = [], col: number[] = [];
-  const key = (i: number) => `${Math.round(p.getX(i) * 2000)},${Math.round(p.getY(i) * 2000)},${Math.round(p.getZ(i) * 2000)}`, open = new Map<string, [number, number] | null>();
+  const id = sameplace(p, 2000), key = (u: number, w: number) => id[u] * p.count + id[w], open = new Map<number, [number, number] | null>();
   for (let i = 0; i < p.count; i += 3) for (const [u, w] of [[i, i + 1], [i + 1, i + 2], [i + 2, i]]) {
-    const back = `${key(w)}|${key(u)}`;
+    const back = key(w, u);
     if (open.has(back)) open.set(back, null);
-    else open.set(`${key(u)}|${key(w)}`, [u, w]);
+    else open.set(key(u, w), [u, w]);
   }
   const at = (i: number, k: number) => [p.getX(i) - q.getX(i) * k, p.getY(i) - q.getY(i) * k, p.getZ(i) - q.getZ(i) * k];
   for (const e of open.values()) {

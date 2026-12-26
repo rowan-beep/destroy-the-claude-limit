@@ -12,7 +12,7 @@
 // GUESS: the small parts (hoses, valves, brackets) and what is on the bays' walls, sized by eye, good to about 3 cm.
 import * as THREE from 'three';
 import type { AirframeVisual } from './visual';
-import { P2, join, strip, lathe, rod, tube, roundBox, offsetLoop, colorize } from './kit';
+import { edgesAt, P2, join, strip, lathe, rod, tube, roundBox, offsetLoop, colorize } from './kit';
 import { partMaterials } from './parts';
 import { doorRod } from './gear';
 import { frame } from './f15exBays';
@@ -45,19 +45,19 @@ const along = (k: P2[]) => (z: number): number => {
   return a[1] + (b[1] - a[1]) * t;
 };
 /** the belly's height at x, z */
-const rings = new Map<number, P2[]>();
+const rings = new Map<number, { r: P2[]; near: (x: number) => readonly number[] }>();
 export function belly(x: number, z: number): number {
   const at = (zk: number): number => {
-    const r = rings.get(zk) ?? rings.set(zk, bodyRing(zk / 50)).get(zk)!, u = Math.abs(x);
+    let g = rings.get(zk);
+    if (!g) {
+      const r = bodyRing(zk / 50);
+      rings.set(zk, (g = { r, near: edgesAt(r) }));
+    }
+    const r = g.r, u = Math.abs(x);
     let y = Infinity;
-    // (a plain loop: this runs for every corner of every part fitted under the belly)
-    for (let i = 0, n = r.length, a = r[0]; i < n; i++) {
-      const b = r[i + 1 < n ? i + 1 : 0];
-      if (a[0] > u !== b[0] > u) {
-        const h = a[1] + ((b[1] - a[1]) * (u - a[0])) / (b[0] - a[0]);
-        if (h < y) y = h;
-      }
-      a = b;
+    for (const i of g.near(u)) {
+      const a = r[i], b = r[(i + 1) % r.length];
+      if (a[0] > u !== b[0] > u) y = Math.min(y, a[1] + ((b[1] - a[1]) * (u - a[0])) / (b[0] - a[0]));
     }
     return y;
   };

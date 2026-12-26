@@ -8,7 +8,7 @@
 // differ among themselves by up to 2 cm either way; the model's hangs about 3 cm lower, its lip about 2 cm.
 import * as THREE from 'three';
 import { Section } from './builder';
-import { P2, curve, keyedProfile, ring, mirrorHalf, strip, dense } from './kit';
+import { sameplace, P2, curve, keyedProfile, ring, mirrorHalf, strip, dense } from './kit';
 
 type Keys = [number, P2[]][];
 const keyed = (k: Keys) => keyedProfile(k.map(([z, pts]) => ({ z, pts })));
@@ -206,34 +206,39 @@ export function glassSheet(zs: number[], out: number | number[] = 0, per = 4): T
  */
 export function creased(g: THREE.BufferGeometry, deg = 38): THREE.BufferGeometry {
   const pos = g.getAttribute('position'), ix = g.index!, n = ix.count / 3, lim = Math.cos((deg * Math.PI) / 180);
-  const weld = new Map<string, number>(), id: number[] = [];
-  for (let i = 0; i < pos.count; i++) {
-    const k = `${Math.round(pos.getX(i) * 2e4)},${Math.round(pos.getY(i) * 2e4)},${Math.round(pos.getZ(i) * 2e4)}`;
-    if (!weld.has(k)) weld.set(k, i);
-    id.push(weld.get(k)!);
-  }
+  const id = sameplace(pos, 2e4);
   const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), fn: THREE.Vector3[] = [], unit: THREE.Vector3[] = [], at = new Map<number, number[]>(), tri: number[][] = [];
   for (let t = 0; t < n; t++) {
-    const v = [0, 1, 2].map((k) => id[ix.getX(t * 3 + k)]);
+    const v = [id[ix.getX(t * 3)], id[ix.getX(t * 3 + 1)], id[ix.getX(t * 3 + 2)]];
     if (v[0] === v[1] || v[1] === v[2] || v[2] === v[0]) continue;
     a.fromBufferAttribute(pos, v[0]); b.fromBufferAttribute(pos, v[1]).sub(a); c.fromBufferAttribute(pos, v[2]).sub(a);
     const m = new THREE.Vector3().crossVectors(b, c);
     if (m.lengthSq() < 1e-18) continue;
     const f = tri.length;
     tri.push(v); fn.push(m); unit.push(m.clone().normalize());
-    for (const k of v) (at.get(k) ?? at.set(k, []).get(k)!).push(f);
+    for (const k of v) {
+      const l = at.get(k);
+      if (l) l.push(f);
+      else at.set(k, [f]);
+    }
   }
   const P: number[] = [], N: number[] = [], I: number[] = new Array(tri.length * 3);
   const s = new THREE.Vector3();
   for (const [k, fs] of at) {
     // the faces round this point, in groups that run on smoothly into each other
-    const left = new Set(fs);
-    while (left.size) {
-      const seed = left.values().next().value as number, group = [seed];
-      left.delete(seed);
-      for (let q = 0; q < group.length; q++) for (const f of [...left]) {
-        const u = tri[group[q]], w = tri[f];
-        if (u.some((x) => x !== k && w.includes(x)) && unit[group[q]].dot(unit[f]) > lim) { group.push(f); left.delete(f); }
+    let left = fs;
+    while (left.length) {
+      const group = [left[0]];
+      left = left.slice(1);
+      for (let q = 0; q < group.length && left.length; q++) {
+        const u = tri[group[q]], n0 = unit[group[q]], rest: number[] = [];
+        for (const f of left) {
+          const w = tri[f];
+          let side = false;
+          for (const x of u) if (x !== k && (w[0] === x || w[1] === x || w[2] === x)) side = true;
+          (side && n0.dot(unit[f]) > lim ? group : rest).push(f);
+        }
+        left = rest;
       }
       s.set(0, 0, 0);
       for (const f of group) s.add(fn[f]);

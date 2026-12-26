@@ -39,6 +39,16 @@ const note = (h: string, ...d: string[]): Note => ({ h, d });
 
 export const RELEASES: Release[] = [
   {
+    version: '7.35.1',
+    date: '2026-12-26',
+    air: {
+      title: 'Jets load faster',
+      notes: [
+        improved('Faster jet loading', 'The F-15EX, F-16C, F/A-18E, Rafale and F-35A are ready sooner when you pick them or meet them: the Rafale and the F/A-18E by about a quarter. They look exactly the same.'),
+      ],
+    },
+  },
+  {
     version: '7.35.0',
     date: '2026-12-26',
     air: {

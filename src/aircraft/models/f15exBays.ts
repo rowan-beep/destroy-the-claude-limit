@@ -29,18 +29,30 @@ export const box = (x0: number, x1: number, y0: number, y1: number, z0: number, 
   below(V(-1, 0, 0), -x0), below(V(1, 0, 0), x1), below(V(0, -1, 0), -y0), below(V(0, 1, 0), y1), below(V(0, 0, -1), -z0), below(V(0, 0, 1), z1),
 ];
 
+/** is all of `g` outside one of the planes? By the box round its points, with a hair to spare. */
+function clearOf(g: THREE.BufferGeometry, planes: Plane[]): boolean {
+  const b = new THREE.Box3().setFromBufferAttribute(g.attributes.position as THREE.BufferAttribute);
+  if (b.isEmpty()) return false;
+  return planes.some((p) => (p.n.x > 0 ? b.min.x : b.max.x) * p.n.x + (p.n.y > 0 ? b.min.y : b.max.y) * p.n.y + (p.n.z > 0 ? b.min.z : b.max.z) * p.n.z > p.d + 1e-5);
+}
+
 /**
  * Take what lies inside every plane out of `g` (its own attributes kept, its morph targets too, new edges clean); returns
  * the piece.
  */
 export function cut(g: THREE.BufferGeometry, planes: Plane[]): THREE.BufferGeometry | null {
   // (a morph target's attribute is carried as one more attribute, named '@key@i')
+  if (clearOf(g, planes)) return null;
   const names = [...Object.keys(g.attributes), ...Object.entries(g.morphAttributes).flatMap(([k, list]) => list.map((_, i) => `@${k}@${i}`))];
   const attrs = names.map((n) => (n[0] === '@' ? (g.morphAttributes as Record<string, THREE.BufferAttribute[]>)[n.split('@')[1]][+n.split('@')[2]] : g.attributes[n]) as THREE.BufferAttribute);
   const sizes = attrs.map((a) => a.itemSize);
   const at = names.indexOf('position');
   const po = sizes.slice(0, at).reduce((a, b) => a + b, 0);
-  const row = (i: number): number[] => attrs.flatMap((a, k) => Array.from({ length: sizes[k] }, (_, c) => a.getComponent(i, c)));
+  const row = (i: number): number[] => {
+    const r: number[] = [];
+    for (let k = 0; k < attrs.length; k++) for (let c = 0; c < sizes[k]; c++) r.push(attrs[k].getComponent(i, c));
+    return r;
+  };
   const side = (r: number[], p: Plane) => r[po] * p.n.x + r[po + 1] * p.n.y + r[po + 2] * p.n.z - p.d;
   const keep: number[] = [], add: number[][] = [], out: number[][] = [];
   const n = g.index ? g.index.count : attrs[0].count;
@@ -88,7 +100,8 @@ export function cut(g: THREE.BufferGeometry, planes: Plane[]): THREE.BufferGeome
     names.forEach((name, k) => {
       const s = sizes[k], old = base ? base[k].count : 0;
       const arr = new Float32Array((old + rows.length) * s);
-      for (let i = 0; i < old; i++) for (let c = 0; c < s; c++) arr[i * s + c] = base![k].getComponent(i, c);
+      if (base && base[k].array instanceof Float32Array && !(base[k] as { isInterleavedBufferAttribute?: boolean }).isInterleavedBufferAttribute) arr.set(base[k].array);
+      else for (let i = 0; i < old; i++) for (let c = 0; c < s; c++) arr[i * s + c] = base![k].getComponent(i, c);
       rows.forEach((r, i) => { for (let c = 0; c < s; c++) arr[(old + i) * s + c] = r[o + c]; });
       o += s;
       const a = new THREE.BufferAttribute(arr, s);

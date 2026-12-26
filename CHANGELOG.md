@@ -3,6 +3,13 @@
 Every update gets a version number and notes here. The game shows the same
 notes under **NOTES** in the menu.
 
+## v7.35.1 (2026-12-26)
+
+### Air Combat: Jets load faster
+
+- **Improved: Faster jet loading**
+  - The F-15EX, F-16C, F/A-18E, Rafale and F-35A are ready sooner when you pick them or meet them: the Rafale and the F/A-18E by about a quarter. They look exactly the same.
+
 ## v7.35.0 (2026-12-26)
 
 ### Air Combat: The F-35A, remade

@@ -359,3 +359,52 @@ test('F/A-18E: the nozzles gather way, take two seconds or so end to end, and se
   near(n.radius * n.area![0], 0.22, 0.02, 'the flame, shut');
   assert.ok(n.radius * n.area![1] < 0.32, 'the flame, open');
 });
+
+test('the quick helpers the rebuilt jets are drawn with give exactly what the plain ones do', async () => {
+  const { crSeg, crRun, edgesAt, sameplace } = await import('../../src/aircraft/models/kit');
+  type P = [number, number];
+  // a dented ring, some of its corners level with each other and on round numbers
+  const ring = Array.from({ length: 90 }, (_, i): P => {
+    const a = (i / 90) * Math.PI * 2, r = 1 + 0.35 * Math.cos(3 * a);
+    return [Math.round(r * Math.cos(a) * 20) / 20, Math.round(r * Math.sin(a) * 20) / 20];
+  });
+  for (let i = 0; i < 87; i++) {
+    const p = ring.slice(i, i + 4) as [P, P, P, P], run: P[] = [];
+    crRun(...p, 0, 7, run);
+    assert.deepEqual(run, Array.from({ length: 7 }, (_, k) => crSeg(...p, k / 7, [0, 0])));
+  }
+  const near = edgesAt(ring);
+  for (let k = -70; k <= 70; k++) {
+    const x = k / 50, hit = (i: number) => (ring[i][0] - x) * (ring[(i + 1) % 90][0] - x) <= 0, want = ring.map((_, i) => i).filter(hit);
+    assert.deepEqual(near(x).filter(hit), want, `edges at ${x}`);
+    assert.ok(near(x).length < 45, 'and only a few to look through');
+  }
+  const pts = new THREE.BufferAttribute(new Float32Array(9000).map((_, i) => Math.sin(i * 12.9898) * (i % 3 ? 0.01 : 0.02)), 3), seen = new Map<string, number>(), id = sameplace(pts, 1000);
+  for (let i = 0; i < pts.count; i++) {
+    const k = [pts.getX(i), pts.getY(i), pts.getZ(i)].map((v) => Math.round(v * 1000) + 0).join();
+    if (!seen.has(k)) seen.set(k, i);
+    assert.equal(id[i], seen.get(k));
+  }
+  assert.ok(seen.size > 100 && seen.size < pts.count, `${seen.size} places`);
+});
+
+test('cutting a hole in the skin loses none of it and leaves far parts alone', async () => {
+  const { cut, below } = await import('../../src/aircraft/models/f16Gear');
+  const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+  const box = (x0: number, x1: number, y0: number, y1: number) => [below(V(-1, 0, 0), -x0), below(V(1, 0, 0), x1), below(V(0, -1, 0), -y0), below(V(0, 1, 0), y1)];
+  const area = (g: THREE.BufferGeometry) => {
+    const p = g.attributes.position as THREE.BufferAttribute, ix = g.index!, at = (i: number) => new THREE.Vector3().fromBufferAttribute(p, ix.getX(i));
+    let sum = 0;
+    for (let i = 0; i < ix.count; i += 3) sum += new THREE.Triangle(at(i), at(i + 1), at(i + 2)).getArea();
+    return sum;
+  };
+  // (a small sheet, and one with more points than 16-bit numbers can count)
+  for (const n of [7, 260]) {
+    const sheet = new THREE.PlaneGeometry(2, 2, n, n), size = sheet.index!.count;
+    assert.equal(cut(sheet, box(1.001, 2, -1, 1)), null, 'a box just beside it takes nothing');
+    assert.equal(sheet.index!.count, size);
+    const piece = cut(sheet, box(-0.31, 0.42, -0.23, 0.57))!;
+    assert.ok(Math.abs(area(piece) - 0.73 * 0.8) < 1e-4, `the piece: ${area(piece)}`);
+    assert.ok(Math.abs(area(sheet) - (4 - 0.73 * 0.8)) < 1e-4, `what is left: ${area(sheet)}`);
+  }
+});

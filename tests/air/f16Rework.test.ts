@@ -379,3 +379,28 @@ test('F-16C: nothing is open beside the block over the intake: from ahead, below
   assert.ok(seen > 1500, `only ${seen} lines met the jet`);
   assert.equal(open, 0, `${open} of ${seen} lines look into the jet, e.g. at ${worst}`);
 });
+
+test('F-16C: the quick look-up of a door skin gives the same height as trying every triangle', async () => {
+  const { skinAbove } = await import('../../src/aircraft/models/f16Gear');
+  // a bent sheet, folded under itself at one side, once with shared corners and once with each triangle its own
+  const sheet = new THREE.PlaneGeometry(1.2, 2, 30, 40).rotateX(-Math.PI / 2), p = sheet.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), z = p.getZ(i);
+    p.setXYZ(i, x > 0.4 ? 0.8 - x : x, -0.5 + 0.2 * x * x + 0.1 * Math.sin(3 * z) - (x > 0.4 ? 0.1 : 0), z);
+  }
+  for (const g of [sheet, sheet.toNonIndexed()]) {
+    g.computeBoundingSphere();
+    const look = skinAbove(g), m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })), ray = new THREE.Raycaster();
+    let on = 0, off = 0;
+    for (let i = 0; i <= 40; i++) for (let k = 0; k <= 40; k++) {
+      // (some points fall on the triangles' edges and corners, some beside the sheet)
+      const x = -0.7 + i * 0.03, z = -1.1 + k * 0.055;
+      ray.set(new THREE.Vector3(x, 1.5, z), new THREE.Vector3(0, -1, 0));
+      const want = ray.intersectObject(m)[0]?.point.y ?? null;
+      assert.equal(look(x, z), want, `at ${x.toFixed(3)}, ${z.toFixed(3)}`);
+      if (want === null) off++;
+      else on++;
+    }
+    assert.ok(on > 800 && off > 100, `${on} on the sheet, ${off} beside it`);
+  }
+});

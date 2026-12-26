@@ -1197,3 +1197,46 @@ test('F-15EX: the nose bends smoothly to a small round tip, with no dip behind i
     }
   }
 });
+
+test('F-15EX: the quick inside-the-duct test answers as trying every edge does', async () => {
+  const { inLoop } = await import('../../src/aircraft/models/f15ex');
+  // a dented ring with level edges and corners on round heights, so that points land right on them
+  const loop = Array.from({ length: 40 }, (_, i): [number, number] => {
+    const a = (i / 40) * Math.PI * 2, r = 1 + 0.35 * Math.cos(3 * a);
+    return [Math.round(r * Math.cos(a) * 20) / 20, Math.round(r * Math.sin(a) * 20) / 20];
+  });
+  const plain = (x: number, y: number) => {
+    let c = false;
+    for (let i = 0, j = loop.length - 1; i < loop.length; j = i++) {
+      const [xi, yi] = loop[i], [xj, yj] = loop[j];
+      if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) c = !c;
+    }
+    return c;
+  };
+  let inside = 0, outside = 0;
+  for (let i = -60; i <= 60; i++) for (let k = -60; k <= 60; k++) {
+    const x = i / 40, y = k / 40, want = plain(x, y);
+    assert.equal(inLoop(x, y, loop), want, `at ${x}, ${y}`);
+    if (want) inside++;
+    else outside++;
+  }
+  assert.ok(inside > 2000 && outside > 2000, `${inside} in, ${outside} out`);
+});
+
+test('F-15EX: cutting an opening leaves far parts alone and loses no skin', async () => {
+  const { cut, box } = await import('../../src/aircraft/models/f15exBays');
+  const area = (g: THREE.BufferGeometry) => {
+    const p = g.attributes.position, ix = g.index!, at = (i: number) => new THREE.Vector3().fromBufferAttribute(p as THREE.BufferAttribute, ix.getX(i));
+    let sum = 0;
+    for (let i = 0; i < ix.count; i += 3) sum += new THREE.Triangle(at(i), at(i + 1), at(i + 2)).getArea();
+    return sum;
+  };
+  const sheet = new THREE.PlaneGeometry(2, 2, 7, 7), before = area(sheet);
+  assert.equal(cut(sheet, box(1.001, 2, -1, 1, -1, 1)), null, 'a box just beside it takes nothing');
+  assert.equal(area(sheet), before);
+  const piece = cut(sheet, box(-0.31, 0.42, -0.23, 0.57, -1, 1))!;
+  near(area(piece), 0.73 * 0.8, 1e-5, 'the piece');
+  near(area(sheet), before - 0.73 * 0.8, 1e-5, 'what is left');
+  // (one that only reaches 1 mm over its edge still cuts)
+  near(area(cut(sheet, box(0.999, 2, -2, 2, -1, 1))!), 0.002, 1e-5, 'a sliver');
+});

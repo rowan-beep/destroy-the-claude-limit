@@ -7,7 +7,7 @@
 
 import * as THREE from 'three';
 import type { AirframeVisual } from './visual';
-import { P2, P3, join, strip, flip, roundBox, lathe, rod, skinRings, mirror, colorize, curve } from './kit';
+import { modelDensity, P2, P3, join, strip, flip, roundBox, lathe, rod, skinRings, mirror, colorize, curve } from './kit';
 import { sheet } from './f16Details';
 import { type Plane, below, cut } from './f16Gear';
 import { bodyRing, nacelleSection } from './fa18Shape';
@@ -18,13 +18,24 @@ const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 // where the skin is
 // ---------------------------------------------------------------------------
 
+/** the outlines at z (the body's, and beside the intakes the nacelle's), the last few hundred kept: a part asks for many points at one z */
+const outlines = new Map<number, P2[][]>();
+let drawnAt = 0;
+function outlinesAt(z: number): P2[][] {
+  if (drawnAt !== modelDensity() || outlines.size > 400) outlines.clear();
+  drawnAt = modelDensity();
+  let o = outlines.get(z);
+  if (!o) outlines.set(z, (o = [bodyRing(z), ...(z > -0.9 && z < 0.49 ? [nacelleSection(z)] : [])]));
+  return o;
+}
 /** the skin's outline at z crossing the line coordinate[axis] = at: the largest k * other coordinate */
 function cross(z: number, axis: 0 | 1, at: number, k: 1 | -1): number {
   let best = -9;
-  for (const pts of [bodyRing(z), ...(z > -0.9 && z < 0.49 ? [nacelleSection(z)] : [])]) pts.forEach((a, i) => {
-    const b = pts[(i + 1) % pts.length], o = axis ? 0 : 1;
+  const o = axis ? 0 : 1;
+  for (const pts of outlinesAt(z)) for (let i = 0; i < pts.length; i++) {
+    const a = pts[i], b = pts[(i + 1) % pts.length];
     if ((a[axis] - at) * (b[axis] - at) <= 0 && a[axis] !== b[axis]) best = Math.max(best, k * (a[o] + ((at - a[axis]) / (b[axis] - a[axis])) * (b[o] - a[o])));
-  });
+  }
   return k * best;
 }
 const top = (z: number, x: number) => cross(z, 0, x, 1);

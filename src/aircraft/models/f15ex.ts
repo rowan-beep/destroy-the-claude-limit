@@ -345,11 +345,31 @@ function ductSectionAt(y: number, z: number): P2[] | null {
   return ductLoopAt(zb);
 }
 
-function inLoop(x: number, y: number, loop: P2[]): boolean {
-  let c = false;
+/** a loop's edges sorted by height into bands: a level line through a point can only cross those of its own band */
+type Bands = { y0: number; y1: number; step: number; edges: number[][] };
+const LOOP_BANDS = new WeakMap<P2[], Bands>();
+const BANDS = 48;
+function loopBands(loop: P2[]): Bands {
+  let b = LOOP_BANDS.get(loop);
+  if (b) return b;
+  let y0 = Infinity, y1 = -Infinity;
+  for (const p of loop) (y0 = Math.min(y0, p[1])), (y1 = Math.max(y1, p[1]));
+  b = { y0, y1, step: (y1 - y0) / BANDS || 1, edges: Array.from({ length: BANDS + 1 }, () => []) };
   for (let i = 0, j = loop.length - 1; i < loop.length; j = i++) {
-    const [xi, yi] = loop[i], [xj, yj] = loop[j];
-    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) c = !c;
+    const lo = Math.min(loop[i][1], loop[j][1]), hi = Math.max(loop[i][1], loop[j][1]);
+    for (let k = Math.floor((lo - y0) / b.step), e = Math.min(BANDS, Math.floor((hi - y0) / b.step)); k <= e; k++) b.edges[k].push(i);
+  }
+  LOOP_BANDS.set(loop, b);
+  return b;
+}
+
+export function inLoop(x: number, y: number, loop: P2[]): boolean {
+  const b = loopBands(loop);
+  if (!(y >= b.y0 && y <= b.y1)) return false;
+  let c = false;
+  for (const i of b.edges[Math.min(BANDS, Math.floor((y - b.y0) / b.step))]) {
+    const p = loop[i], q = loop[i ? i - 1 : loop.length - 1], yi = p[1], yj = q[1];
+    if (yi > y !== yj > y && x < ((q[0] - p[0]) * (y - yi)) / (yj - yi) + p[0]) c = !c;
   }
   return c;
 }

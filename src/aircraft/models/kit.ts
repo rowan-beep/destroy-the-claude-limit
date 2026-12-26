@@ -151,6 +151,61 @@ export function crSeg(p0: P2, p1: P2, p2: P2, p3: P2, t: number, out: P2): P2 {
   return out;
 }
 
+/** crSeg at k / s for each k from `from` to s - 1, added to `out`: the same numbers, but what they share is worked out once. */
+export function crRun(p0: P2, p1: P2, p2: P2, p3: P2, from: number, s: number, out: P2[]): void {
+  const d01 = Math.max(1e-5, Math.pow(Math.hypot(p1[0] - p0[0], p1[1] - p0[1]), 0.5));
+  const d12 = Math.max(1e-5, Math.pow(Math.hypot(p2[0] - p1[0], p2[1] - p1[1]), 0.5));
+  const d23 = Math.max(1e-5, Math.pow(Math.hypot(p3[0] - p2[0], p3[1] - p2[1]), 0.5));
+  const t0 = 0, t1 = t0 + d01, t2 = t1 + d12, t3 = t2 + d23;
+  for (let i = from; i < s; i++) {
+    const tt = t1 + (t2 - t1) * (i / s), res: P2 = [0, 0];
+    for (let k = 0; k < 2; k++) {
+      const a1 = ((t1 - tt) / (t1 - t0)) * p0[k] + ((tt - t0) / (t1 - t0)) * p1[k];
+      const a2 = ((t2 - tt) / (t2 - t1)) * p1[k] + ((tt - t1) / (t2 - t1)) * p2[k];
+      const a3 = ((t3 - tt) / (t3 - t2)) * p2[k] + ((tt - t2) / (t3 - t2)) * p3[k];
+      const b1 = ((t2 - tt) / (t2 - t0)) * a1 + ((tt - t0) / (t2 - t0)) * a2;
+      const b2 = ((t3 - tt) / (t3 - t1)) * a2 + ((tt - t1) / (t3 - t1)) * a3;
+      res[k] = ((t2 - tt) / (t2 - t1)) * b1 + ((tt - t1) / (t2 - t1)) * b2;
+    }
+    out.push(res);
+  }
+}
+
+/**
+ * The edges of a row of points (edge i runs from point i to the next one, the last back to the first) that can reach a given x, in
+ * order: sorted into bands across once, so that a height is looked up among a few edges and not among all of them.
+ */
+export function edgesAt(r: P2[]): (x: number) => readonly number[] {
+  const N = 64, n = r.length, none: number[] = [], bands: number[][] = Array.from({ length: N + 1 }, () => []);
+  let x0 = Infinity, x1 = -Infinity;
+  for (const p of r) (x0 = Math.min(x0, p[0])), (x1 = Math.max(x1, p[0]));
+  const step = (x1 - x0) / N || 1, band = (x: number) => Math.min(N, Math.floor((x - x0) / step));
+  for (let i = 0; i < n; i++) {
+    const a = r[i][0], b = r[(i + 1) % n][0];
+    for (let k = band(Math.min(a, b)), e = band(Math.max(a, b)); k <= e; k++) bands[k].push(i);
+  }
+  return (x) => (x >= x0 && x <= x1 ? bands[band(x)] : none);
+}
+
+/** For each point the first one in the same place, places being told apart to 1 / q. */
+export function sameplace(p: THREE.BufferAttribute | THREE.InterleavedBufferAttribute, q: number): Int32Array {
+  const n = p.count, id = new Int32Array(n), at = new Int32Array(n * 3);
+  let size = 16;
+  while (size < n * 2) size *= 2;
+  const slot = new Int32Array(size).fill(-1);
+  for (let i = 0; i < n; i++) {
+    const x = (at[i * 3] = Math.round(p.getX(i) * q)), y = (at[i * 3 + 1] = Math.round(p.getY(i) * q)), z = (at[i * 3 + 2] = Math.round(p.getZ(i) * q));
+    let h = Math.imul(x, 73856093) ^ Math.imul(y, 19349663) ^ Math.imul(z, 83492791);
+    h = (h ^ (h >>> 15)) & (size - 1);
+    for (;; h = (h + 1) & (size - 1)) {
+      const j = slot[h];
+      if (j < 0) { slot[h] = id[i] = i; break; }
+      if (at[j * 3] === x && at[j * 3 + 1] === y && at[j * 3 + 2] === z) { id[i] = j; break; }
+    }
+  }
+  return id;
+}
+
 /** Sample a closed Catmull-Rom loop through `ctrl`; `sub[i]` samples on segment i. */
 export function ring(ctrl: P2[], sub: number[]): P2[] {
   const n = ctrl.length;
@@ -163,7 +218,7 @@ export function ring(ctrl: P2[], sub: number[]): P2[] {
     // (a single sample is a deliberate crease: keep it sharp)
     const s0 = Math.max(1, sub[i] ?? 1);
     const s = s0 === 1 ? 1 : dense(s0);
-    for (let k = 0; k < s; k++) out.push(crSeg(p0, p1, p2, p3, k / s, [0, 0]));
+    crRun(p0, p1, p2, p3, 0, s, out);
   }
   return out;
 }
@@ -1572,7 +1627,7 @@ function smoothOpen(pts: P2[], k: number): P2[] {
   const n = pts.length;
   for (let i = 0; i < n - 1; i++) {
     const p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(n - 1, i + 2)];
-    for (let j = 0; j < k; j++) out.push(crSeg(p0, p1, p2, p3, j / k, [0, 0]));
+    crRun(p0, p1, p2, p3, 0, k, out);
   }
   out.push(pts[n - 1]);
   return out;

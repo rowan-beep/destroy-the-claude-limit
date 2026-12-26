@@ -44,9 +44,9 @@ export function cut(g: THREE.BufferGeometry, planes: Plane[]): THREE.BufferGeome
     return r;
   };
   const side = (r: number[], p: Plane) => r[po] * p.n.x + r[po + 1] * p.n.y + r[po + 2] * p.n.z - p.d;
-  const keep: number[] = [], add: number[][] = [], out: number[][] = [];
-  const n = g.index ? g.index.count : attrs[0].count;
-  const ix = (i: number) => (g.index ? g.index.getX(i) : i);
+  const add: number[][] = [], out: number[][] = [];
+  const n = g.index ? g.index.count : attrs[0].count, order = g.index?.array, keep = new Uint32Array(n);
+  let kept = 0;
   const fan = (poly: number[][], to: number[][]) => {
     for (let i = 1; i + 1 < poly.length; i++) to.push(poly[0], poly[i], poly[i + 1]);
   };
@@ -57,13 +57,19 @@ export function cut(g: THREE.BufferGeometry, planes: Plane[]): THREE.BufferGeome
     if (plain) for (let q = 0, o = 0; q < far.length; q++, o += 3) { if (plain[o] * x + plain[o + 1] * y + plain[o + 2] * z >= d) far[q] |= bit; }
     else for (let q = 0; q < far.length; q++) if (P.getX(q) * x + P.getY(q) * y + P.getZ(q) * z >= d) far[q] |= bit;
   });
+  // (often all of it lies outside one plane)
+  for (const far of fars) {
+    let all = -1;
+    for (let q = 0; q < far.length && all; q++) all &= far[q];
+    if (all) return null;
+  }
   let hit = false;
   for (let i = 0; i < n; i += 3) {
-    const i0 = ix(i), i1 = ix(i + 1), i2 = ix(i + 2);
+    const i0 = order ? order[i] : i, i1 = order ? order[i + 1] : i + 1, i2 = order ? order[i + 2] : i + 2;
     let away = false;
     for (const far of fars) if (far[i0] & far[i1] & far[i2]) away = true;
     if (away) {
-      keep.push(i0, i1, i2);
+      (keep[kept++] = i0), (keep[kept++] = i1), (keep[kept++] = i2);
       continue;
     }
     hit = true;
@@ -100,8 +106,10 @@ export function cut(g: THREE.BufferGeometry, planes: Plane[]): THREE.BufferGeome
   };
   const first = attrs[0].count;
   pack(add, g, attrs);
-  for (let i = 0; i < add.length; i++) keep.push(first + i);
-  g.setIndex(keep);
+  const whole = new Uint32Array(kept + add.length);
+  whole.set(keep.subarray(0, kept));
+  for (let i = 0; i < add.length; i++) whole[kept + i] = first + i;
+  g.setIndex(whole.some((i) => i >= 65535) ? new THREE.BufferAttribute(whole, 1) : new THREE.BufferAttribute(new Uint16Array(whole), 1));
   if (!out.length) return null;
   const piece = new THREE.BufferGeometry();
   pack(out, piece, null);
@@ -222,8 +230,13 @@ export function press(face: Face, outline: P2[], holes: P2[][], h: number, base 
   const pos: number[] = [];
   // (the left and the right door run opposite ways round: every face looks into the bay)
   const [z0, a0] = outline[0], o0 = face(z0, a0), turned = face(z0 + 0.01, a0).p.sub(o0.p).cross(face(z0, a0 + 0.01).p.sub(o0.p)).dot(o0.n) < 0;
+  const known = new Map<number, Map<number, ReturnType<Face>>>();
   for (const t of tris) for (const p of turned ? [t[0], t[2], t[1]] : t) {
-    const f = face(p.x, p.y), k = DOOR_T - 0.002 + base + p.z;
+    // (every point is a corner of several triangles, and there again on the other side of the plate)
+    let col = known.get(p.x), f = col?.get(p.y);
+    if (!col) known.set(p.x, (col = new Map()));
+    if (!f) col.set(p.y, (f = face(p.x, p.y)));
+    const k = DOOR_T - 0.002 + base + p.z;
     pos.push(f.p.x + f.n.x * k, f.p.y + f.n.y * k, f.p.z + f.n.z * k);
   }
   const o = new THREE.BufferGeometry();
@@ -348,7 +361,7 @@ function girder(len: number, w0: number, w1: number, t: number, holes: number): 
  * on it (the same triangle test, both sides). The triangles are sorted onto a grid in plan first, so each ray is tested
  * only against those over its cell. Testing each of thousands of rays against the whole door took 5 s a jet.
  */
-function heightsDown(g: THREE.BufferGeometry): (x: number, z: number) => number | null {
+export function skinAbove(g: THREE.BufferGeometry): (x: number, z: number) => number | null {
   const CELL = 0.03, PAD = 1e-5;
   const pos = g.attributes.position as THREE.BufferAttribute, ix = g.index, n = ix ? ix.count : pos.count;
   const bins = new Map<number, number[]>();
@@ -402,7 +415,7 @@ export function buildGear16(v: AirframeVisual, paint: THREE.Material, num: strin
   const skins = new Map<THREE.BufferGeometry, (x: number, z: number) => number | null>();
   const skinY = (d: Door, x: number, z: number) => {
     let at = skins.get(d.skin.geometry);
-    if (!at) skins.set(d.skin.geometry, (at = heightsDown(d.skin.geometry)));
+    if (!at) skins.set(d.skin.geometry, (at = skinAbove(d.skin.geometry)));
     const y = at(x, z);
     if (y === null) throw new Error('f16Gear: no door at ' + x.toFixed(3) + ', ' + z.toFixed(3));
     return y;
