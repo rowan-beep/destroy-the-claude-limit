@@ -15,14 +15,14 @@ import { creased, glassFoot, glassLine } from './f35aShape';
 
 type G = THREE.BufferGeometry[];
 const V = (p: P3) => new THREE.Vector3(...p);
-const pipe = (pts: P3[], r: number, n = 20, k = 7) => tube(pts.map(V), r, k, n);
-const cyl = (a: P3, b: P3, r: number, n = 18, r2 = r) => rod(V(a), V(b), r, r2, n);
-function box(x: number, y: number, z: number, w: number, h: number, d: number, r = 0.004, tilt = 0): THREE.BufferGeometry {
+export const pipe = (pts: P3[], r: number, n = 20, k = 7) => tube(pts.map(V), r, k, n);
+export const cyl = (a: P3, b: P3, r: number, n = 18, r2 = r) => rod(V(a), V(b), r, r2, n);
+export function box(x: number, y: number, z: number, w: number, h: number, d: number, r = 0.004, tilt = 0): THREE.BufferGeometry {
   const g = r ? roundBox(w, h, d, Math.min(r, w * 0.45, h * 0.45, d * 0.45), 1) : new THREE.BoxGeometry(w, h, d);
   if (tilt) g.rotateX(tilt);
   return strip(g.translate(x, y, z));
 }
-function mesh(pos: number[], ix?: number[]): THREE.BufferGeometry {
+export function mesh(pos: number[], ix?: number[]): THREE.BufferGeometry {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   if (ix) { g.setIndex(ix); return creased(g); }
@@ -30,38 +30,38 @@ function mesh(pos: number[], ix?: number[]): THREE.BufferGeometry {
   return strip(g);
 }
 /** a sheet over rows of points, the first row ahead; seen from above when a row runs from left to right */
-function sheet(rows: P3[][]): THREE.BufferGeometry {
+export function sheet(rows: P3[][]): THREE.BufferGeometry {
   const w = rows[0].length, ix: number[] = [];
   for (let i = 0; i + 1 < rows.length; i++) for (let j = 0; j + 1 < w; j++) { const a = i * w + j, b = a + w; ix.push(a, b, b + 1, a, b + 1, a + 1); }
   return mesh(rows.flat(2), ix);
 }
 /** the same over half outlines from the middle out, mirrored */
-const shell = (rows: P3[][]) => sheet(rows.map((s) => [...s.slice(1).reverse().map(([x, y, z]): P3 => [-x, y, z]), ...s]));
+export const shell = (rows: P3[][]) => sheet(rows.map((s) => [...s.slice(1).reverse().map(([x, y, z]): P3 => [-x, y, z]), ...s]));
 /** on one side: rows from the inside out for the right, turned round for the left */
-const flank = (s: number, rows: P3[][]) => sheet(rows.map((r) => (s > 0 ? r : r.map(([x, y, z]): P3 => [-x, y, z]).reverse())));
-const at = (z: number, p: P2[]): P3[] => p.map(([x, y]) => [x, y, z]);
+export const flank = (s: number, rows: P3[][]) => sheet(rows.map((r) => (s > 0 ? r : r.map(([x, y, z]): P3 => [-x, y, z]).reverse())));
+export const at = (z: number, p: P2[]): P3[] => p.map(([x, y]) => [x, y, z]);
 /** a prism: an outline [z, y] from x0 to x1 */
-function prism(o: P2[], x0: number, x1: number, bevel = 0): THREE.BufferGeometry {
+export function prism(o: P2[], x0: number, x1: number, bevel = 0): THREE.BufferGeometry {
   const s = new THREE.Shape();
   o.forEach(([z, y], i) => (i ? s.lineTo(-z, y) : s.moveTo(-z, y)));
   return strip(new THREE.ExtrudeGeometry(s, { depth: x1 - x0 - 2 * bevel, bevelEnabled: bevel > 0, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 2 }).rotateY(Math.PI / 2).translate(x0 + bevel, 0, 0));
 }
 /** a plane by its corners as the pilot sees them (lower left, lower right, upper right, upper left): across, up, out of it */
 export type Face = (u: number, v: number, h?: number) => P3;
-function face(a: P3, b: P3, c: P3, d: P3): Face {
+export function face(a: P3, b: P3, c: P3, d: P3): Face {
   const [A, B, C, D] = [a, b, c, d].map(V), n = B.clone().sub(A).cross(D.clone().sub(A)).normalize();
   return (u, v, h = 0) => A.clone().multiplyScalar((1 - u) * (1 - v)).addScaledVector(B, u * (1 - v)).addScaledVector(C, u * v).addScaledVector(D, (1 - u) * v).addScaledVector(n, h).toArray() as P3;
 }
-const flat = (f: Face, u0: number, u1: number, v0: number, v1: number, h: number) => { const [a, b, c, d] = [f(u0, v0, h), f(u1, v0, h), f(u1, v1, h), f(u0, v1, h)]; return mesh([...a, ...b, ...c, ...a, ...c, ...d]); };
+export const flat = (f: Face, u0: number, u1: number, v0: number, v1: number, h: number) => { const [a, b, c, d] = [f(u0, v0, h), f(u1, v0, h), f(u1, v1, h), f(u0, v1, h)]; return mesh([...a, ...b, ...c, ...a, ...c, ...d]); };
 /** a block standing on it, from h0 to h1 */
-function slab(f: Face, u0: number, u1: number, v0: number, v1: number, h0: number, h1: number): THREE.BufferGeometry {
+export function slab(f: Face, u0: number, u1: number, v0: number, v1: number, h0: number, h1: number): THREE.BufferGeometry {
   const r: P2[] = [[u0, v0], [u1, v0], [u1, v1], [u0, v1]], pos: number[] = [], q = (a: P3, b: P3, c: P3, d: P3) => pos.push(...a, ...b, ...c, ...a, ...c, ...d);
   q(...(r.map(([u, v]) => f(u, v, h1)) as [P3, P3, P3, P3]));
   r.forEach(([u, v], i) => { const [x, y] = r[(i + 1) % 4]; q(f(u, v, h0), f(x, y, h0), f(x, y, h1), f(u, v, h1)); });
   return mesh(pos);
 }
-const knob = (f: Face, u: number, v: number, r: number, h: number, r2 = r * 0.85) => cyl(f(u, v), f(u, v, h), r, 14, r2);
-const along = (k: P2[]) => (z: number) => { let i = 0; while (i + 2 < k.length && z > k[i + 1][0]) i++; const [a, b] = [k[i], k[i + 1]]; return a[1] + ((b[1] - a[1]) * Math.min(1, Math.max(0, (z - a[0]) / (b[0] - a[0])))); };
+export const knob = (f: Face, u: number, v: number, r: number, h: number, r2 = r * 0.85) => cyl(f(u, v), f(u, v, h), r, 14, r2);
+export const along = (k: P2[]) => (z: number) => { let i = 0; while (i + 2 < k.length && z > k[i + 1][0]) i++; const [a, b] = [k[i], k[i + 1]]; return a[1] + ((b[1] - a[1]) * Math.min(1, Math.max(0, (z - a[0]) / (b[0] - a[0])))); };
 
 /** the sill's inner edge and its height; the shelf behind the seat */
 const SILL_X = along([[-6.17, 0.1], [-6.05, 0.2], [-5.97, 0.275], [-5.82, 0.325], [-5.6, 0.37], [-5.4, 0.408], [-5.2, 0.436], [-4.97, 0.473], [-4.65, 0.478], [-4.46, 0.47], [-4.27, 0.45], [-4.1, 0.42], [-4.0, 0.4]]);

@@ -14,6 +14,7 @@ import { edgesAt, P2, join, strip, lathe, rod, tube, roundBox, offsetLoop } from
 import { partMaterials } from './parts';
 import { doorRod } from './gear';
 import { frame } from './f15exBays';
+import { band, brake, castWheel, coil, flange, hose as pipe, plate as label } from './gearDetails';
 import { bodyRing } from './fa18Shape';
 import { type Plane, type Door, type Face, type Tint, below, cut, hang, press, pocket, slab, tint, Bay, trough, bulkhead, bare } from './f16Gear';
 
@@ -125,7 +126,7 @@ export function buildGear18(v: AirframeVisual, paint: THREE.Material): void {
   // (gear, bays and the doors' insides are gloss white on Navy jets, the doors' edges red)
   const white = std(0xc3c6c3, 0.45, 0.08), rib = std(0xc3c6c3, 0.5, 0.06, { vertexColors: true }), red = std(0xa3231d, 0.55, 0.05);
   const bayMat = std(0xc0c3bf, 0.7, 0.05, { vertexColors: true, side: THREE.DoubleSide }), chrome = std(0xe2e6e9, 0.16, 0.95), steel = std(0x8d9191, 0.45, 0.5);
-  const dark = std(0x26292b, 0.6, 0.35), hose = std(0x17191a, 0.7, 0.1), mesh = std(0x5a5956, 0.85, 0.15), placard = std(0xa9791f, 0.6, 0.1);
+  const dark = std(0x26292b, 0.6, 0.35), hose = std(0x17191a, 0.7, 0.1), mesh = std(0x5a5956, 0.85, 0.15), placard = std(0xa9791f, 0.6, 0.1), brass = std(0x9a7c45, 0.4, 0.7), bare1 = std(0x74777a, 0.38, 0.75), black = std(0x202224, 0.55, 0.15), ink = std(0xd5d7d5, 0.6, 0.05);
   const legs = v.gear.filter((g) => g.rig);
   const put = (to: THREE.Object3D, gs: THREE.BufferGeometry[], m: THREE.Material, detail = false) => {
     const o = new THREE.Mesh(join(gs.map((g) => (g.attributes.color ? g : strip(g)))), m);
@@ -366,8 +367,22 @@ export function buildGear18(v: AirframeVisual, paint: THREE.Material): void {
         rod(L(0.905, -0.8, 1.31), L(1.143, -1.393, 1.362), 0.016, 0.016, 10), tube([L(1.143, -1.393, 1.362), L(1.2, -1.36, 1.39), L(1.245, -1.31, 1.46), L(1.25, -1.27, 1.6)], 0.018, 8, 14), rod(L(1.12, -1.38, 1.37), L(1.17, -1.4, 1.36), 0.026, 0.026, 10),
         rod(L(1.03, -1.363, 1.507), L(1.03, -1.3, 1.375), 0.03, 0.026, 12), rod(L(1.0, -1.31, 1.38), L(1.15, -1.385, 1.365), 0.018, 0.018, 10),
       ], white);
-      put(leg.pivot, [tube([on(-0.72).add(V(0, 0, -0.1)), on(-0.95).add(V(s * 0.01, 0, -0.1)), on(-1.15).add(V(s * 0.02, 0, -0.1)), L(1.08, -1.3, 1.41), L(1.2, -1.36, 1.44)], 0.008, 6, 20),
-        tube([on(-0.72).add(V(s * 0.05, 0, -0.085)), on(-1.0).add(V(s * 0.05, 0, -0.085)), on(-1.2).add(V(s * 0.06, 0, -0.085))], 0.006, 6, 16)], hose, true);
+      {
+        // the hoses down it with their brass fittings, two bare metal clamps, the data plate on its front, the bolts of its foot
+        const run = [
+          pipe([on(-0.72).add(V(0, 0, -0.1)), on(-0.95).add(V(s * 0.01, 0, -0.1)), on(-1.15).add(V(s * 0.02, 0, -0.1)), L(1.08, -1.3, 1.41), L(1.2, -1.36, 1.44)], 0.008, 26),
+          pipe([on(-0.72).add(V(s * 0.05, 0, -0.085)), on(-1.0).add(V(s * 0.05, 0, -0.085)), on(-1.2).add(V(s * 0.06, 0, -0.085))], 0.006, 20),
+          pipe([on(-0.78).add(V(s * 0.09, 0, 0.055)), on(-0.95).add(V(s * 0.085, 0, 0.066)), on(-1.1).add(V(s * 0.09, 0, 0.068)), on(-1.22).add(V(s * 0.12, 0, 0.06)), L(1.21, -1.37, 1.6)], 0.0065, 26),
+          pipe([on(-0.82).add(V(s * 0.1, 0, 0.03)), on(-0.98).add(V(s * 0.096, 0, 0.04)), on(-1.12).add(V(s * 0.1, 0, 0.044)), on(-1.24).add(V(s * 0.135, 0, 0.04)), L(1.225, -1.36, 1.575)], 0.0065, 26),
+        ];
+        put(leg.pivot, run.map((h) => h.hose), hose, true);
+        put(leg.pivot, run.map((h) => h.ends), brass, true);
+        put(leg.pivot, [band(on(-0.7), on(-1.3), 0.38, 0.0905, 0.016, V(s, 0, -0.4)), band(on(-0.7), on(-1.3), 0.7, 0.0895, 0.016, V(s, 0, -0.4))], bare1, true);
+        const tag = label(on(-1.0), on(-0.93), 0.0935, 0.9, V(s * 0.5, 0, -1), 5);
+        put(leg.pivot, [tag.sheet], black, true);
+        put(leg.pivot, [tag.print], ink, true);
+        put(leg.pivot, [0.99, 1.13].flatMap((x, i) => Array.from({ length: 8 }, (_, k) => { const a = (k / 8) * Math.PI * 2 + 0.2, q = L(x + (i ? 0.02 : 0), -1.363 + Math.sin(a) * 0.074, 1.507 + Math.cos(a) * 0.074), e = s * (i ? 0.007 : -0.007); return rod(q, q.clone().add(V(e, 0, 0)), 0.0065, 0.0065, 6); })), steel, true);
+      }
       // the trailing arm, about the knee's pin
       const arm = new THREE.Group(), tip = new THREE.Group(), t0 = T.clone().sub(K), u = (t: number) => t0.clone().multiplyScalar(t);
       arm.position.copy(K);
@@ -398,15 +413,36 @@ export function buildGear18(v: AirframeVisual, paint: THREE.Material): void {
       // (the rod along it that turns the wheel, in its bellows)
       const ra = A(1.25, -1.3, 1.6), rb = A(1.3, -1.405, 2.12), rr = (t: number) => ra.clone().lerp(rb, t);
       put(arm, [rod(rr(0), rr(1), 0.01, 0.01, 8), ...[[0, 0.04], [0.42, 0.5], [0.94, 1]].map(([a, b]) => rod(rr(a), rr(b), 0.018, 0.018, 10))], white, true);
-      put(arm, [[0.08, 0.4], [0.54, 0.8]].flatMap(([a, b]) => Array.from({ length: Math.round((b - a) * 40) }, (_, i) => rod(rr(a + i * 0.025), rr(a + i * 0.025 + 0.017), 0.022, 0.022, 10))), hose, true);
+      // (two coil springs in white paint on it, a collar at each of their ends)
+      put(arm, [coil(rr(0.08), rr(0.4), 0.025, 0.0062, 9, 10), coil(rr(0.55), rr(0.82), 0.025, 0.0062, 8, 10), ...[0.07, 0.41, 0.54, 0.83].map((k) => rod(rr(k - 0.012), rr(k + 0.012), 0.031, 0.031, 14))], white, true);
+      put(arm, [rod(rr(0.07), rr(0.83), 0.013, 0.013, 10)], bare1, true);
+      {
+        // the clamp round the arm, the hoses along it to the brake with their fittings
+        put(arm, [band(A(1.17, -1.506, 1.822), A(1.234, -1.537, 1.939), 0.5, 0.0885, 0.02, V(0, -1, 0))], bare1, true);
+        const run = [0, 1, 2].map((k) => pipe([A(1.13 + k * 0.022, -1.33 - k * 0.012, 1.6 + k * 0.01), A(1.15 + k * 0.026, -1.375 - k * 0.012, 1.69), A(1.19 + k * 0.026, -1.41 - k * 0.012, 1.8), A(1.245 + k * 0.024, -1.44 - k * 0.012, 1.93 + k * 0.01), A(1.3 + k * 0.02, -1.468 - k * 0.012, 2.04 + k * 0.012), A(1.33 + k * 0.018, -1.5 - k * 0.012, 2.11 + k * 0.014)], 0.0072, 34));
+        put(arm, run.map((h) => h.hose), hose, true);
+        put(arm, run.map((h) => h.ends), brass, true);
+        // (the block they are screwed to, on the arm's back)
+        put(arm, [strip(roundBox(0.07, 0.035, 0.05, 0.008).translate(A(1.26, 0, 0).x, A(0, -1.45, 0).y, A(0, 0, 1.985).z))], white, true);
+      }
       // its end: the block that turns with the wheel, the axle and the brake
       const c = W.clone().sub(T), Q = (x: number, y: number, z: number) => L(x, y, z).sub(T);
       put(tip, [
         rod(V(-s * 0.05, 0.02, -0.03), V(s * 0.09, -0.02, 0.0), 0.06, 0.055, 16), rod(V(s * 0.06, c.y * 0.6, c.z * 0.6), V(c.x - s * 0.05, c.y, c.z), 0.055, 0.05, 16),
         strip(roundBox(0.08, 0.2, 0.14, 0.03).translate(s * 0.075, -0.03, -0.01)), rod(Q(1.36, -1.41, 2.25), Q(1.38, -1.5, 2.2), 0.026, 0.03, 10), rod(Q(1.3, -1.405, 2.1), Q(1.37, -1.415, 2.27), 0.02, 0.02, 10),
-        ...Array.from({ length: 6 }, (_, i) => { const a = (i / 6) * Math.PI * 2 + 0.3; return rod(V(s * 0.12, c.y + Math.sin(a) * 0.125, c.z + Math.cos(a) * 0.125), V(s * 0.17, c.y + Math.sin(a) * 0.125, c.z + Math.cos(a) * 0.125), 0.028, 0.028, 12); }),
       ], white);
-      put(tip, [rod(V(s * 0.165, c.y, c.z), V(s * 0.31, c.y, c.z), 0.19, 0.19, 28)], dark);
+      {
+        // the brake: its discs, the cast carrier with an arm to each of six bare metal pistons, the pipe round them
+        const b = brake({ c, to: V(-s, 0, 0), x: s * c.x - 0.158, reach: 0.054, pistons: [-68, -8, 52, 128, 188, 248], r: 0.128, q: 0.03, disc: 0.186 });
+        put(tip, [b.discs], dark);
+        put(tip, [b.cast], white);
+        put(tip, [b.caps], bare1);
+        put(tip, [b.pipe], brass, true);
+        const line = [0, 1].map((k) => pipe([V(s * 0.03, 0.075, -0.06 - k * 0.02), V(s * 0.085, 0.13, -0.05 - k * 0.025), c.clone().add(V(-s * (s * c.x - 0.12), 0.135 - k * 0.04, -0.105 - k * 0.03))], 0.0068, 18));
+        put(tip, line.map((h) => h.hose), hose, true);
+        put(tip, line.map((h) => h.ends), brass, true);
+        put(tip, [-1, 1].flatMap((e) => [0.05, -0.08].map((y) => rod(V(s * 0.075, y, -0.01 + e * 0.069), V(s * 0.075, y, -0.01 + e * 0.081), 0.011, 0.011, 6))), steel, true);
+      }
       const w = r.wheels[0];
       w.position.copy(c);
       tip.add(w);
@@ -414,10 +450,18 @@ export function buildGear18(v: AirframeVisual, paint: THREE.Material): void {
       // the shock strut: a fat white barrel with its dark placard band, the black gaiter and the bright rod below
       const sa = L(0.965, -0.837, 1.59), len = 0.52;
       const up = put(leg.pivot, [lz([[0.001, -0.03], [0.036, -0.03], [0.036, 0.05], [0.062, 0.07], [0.078, 0.075], [0.078, 0.12], [0.072, 0.125], [0.072, 0.4], [0.079, 0.405], [0.079, 0.45], [0.066, 0.46], [0.066, len], [0.001, len]], len)], white);
-      put(up, [lz([[0.0725, 0.16], [0.0725, 0.285]], len)], dark, true);
+      {
+        // (drawn to its length, as it is) its two black data plates, the collar's bolts, the filler valve
+        const fit = (g: THREE.BufferGeometry) => strip(g.scale(1, 1 / len, 1)), tags = [V(1, 0, 0.35), V(-1, 0, -0.35)].map((q) => label(V(0, 0.36, 0), V(0, 0.225, 0), 0.072, 1.75, q, 9)), small1 = label(V(0, 0.19, 0), V(0, 0.15, 0), 0.072, 0.6, V(0, 0, 1), 3);
+        put(up, [...tags.map((g) => fit(g.sheet)), fit(small1.sheet)], black, true);
+        put(up, [...tags.map((g) => fit(g.print)), fit(small1.print)], ink, true);
+        put(up, [fit(flange(V(0, 0.452, 0), V(0, 1, 0), 0.08, 0.01, 14).heads), fit(rod(V(0.06, 0.1, 0.035), V(0.09, 0.1, 0.052), 0.012, 0.009, 8))], steel, true);
+        put(up, [fit(band(V(0, 0, 0), V(0, len, 0), 0.745, 0.0725, 0.014, V(0, 0, -1)))], bare1, true);
+      }
       const ram = put(leg.pivot, [lz([[0.001, -0.026], [0.03, -0.026], [0.03, 0.03], [0.05, 0.045], [0.05, 0.085], [0.001, 0.085]], len)], white);
       put(ram, [lz([[0.044, 0.08], [0.044, len]], len)], chrome);
-      put(ram, [lz([[0.055, 0.085], [0.055, 0.29], [0.044, 0.29]], len)], dark);
+      // (nothing over the rod: photographs of the jet show it bare, with a clamp above the lug)
+      put(ram, [strip(rod(V(0, 0.088, 0), V(0, 0.118, 0), 0.051, 0.051, 22).scale(1, 1 / len, 1))], bare1);
       const [, ky, kz] = MAIN.knee, reach = Math.hypot(MAIN.wheel[1] - ky, MAIN.wheel[2] - kz), rest = Math.asin((ky - MAIN.wheel[1]) / reach), drop = K.y - seat[0].y;
       r.arm = { o: arm, reach, rest, drop, fold: MAIN.fold * D2R, tip: { o: tip, axis: V(-0.859, s * 0.416, s * 0.299).normalize(), angle: MAIN.turn * D2R }, shock: { m1: up, m2: ram, a: sa, b: lug, l1: len, l2: len } };
       r.extend = Math.sin(rest + MAIN.droop * D2R) * reach - drop;
@@ -452,6 +496,18 @@ export function buildGear18(v: AirframeVisual, paint: THREE.Material): void {
       put(leg.pivot, [strip(lathe([[0.001, -0.014], [0.04, -0.01], [0.071, 0.004]], 24).translate(0, -0.535 - H.y, -3.91 - H.z))], pm.lens);
       for (const [y, col] of [[-0.64, 0x1f9a52], [-0.695, 0xd08a1c], [-0.75, 0xc22a22]] as const) put(leg.pivot, [strip(new THREE.CircleGeometry(0.021, 18).rotateY(Math.PI).translate(-0.095, y - H.y, -3.9365 - H.z))], std(col, 0.3, 0, { emissive: col, emissiveIntensity: 0.35 }), true);
       put(leg.pivot, [[-0.02, 0.02], [0.03, 0.03], [0.055, 0.0]].map(([x, d]) => tube([L(x, -0.36, -3.8), c(-0.55).add(V(x, 0, -0.075 - d)), c(-0.8).add(V(x * 0.8, 0, -0.08)), c(-1.02).add(V(x * 0.5, 0, -0.095)), c(-1.2).add(V(x * 1.4, 0, -0.09))], 0.007, 6, 18)), hose, true);
+      {
+        // clamps round the barrel, the data plates, brass on the hoses' ends, bolts round the steering unit
+        const low1 = c(-1.2);
+        put(leg.pivot, [band(c(-0.3), c(-1.09), 0.42, 0.065, 0.014, V(1, 0, -0.5)), band(c(-0.3), c(-1.09), 0.62, 0.065, 0.014, V(1, 0, -0.5)), rod(c(-1.272), c(-1.286), 0.0785, 0.0785, 26)], bare1, true);
+        const tags = [label(c(-0.83), c(-0.73), 0.065, 1.2, V(-1, 0, 0.35), 6), label(c(-1.135), c(-1.075), 0.092, 0.7, V(1, 0, -0.2), 4)];
+        put(leg.pivot, tags.map((g) => g.sheet), black, true);
+        put(leg.pivot, tags.map((g) => g.print), ink, true);
+        put(leg.pivot, [flange(c(-1.145), c(-2), 0.0985, 0.004, 16).heads, ...[-1, 1].map((e) => rod(V(e * 0.099, low1.y + 0.03, L(0, 0, -3.59).z), V(e * 0.109, low1.y + 0.03, L(0, 0, -3.59).z), 0.017, 0.017, 6)), ...[-1, 1].map((e) => rod(L(e * 0.112, -1.271, -3.977), L(e * 0.124, -1.271, -3.977), 0.013, 0.013, 6))], steel, true);
+        const run = [0, 1].map((k) => pipe([c(-0.62).add(V(0.06 + k * 0.012, 0, 0.045)), c(-0.8).add(V(0.066 + k * 0.012, 0, 0.05)), c(-0.98).add(V(0.074 + k * 0.012, 0, 0.045)), c(-1.1).add(V(0.094 + k * 0.012, 0, 0.035)), c(-1.2).add(V(0.09 + k * 0.012, 0, 0.06))], 0.0068, 26));
+        put(leg.pivot, run.map((h) => h.hose), hose, true);
+        put(leg.pivot, run.map((h) => h.ends), brass, true);
+      }
       // the launch bar: two rails to its T-shaped head; it folds up along the leg
       const bar = new THREE.Group(), b0 = L(0, -1.271, -3.977), tipB = V(0, 0.274, -0.694), bu = tipB.clone().normalize(), bn = V(0, bu.z, -bu.y).negate();
       bar.position.copy(b0);
@@ -477,6 +533,13 @@ export function buildGear18(v: AirframeVisual, paint: THREE.Material): void {
       const p = V(0, -0.382, -2.461), q = V(0, -1.015, -3.557), l1 = 1.02, l2 = 1.08;
       brace('jack', put(v.body, [lz([[0.001, -0.03], [0.034, -0.03], [0.034, 0.05], [0.054, 0.08], [0.054, 0.82], [0.062, 0.83], [0.062, 0.9], [0.056, 0.905], [0.056, 0.98], [0.064, 0.985], [0.064, l1], [0.001, l1]], l1)], white),
         put(v.body, [lz([[0.001, -0.028], [0.03, -0.028], [0.03, 0.04], [0.036, 0.07], [0.036, l2], [0.001, l2]], l2)], chrome), p, q, l1, l2);
+      {
+        // (its data plate and clamps)
+        const up = r.braces[r.braces.length - 1].m1, fit = (g: THREE.BufferGeometry) => strip(g.scale(1, 1 / l1, 1)), tags = [V(1, 0, 0.3), V(-1, 0, -0.3)].map((d) => label(V(0, 0.52, 0), V(0, 0.4, 0), 0.054, 1.5, d, 7));
+        put(up, tags.map((g) => fit(g.sheet)), black, true);
+        put(up, tags.map((g) => fit(g.print)), ink, true);
+        put(up, [fit(band(V(0, 0, 0), V(0, l1, 0), 0.22, 0.054, 0.014, V(1, 0, 0))), fit(band(V(0, 0, 0), V(0, l1, 0), 0.66, 0.054, 0.014, V(1, 0, 0)))], bare1, true);
+      }
       const pl = make(PLATE, -0.3, p, V(1, 0, 0), 30, slabZ(-3.5, -2.55, -0.07, 0.07), (f) => [-3.3, -3.0, -2.7].map((z) => tint(press(f, slab(z - 0.012, z + 0.012, -0.066, 0.066, 0.004, 1), [], 0.05), 1.05)));
       pl.leg.along = { leg, at: q.clone().sub(H) };
     }
@@ -505,23 +568,29 @@ function wheel(to: THREE.Object3D, r: number, w: number, s: number, n: number): 
   // (drawn facing +z, then turned to the side the wheel shows)
   const out = (g: THREE.BufferGeometry) => strip(g.rotateY((s * Math.PI) / 2));
   add([lathe(prof, 48).rotateY(Math.PI / 2)], pm.tire);
-  const main = n === 6, f = hw * (main ? 0.5 : 0.2), R = rim * 0.985;
+  if (n === 6) {
+    // the main wheel, off a photograph of an F/A-18E's: six rounded holes, a black ring where the plate meets the rim, a brass-coloured ring round the axle's nut
+    const R0 = rim * 0.985, c = castWheel({ R: R0, hw, s, holes: 6, at: 0.51, size: [0.105, 0.125], egg: 0.2, face: 0.55, edge: 0.75, bolts: 6, boltAt: 0.67 }), q = c.face, brass = new THREE.MeshStandardMaterial({ color: 0xa08c4e, roughness: 0.45, metalness: 0.55 }), nut = new THREE.MeshStandardMaterial({ color: 0xaeb1b0, roughness: 0.35, metalness: 0.6 });
+    add([c.cast, out(lathe([[R0 * 0.2, q + 0.026], [R0 * 0.24, q + 0.024], [R0 * 0.31, q + 0.004], [R0 * 0.33, q - 0.001]].reverse() as P2[], 36))], hub);
+    add([out(lathe([[R0 * 0.755, q + 0.006], [R0 * 0.768, q + 0.0125], [R0 * 0.782, q + 0.013], [R0 * 0.79, q + 0.011]].reverse() as P2[], 48)), c.well], dark);
+    add([out(lathe([[0.001, q + 0.028], [R0 * 0.165, q + 0.03], [R0 * 0.2, q + 0.029], [R0 * 0.205, q + 0.022]].reverse() as P2[], 36))], brass);
+    add([c.bolts, out(new THREE.CylinderGeometry(R0 * 0.105, R0 * 0.105, 0.012, 6).rotateX(Math.PI / 2).translate(0, 0, q + 0.034)), out(new THREE.CylinderGeometry(R0 * 0.06, R0 * 0.06, 0.008, 14).rotateX(Math.PI / 2).translate(0, 0, q + 0.042))], nut);
+    return;
+  }
+  const f = hw * 0.2, R = rim * 0.985;
   // the rim's lip, its slope in to the face, the face with its holes, the cap
-  const face = new THREE.Shape(), R1 = R * (main ? 0.76 : 0.8);
+  const face = new THREE.Shape(), R1 = R * 0.8;
   face.absarc(0, 0, R1, 0, Math.PI * 2, false);
   for (let k = 0; k < n; k++) {
     const a = ((k + 0.5) / n) * Math.PI * 2, h = new THREE.Path();
-    if (main) h.absellipse(Math.cos(a) * R1 * 0.68, Math.sin(a) * R1 * 0.68, R1 * 0.175, R1 * 0.125, 0, Math.PI * 2, true, a);
-    else {
-      const e = 0.055, o = (q: number, b: number): [number, number] => [Math.cos(a + b) * q, Math.sin(a + b) * q], g = Math.PI / n;
-      h.moveTo(...o(R1 * 0.36, -g + e * 2)); h.lineTo(...o(R1 * 0.9, -g + e)); h.lineTo(...o(R1 * 0.92, 0)); h.lineTo(...o(R1 * 0.9, g - e)); h.lineTo(...o(R1 * 0.36, g - e * 2)); h.closePath();
-    }
+    const e = 0.055, o = (q: number, b: number): [number, number] => [Math.cos(a + b) * q, Math.sin(a + b) * q], g = Math.PI / n;
+    h.moveTo(...o(R1 * 0.36, -g + e * 2)); h.lineTo(...o(R1 * 0.9, -g + e)); h.lineTo(...o(R1 * 0.92, 0)); h.lineTo(...o(R1 * 0.9, g - e)); h.lineTo(...o(R1 * 0.36, g - e * 2)); h.closePath();
     face.holes.push(h);
   }
   const lip: P2[] = [[R * 1.05, hw * 0.74], [R * 1.03, hw * 0.84], [R * 0.93, hw * 0.8], [R * 0.9, f + hw * 0.1], [R1, f], [R1 * 0.98, f - 0.012]];
-  const cap: P2[] = main ? [[R1 * 0.4, f - 0.002], [R1 * 0.39, f + 0.02], [R1 * 0.34, f + 0.028], [R1 * 0.22, f + 0.026], [0.001, f + 0.026]] : [[R1 * 0.33, f - 0.002], [R1 * 0.33, f + 0.03], [R1 * 0.24, f + 0.036], [R1 * 0.24, f + 0.06], [R1 * 0.1, f + 0.062], [0.001, f + 0.05]];
+  const cap: P2[] = [[R1 * 0.33, f - 0.002], [R1 * 0.33, f + 0.03], [R1 * 0.24, f + 0.036], [R1 * 0.24, f + 0.06], [R1 * 0.1, f + 0.062], [0.001, f + 0.05]];
   add([out(new THREE.ExtrudeGeometry(face, { depth: 0.014, bevelEnabled: false, curveSegments: 10 }).translate(0, 0, f - 0.014)), out(lathe(lip, 40)), out(lathe(cap, 24)),
-    ...Array.from({ length: n }, (_, k) => { const a = (k / n) * Math.PI * 2; return out(new THREE.CylinderGeometry(R * 0.028, R * 0.028, 0.012, 8).rotateX(Math.PI / 2).translate(Math.cos(a) * R1 * (main ? 0.93 : 0.955), Math.sin(a) * R1 * (main ? 0.93 : 0.955), f + 0.003)); }),
+    ...Array.from({ length: n }, (_, k) => { const a = (k / n) * Math.PI * 2; return out(new THREE.CylinderGeometry(R * 0.028, R * 0.028, 0.012, 8).rotateX(Math.PI / 2).translate(Math.cos(a) * R1 * 0.955, Math.sin(a) * R1 * 0.955, f + 0.003)); }),
     // the inner side: a plain rim
     out(lathe([[R * 1.05, -hw * 0.74], [R * 1.03, -hw * 0.84], [R * 0.92, -hw * 0.8], [R * 0.86, -hw * 0.3]].reverse() as P2[], 40))], hub);
   add([out(new THREE.CircleGeometry(R * 0.95, 32).translate(0, 0, f - 0.05)), out(new THREE.CircleGeometry(R * 0.95, 32).rotateY(Math.PI).translate(0, 0, -hw * 0.3))], dark);

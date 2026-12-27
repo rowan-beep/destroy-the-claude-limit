@@ -13,6 +13,7 @@ import * as THREE from 'three';
 import type { AirframeVisual } from './visual';
 import { P2, P3, join, strip, flip, lathe, rod, tube, roundBox, rrect, skinRings } from './kit';
 import { partMaterials } from './parts';
+import { band, brake, castWheel, coil, flange, hose as pipe, plate } from './gearDetails';
 import { buildGearSet, span } from './gear';
 
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
@@ -103,32 +104,26 @@ function lamp(c: THREE.Vector3, n: THREE.Vector3, r: number, deep: number): { ca
   };
 }
 
-/** The main wheel's face: a white cast plate with eight egg-shaped holes and sixteen rim bolts, a dark cap in the middle. */
-function mainHub(w: THREE.Object3D, s: number, white: THREE.Material): void {
-  const R = MAIN_R * 0.6, hw = MAIN_W / 2, face = hw * 0.55, t = 0.012;
-  const std = (color: number, roughness: number, metalness: number) => new THREE.MeshStandardMaterial({ color, roughness, metalness, side: THREE.DoubleSide });
-  const shape = new THREE.Shape().absarc(0, 0, R * 0.92, 0, Math.PI * 2, false);
-  for (let k = 0; k < 8; k++) {
-    const a = (k / 8) * Math.PI * 2 + Math.PI / 2;
-    shape.holes.push(new THREE.Path().absellipse(Math.cos(a) * R * 0.6, Math.sin(a) * R * 0.6, R * 0.155, R * 0.12, 0, Math.PI * 2, false, a));
-  }
-  const x = s > 0 ? face : -face - t;
-  const plate = new THREE.ExtrudeGeometry(shape, { depth: t, bevelEnabled: false, curveSegments: 10 }).rotateY(Math.PI / 2).translate(x, 0, 0);
-  const band = lathe([[R * 0.86, -hw * 0.8], [R, -hw * 0.84], [R, hw * 0.84], [R * 0.86, hw * 0.8], [R * 0.86, -hw * 0.8]], 40).rotateY(Math.PI / 2);
-  const lip = lathe([[R * 0.9, 0], [R * 1.0, 0.004], [R * 1.0, t + 0.004], [R * 0.9, t]], 40).rotateY(Math.PI / 2).translate(x, 0, 0);
-  const bolts: THREE.BufferGeometry[] = [];
-  const bolt = (rad: number, a: number, rr: number, up = 0) =>
-    bolts.push(strip(new THREE.CylinderGeometry(rr, rr, 0.012, 8).rotateZ(Math.PI / 2).translate(s * (face + t + 0.004 + up), Math.cos(a) * rad, Math.sin(a) * rad)));
-  for (let k = 0; k < 16; k++) bolt(R * 0.81, ((k + 0.5) / 16) * Math.PI * 2, R * 0.045);
-  for (let k = 0; k < 3; k++) bolt(R * 0.31, (k / 3) * Math.PI * 2 + 0.5, R * 0.03, 0.004);
-  const cap = lathe([[0.001, 0.03], [R * 0.2, 0.028], [R * 0.27, 0.016], [R * 0.285, 0]], 28).rotateY((s * Math.PI) / 2).translate(s * (face + t), 0, 0);
-  // the dark well behind the plate, seen through the holes, and the wheel's inside round the brake
-  const well = new THREE.CircleGeometry(R * 0.86, 32).rotateY((s * Math.PI) / 2).translate(s * (face - 0.03), 0, 0);
-  for (const [g, m] of [[join([strip(plate), strip(band), strip(lip)]), white], [join(bolts), std(0x8b8e91, 0.45, 0.5)], [strip(cap), std(0x4a4c4e, 0.6, 0.3)], [strip(well), std(0x161718, 0.9, 0)]] as [THREE.BufferGeometry, THREE.Material][]) {
-    const o = new THREE.Mesh(g, m);
+/** A wheel's looks added to it: its cast face, the bolts, what is dark behind the holes, and its cap. */
+function face(w: THREE.Object3D, list: [THREE.BufferGeometry, THREE.Material][]): void {
+  for (const [g, m] of list) {
+    const o = new THREE.Mesh(strip(g), m);
     o.castShadow = o.receiveShadow = true;
     w.add(o);
   }
+}
+
+/** The main wheel, off photographs of the F-15EX itself: fourteen egg-shaped holes close to the plate's edge, a broad dished rim, a plain round cap held by a ring of small bolts. */
+function mainHub(w: THREE.Object3D, s: number, white: THREE.Material): void {
+  const R = MAIN_R * 0.6, hw = MAIN_W / 2;
+  const std = (color: number, roughness: number, metalness: number) => new THREE.MeshStandardMaterial({ color, roughness, metalness, side: THREE.DoubleSide });
+  const c = castWheel({ R, hw, s, holes: 14, at: 0.62, size: [0.062, 0.088], egg: 0.55, face: 0.56, edge: 0.78, bolts: 7, boltAt: 0.74 });
+  const turn = (g: THREE.BufferGeometry) => strip(g.rotateY((s * Math.PI) / 2)), f = c.face;
+  const cap = turn(lathe([[0.001, f + 0.024], [R * 0.25, f + 0.022], [R * 0.3, f + 0.016], [R * 0.315, f + 0.004], [R * 0.36, f + 0.003], [R * 0.37, f - 0.001]].reverse() as P2[], 40));
+  const heads = Array.from({ length: 10 }, (_, k) => { const a = (k / 10) * Math.PI * 2; return turn(new THREE.CylinderGeometry(0.0045, 0.0045, 0.006, 6).rotateX(Math.PI / 2).translate(Math.cos(a) * R * 0.338, Math.sin(a) * R * 0.338, f + 0.005)); });
+  // (the valve, in a hole's place beside the rim)
+  const valve = turn(rod(V(R * 0.68, R * 0.17, f), V(R * 0.7, R * 0.175, f + 0.022), 0.0055, 0.004, 8));
+  face(w, [[join([c.cast, cap]), white], [join([c.bolts, ...heads]), std(0x8b8e91, 0.45, 0.5)], [valve, std(0x3a3c3e, 0.5, 0.4)], [c.well, std(0x161718, 0.9, 0)]]);
 }
 
 /** A tyre, axle along x: round-shouldered like the model's, four grooves round its crown. */
@@ -140,23 +135,15 @@ function tyre(r: number, w: number): THREE.BufferGeometry {
   return outward(lathe(pts, 56).rotateY(Math.PI / 2));
 }
 
-/** The nose wheel, alike on both sides: a bright rim round a dished face, eight bolts on lugs, a boss with its nut. */
+/** The nose wheel, alike on both sides: a deep rim, nine small round holes, a boss with its nut. */
 function noseHub(w: THREE.Object3D, white: THREE.Material, steel: THREE.Material): void {
-  const R = NOSE_R * 0.6, hw = NOSE_W / 2, g: THREE.BufferGeometry[] = [], b: THREE.BufferGeometry[] = [];
+  const R = NOSE_R * 0.6, hw = NOSE_W / 2;
   for (const s of [-1, 1]) {
+    const c = castWheel({ R, hw, s, holes: 9, at: 0.56, size: [0.075, 0.075], face: 0.4, edge: 0.74, bolts: 9, boltAt: 0.56 + 0.13 }), f = c.face;
     const turn = (x: THREE.BufferGeometry) => strip(x.rotateY((s * Math.PI) / 2));
-    g.push(turn(outward(lathe([[0.001, -0.01], [0.001, hw * 0.42], [R * 0.36, hw * 0.42], [R * 0.4, hw * 0.3], [R * 0.78, hw * 0.24], [R * 0.86, hw * 0.78], [R * 0.99, hw * 0.86], [R * 1.0, -0.01]], 36))));
-    for (let k = 0; k < 8; k++) {
-      const a = (k / 8) * Math.PI * 2, y = Math.cos(a), z = Math.sin(a);
-      g.push(strip(roundBox(0.016, 0.03, 0.026, 0.005).translate(0, R * 0.72, 0).rotateX(a).translate(s * (hw * 0.27 + 0.006), 0, 0)));
-      b.push(strip(new THREE.CylinderGeometry(0.0085, 0.0085, 0.02, 8).rotateZ(Math.PI / 2).translate(s * (hw * 0.27 + 0.018), y * R * 0.68, z * R * 0.68)));
-    }
-    b.push(strip(new THREE.CylinderGeometry(R * 0.17, R * 0.17, 0.026, 6).rotateZ(Math.PI / 2).translate(s * (hw * 0.42 + 0.013), 0, 0)));
-  }
-  for (const [geo, m] of [[join(g), white], [join(b), steel]] as const) {
-    const o = new THREE.Mesh(geo, m);
-    o.castShadow = o.receiveShadow = true;
-    w.add(o);
+    const boss = turn(lathe([[0.001, f + 0.02], [R * 0.24, f + 0.02], [R * 0.3, f + 0.012], [R * 0.34, f - 0.001]].reverse() as P2[], 32));
+    const nut = strip(new THREE.CylinderGeometry(R * 0.15, R * 0.15, 0.02, 6).rotateZ(Math.PI / 2).translate(s * (f + 0.028), 0, 0));
+    face(w, [[join([c.cast, boss]), white], [join([c.bolts, nut]), steel], [c.well, new THREE.MeshStandardMaterial({ color: 0x161718, roughness: 0.9, metalness: 0 })]]);
   }
 }
 
@@ -173,6 +160,7 @@ export function buildLegs15(v: AirframeVisual, height: number, white: THREE.Mate
   const pm = partMaterials();
   const paint = std(0xb1b4b2, 0.5, 0.2), dark = std(0x54585a, 0.55, 0.35), link = std(0x8d9193, 0.45, 0.45), steel = std(0xa9adaf, 0.35, 0.7);
   const chrome = std(0xe2e6e9, 0.14, 0.95), hose = std(0x17191a, 0.7, 0.1), can = std(0xb4b8b9, 0.35, 0.6);
+  const copper = std(0x9a7f72, 0.45, 0.5), black = std(0x1f2122, 0.6, 0.15), ink = std(0xd9dbda, 0.6, 0.05), disc = std(0x33363a, 0.5, 0.45), red = std(0x9a2a22, 0.6, 0.1);
 
   for (const leg of v.gear.slice(first)) {
     const r = leg.rig!, s = Math.sign(r.hinge.x), H = r.hinge.clone();
@@ -212,6 +200,8 @@ export function buildLegs15(v: AirframeVisual, height: number, white: THREE.Mate
     // (the sliding part: its frame's origin lies this far down the leg's line with the oleo out)
     const slid = L0.clone().addScaledVector(dir, r.extend);
     const onOleo = (m: THREE.Material, ...g: THREE.BufferGeometry[]) => put(g, m, low, slid);
+    /** (small things, left out when the jet is far away) */
+    const small = (o: THREE.Mesh) => { o.userData.detail = true; };
     if (s) {
       const turner = new THREE.Group();
       turner.position.copy(L0).sub(H);
@@ -289,10 +279,24 @@ export function buildLegs15(v: AirframeVisual, height: number, white: THREE.Mate
         rod(P(1.095, -0.79, 2.05), P(1.108, -0.89, 2.045), 0.02, 0.02, 12), rod(P(1.108, -0.88, 2.045), P(1.12, -1.06, 2.03), 0.0095, 0.0095, 10), rod(P(1.107, -0.885, 2.045), P(1.11, -0.91, 2.044), 0.026, 0.026, 14),
         rod(P(1.08, -1.075, 2.03), P(1.17, -1.082, 1.985), 0.013, 0.013, 10), rod(P(1.222, -1.06, 1.975), P(1.222, -1.125, 1.975), 0.02, 0.02, 12),
       );
-      onLeg(hose,
-        tube([pin(0.2).add(V(0, 0.05, 0.02)), P(0.93, -0.8, 2.13), P(1.0, -0.95, 2.1), P(1.09, -1.07, 2.08), P(1.135, -1.15, 2.07)], 0.0085, 6, 24),
-        tube([pin(0.24).add(V(0, 0.04, 0.03)), P(0.905, -0.83, 2.15), P(0.985, -0.98, 2.12), P(1.08, -1.09, 2.1), P(1.13, -1.16, 2.09)], 0.0075, 6, 24),
-      );
+      {
+        const run = [
+          pipe([pin(0.2).add(V(0, 0.05, 0.02)), P(0.93, -0.8, 2.13), P(1.0, -0.95, 2.1), P(1.09, -1.07, 2.08), P(1.135, -1.15, 2.07)], 0.0085, 24),
+          pipe([pin(0.24).add(V(0, 0.04, 0.03)), P(0.905, -0.83, 2.15), P(0.985, -0.98, 2.12), P(1.08, -1.09, 2.1), P(1.13, -1.16, 2.09)], 0.0075, 24),
+          // two more down the cylinder's back, held by its bands
+          ...[0, 1].map((i) => pipe([L(-0.74).add(P(0.02 - i * 0.03, 0, 0.09)), L(-0.86).add(P(0.012 - i * 0.026, 0, 0.082)), L(-1.0).add(P(0.012 - i * 0.026, 0, 0.082)), L(-1.12).add(P(0.012 - i * 0.026, 0, 0.09))], 0.0075, 20)),
+        ];
+        onLeg(hose, ...run.map((h) => h.hose));
+        small(onLeg(steel, ...run.map((h) => h.ends)));
+        // the bands that hold them, the plate with the leg's data, the valve block low on its inner side, the filler valve
+        const tag = plate(L(-0.985), L(-0.84), 0.07, 1.15, P(0.75, 0, 0.66), 8);
+        small(onLeg(copper, band(L(-0.77), L(-1.17), 0.14, 0.07, 0.016, P(-0.3, 0, 1)), band(L(-0.77), L(-1.17), 0.62, 0.07, 0.016, P(-0.3, 0, 1))));
+        small(onLeg(black, tag.sheet));
+        small(onLeg(ink, tag.print));
+        const nut = flange(L(-1.168), L(-1.3), 0.0835, 0.006, 14);
+        small(onLeg(steel, nut.heads, rod(L(-1.12).add(P(0.055, 0, -0.055)), L(-1.12).add(P(0.085, 0, -0.085)), 0.012, 0.009, 8)));
+        onLeg(paint, nut.ring, strip(roundBox(0.045, 0.07, 0.05, 0.008).translate(L(-1.02).x - s * 0.088, -1.02, L0.z + 0.02)), strip(roundBox(0.03, 0.035, 0.065, 0.006).translate(L(-1.09).x - s * 0.09, -1.09, L0.z + 0.03)));
+      }
       // --- the collar that turns with the wheel, and its torque links in front
       const onTurn = (m: THREE.Material, ...g: THREE.BufferGeometry[]) => put(g, m, r.turner!, L0);
       onTurn(paint, rod(L(-1.176), L(-1.224), 0.086, 0.086, 28), rod(L(-1.224), L(-1.25), 0.066, 0.062, 24), strip(roundBox(0.13, 0.034, 0.06, 0.008).translate(L(-1.21).x, -1.21, 2.02)));
@@ -305,8 +309,10 @@ export function buildLegs15(v: AirframeVisual, height: number, white: THREE.Mate
         return o;
       };
       r.links = { upper: half(0.196, 0.145, 0.1), lower: half(0.184, 0.1, 0.115), a, b, l1: 0.196, l2: 0.184, pole: V(0, 0, -1) };
+      // (a stop and a bright washer at each of the links' ends)
+      small(onTurn(steel, ...[-1, 1].map((e) => rod(P(1.221 + e * 0.082, -1.21, 1.991), P(1.221 + e * 0.09, -1.21, 1.991), 0.012, 0.012, 6))));
       // --- the oleo and the white forging down the wheel's inner side
-      onOleo(chrome, rod(L(-1.17), L(-1.55), 0.047, 0.047, 24));
+      onOleo(chrome, rod(L(-1.17), L(-1.55), 0.05, 0.05, 30));
       const f = (x: number, y: number, w: number, d: number) => ({ c: P(x, y, 2.1), w, d });
       onOleo(white,
         forging([f(1.253, -1.53, 0.118, 0.118), f(1.247, -1.585, 0.114, 0.128), f(1.238, -1.62, 0.1, 0.148), f(1.226, -1.72, 0.09, 0.136), f(1.22, -1.84, 0.08, 0.122), f(1.224, -1.98, 0.066, 0.098), f(1.23, -2.08, 0.054, 0.074), f(1.232, -2.112, 0.04, 0.056)]),
@@ -314,15 +320,27 @@ export function buildLegs15(v: AirframeVisual, height: number, white: THREE.Mate
         strip(roundBox(0.11, 0.036, 0.06, 0.01).translate(P(1.255, 0, 0).x, -1.563, 2.035)),
         rod(P(1.225, axle.y, axle.z), P(1.37, axle.y, axle.z), 0.04, 0.046, 18),
       );
-      // --- the brake in the wheel's inner side: the disc stack, five pistons joined by their pipe (open at the top,
-      // where the leg comes down), small bolts round the axle
-      const at = (x: number, rad: number, deg: number) => P(x, axle.y + Math.sin(deg * D2R) * rad, axle.z + Math.cos(deg * D2R) * rad);
-      const cyl = (x0: number, x1: number, rad: number, deg: number, q: number, seg = 16) => rod(at(x0, rad, deg), at(x1, rad, deg), q, q, seg);
-      onOleo(dark, cyl(1.345, 1.42, 0, 0, 0.215, 36), cyl(1.332, 1.35, 0, 0, 0.18, 36));
-      onOleo(link, cyl(1.318, 1.336, 0, 0, 0.105, 28), ...Array.from({ length: 8 }, (_, k) => cyl(1.308, 1.32, 0.085, k * 45 + 22, 0.011, 8)));
-      const five = [-90, -18, 54, 126, 198];
-      onOleo(white, ...five.flatMap((d) => [cyl(1.28, 1.335, 0.15, d, 0.036), cyl(1.273, 1.285, 0.15, d, 0.028)]), ...[[126, 198], [198, 270], [-90, -18], [-18, 54]].map(([p, q]) => rod(at(1.292, 0.15, p), at(1.292, 0.15, q), 0.011, 0.011, 10)));
-      onOleo(steel, ...five.map((d) => cyl(1.267, 1.275, 0.15, d, 0.009, 8)));
+      // --- the clamp round the forging, its two hoses to the brake
+      small(onOleo(copper, forging([f(1.22, -1.829, 0.094, 0.136), f(1.22, -1.855, 0.094, 0.135)]), rod(P(1.2, -1.842, 2.168), P(1.2, -1.842, 2.186), 0.006, 0.006, 6)));
+      {
+        const lines = [0, 1].map((i) => pipe([P(1.262 - i * 0.03, -1.56, 2.166), P(1.25 - i * 0.03, -1.64, 2.186), P(1.238 - i * 0.03, -1.76, 2.182), P(1.236 - i * 0.03, -1.87, 2.176), P(1.262 - i * 0.02, -1.94 - i * 0.02, 2.206 + i * 0.012), P(1.294, axle.y + 0.085 - i * 0.05, axle.z + 0.145 + i * 0.012)], 0.0075, 28));
+        onOleo(hose, ...lines.map((h) => h.hose));
+        small(onOleo(steel, ...lines.map((h) => h.ends)));
+        onOleo(white, strip(roundBox(0.075, 0.03, 0.03, 0.006).translate(P(1.247, 0, 0).x, -1.55, 2.166)));
+        // the leg's own plate, on the forging's inner face
+        small(onOleo(black, strip(new THREE.BoxGeometry(0.0015, 0.075, 0.055).translate(P(1.1785, 0, 0).x, -1.735, 2.1))));
+        small(onOleo(ink, ...[0, 1, 2, 3, 4].map((i) => strip(new THREE.BoxGeometry(0.0015, 0.005, 0.042 - ((i * 3) % 4) * 0.007).translate(P(1.1775, 0, 0).x, -1.71 - i * 0.0125, 2.1)))));
+      }
+      // --- the brake in the wheel's inner side: the discs, the carrier with an arm to each of five pistons (open at the top,
+      // where the leg comes down), and their pipe; small bolts round the axle
+      {
+        const b = brake({ c: axle, to: V(-s, 0, 0), x: 0.104, reach: 0.062, pistons: [-90, -18, 54, 126, 198], r: 0.15, q: 0.034, disc: 0.218 });
+        onOleo(disc, b.discs);
+        onOleo(white, b.cast);
+        onOleo(steel, b.caps, b.pipe);
+        const nuts = Array.from({ length: 8 }, (_, k) => { const a = (k * 45 + 22) * D2R, y = axle.y + Math.sin(a) * 0.056, z = axle.z + Math.cos(a) * 0.056; return rod(P(1.309, y, z), P(1.302, y, z), 0.0065, 0.0065, 6); });
+        small(onOleo(steel, ...nuts));
+      }
 
       // --- the drag brace from the bay's front: two channels, a big pin at the knee, folding up and back beside the leg
       const p = P(0.96, -0.547, 1.475), k = P(1.101, -0.91, 1.788), q = P(1.183, -1.1, 1.984);
@@ -353,10 +371,22 @@ export function buildLegs15(v: AirframeVisual, height: number, white: THREE.Mate
         rod(V(-0.03, -0.425, z - 0.24), V(-0.03, -0.425, z - 0.33), 0.018, 0.018, 12), bar(V(-0.03, -0.425, z - 0.325), V(-0.03, -0.48, z - 0.335), 0.022, 0.022, X), rod(V(-0.03, -0.48, z - 0.335), V(-0.03, -0.475, z - 0.24), 0.011, 0.011, 10),
       );
       // the wiring down its front, the tow rings either side of the clamp
-      onLeg(hose,
-        tube([V(0.03, -0.34, z - 0.24), V(0.05, -0.46, z - 0.27), V(0.035, -0.62, z - 0.16), V(0.02, -0.78, z - 0.068), V(0.015, -1.0, z - 0.07), V(0.02, -1.25, z - 0.075), V(0.01, -1.34, z - 0.09)], 0.007, 6, 40),
-        tube([V(-0.01, -0.36, z - 0.27), V(-0.02, -0.5, z - 0.28), V(0, -0.64, z - 0.15), V(-0.005, -0.8, z - 0.066), V(-0.008, -1.0, z - 0.069), V(-0.01, -1.15, z - 0.09)], 0.006, 6, 40),
-      );
+      {
+        const run = [
+          pipe([V(0.03, -0.34, z - 0.24), V(0.05, -0.46, z - 0.27), V(0.035, -0.62, z - 0.16), V(0.02, -0.78, z - 0.068), V(0.015, -1.0, z - 0.07), V(0.02, -1.25, z - 0.075), V(0.01, -1.34, z - 0.09)], 0.007, 40),
+          pipe([V(-0.01, -0.36, z - 0.27), V(-0.02, -0.5, z - 0.28), V(0, -0.64, z - 0.15), V(-0.005, -0.8, z - 0.066), V(-0.008, -1.0, z - 0.069), V(-0.01, -1.15, z - 0.09)], 0.006, 40),
+          pipe([V(0.03, -0.6, z + 0.066), V(0.026, -0.8, z + 0.07), V(0.026, -1.0, z + 0.071), V(0.03, -1.2, z + 0.078), V(0.036, -1.36, z + 0.074)], 0.0065, 30),
+        ];
+        onLeg(hose, ...run.map((h) => h.hose));
+        small(onLeg(steel, ...run.map((h) => h.ends)));
+        // the bands, the data plate on its left, the gland nut at its foot
+        const top = V(0, -0.5, z), foot = V(0, -1.4, z), tag = plate(V(0, -0.96, z), V(0, -0.82, z), 0.057, 1.2, V(-1, 0, 0.3), 8), nut = flange(V(0, -1.405, z), V(0, -2, z), 0.066, 0.016, 12);
+        small(onLeg(copper, band(top, foot, 0.3, 0.057, 0.014, V(1, 0, 0.4)), band(top, foot, 0.58, 0.057, 0.014, V(1, 0, 0.4)), band(top, foot, 0.86, 0.062, 0.014, V(1, 0, 0.4))));
+        small(onLeg(black, tag.sheet));
+        small(onLeg(ink, tag.print));
+        small(onLeg(steel, nut.heads));
+        onLeg(paint, nut.ring);
+      }
       onLeg(link, ...both((e) => [strip(new THREE.TorusGeometry(0.026, 0.009, 8, 20).rotateY(Math.PI / 2).translate(e * 0.076, -1.175, z - 0.01)), rod(V(e * 0.055, -1.135, z - 0.01), V(e * 0.092, -1.135, z - 0.01), 0.013, 0.013, 12)]));
       // the big landing light at the cylinder's foot, tipped a little down
       const big = lamp(V(0, -1.385, z - 0.165), V(0, -0.2, -1), 0.105, 0.085);
@@ -371,7 +401,13 @@ export function buildLegs15(v: AirframeVisual, height: number, white: THREE.Mate
         tube([V(0.005, -1.878, z), V(-0.05, -1.888, z + 0.002), V(ax * 0.93, -1.95, z + 0.012), V(ax - 0.008, -2.06, z + 0.04), V(ax - 0.004, -2.15, z + 0.062), V(ax, axle.y + 0.005, axle.z)], 0.031, 14, 30),
         rod(V(ax - 0.034, axle.y, axle.z), V(ax + 0.034, axle.y, axle.z), 0.036, 0.036, 18), rod(V(ax, axle.y, axle.z), V(-0.02, axle.y, axle.z), 0.024, 0.024, 12),
       );
-      onOleo(link, bar(V(0, -1.848, z - 0.03), V(0, -1.852, z - 0.085), 0.035, 0.02, X), rod(V(0, -1.832, z - 0.08), V(0, -1.87, z - 0.08), 0.014, 0.014, 12), rod(V(ax - 0.044, axle.y, axle.z), V(ax - 0.03, axle.y, axle.z), 0.018, 0.018, 6));
+      // (the stub that reaches forward and down from the collar, with the bolt through its end: on every photograph of the jet)
+      {
+        const a = V(0, -1.855, z - 0.03), b = V(0, -1.955, z - 0.235), on = (k: number) => along(a, b, k);
+        onOleo(white, rod(on(0), on(0.7), 0.03, 0.032, 20), rod(on(0.62), on(0.95), 0.037, 0.037, 22), rod(on(0.95), on(1), 0.037, 0.028, 22), ...both((e) => [bar(V(e * 0.024, -1.86, z - 0.02), on(0.4).add(V(e * 0.024, 0.02, 0)), 0.03, 0.01, V(0, 1, 0))]));
+        small(onOleo(steel, rod(on(0.78).add(V(-0.045, 0, 0)), on(0.78).add(V(0.045, 0, 0)), 0.011, 0.011, 6), rod(on(1), on(1.03), 0.014, 0.014, 6), band(V(0, -1.82, z), V(0, -1.885, z), 0.5, 0.05, 0.014, V(0.6, 0, 1))));
+      }
+      onOleo(link, rod(V(ax - 0.044, axle.y, axle.z), V(ax - 0.03, axle.y, axle.z), 0.018, 0.018, 6));
 
       // --- the drag brace up to the bay's roof ahead: a bright tube in its housing, then a flat girder with the taxi
       // light on it; it breaks at the knee, held there by two links from the leg's head with their springs
@@ -380,8 +416,8 @@ export function buildLegs15(v: AirframeVisual, height: number, white: THREE.Mate
         [chrome, [rod(along(p, k, 0.02), along(p, k, 0.7), 0.021, 0.021, 18)]],
         [paint, [rod(along(p, k, 0.62), along(p, k, 0.82), 0.029, 0.029, 18), bar(along(p, k, 0.8), k.clone().addScaledVector(up, 0.02), 0.075, 0.055, X), rod(V(-0.05, p.y, p.z), V(0.05, p.y, p.z), 0.024, 0.024, 14)]],
         [steel, [rod(V(-0.05, k.y, k.z), V(0.05, k.y, k.z), 0.02, 0.02, 14)]]);
-      const small = lamp(V(0, -1.205, -3.685), V(0, -0.12, -1), 0.062, 0.07);
-      const m2 = member(k, q, [paint, [channel(k, q, 0.066, 0.05, 0.048, 6, X), bar(V(0, -1.13, -3.6), V(0, -1.19, -3.64), 0.04, 0.02, X)]], [can, [small.can]], [pm.lens, [small.glass]]);
+      const taxi = lamp(V(0, -1.205, -3.685), V(0, -0.12, -1), 0.062, 0.07);
+      const m2 = member(k, q, [paint, [channel(k, q, 0.066, 0.05, 0.048, 6, X), bar(V(0, -1.13, -3.6), V(0, -1.19, -3.64), 0.04, 0.02, X)]], [can, [taxi.can]], [pm.lens, [taxi.glass]]);
       fold(p, k, q, V(0, 0.67, 0.74), m1, m2);
       const A = V(0, -0.509, -3.46), M = V(0, -0.676, -3.697);
       const loop = (e: number) => tube([M.clone().add(V(e * 0.03, 0.01, 0.02)), M.clone().add(V(e * 0.034, 0.07, 0.035)), M.clone().add(V(e * 0.034, 0.085, -0.01)), M.clone().add(V(e * 0.034, 0.04, -0.045)), M.clone().add(V(e * 0.03, 0, -0.02))], 0.0055, 6, 24);

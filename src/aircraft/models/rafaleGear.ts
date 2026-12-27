@@ -16,6 +16,7 @@ import { edgesAt, P2, join, strip, lathe, rod, tube, roundBox, offsetLoop, color
 import { partMaterials } from './parts';
 import { doorRod } from './gear';
 import { frame } from './f15exBays';
+import { band, brake, castWheel, flange, hose as pipe, plate as label } from './gearDetails';
 import { bodyRing } from './rafaleShape';
 import { hang, press, slab, tint, Bay, trough, bulkhead, bare, type Door, type Face, type Tint } from './f16Gear';
 import { limb, opening, inPlan, mirrorPlan, disc, slabZ } from './fa18Gear';
@@ -79,6 +80,8 @@ export function buildGearRafale(v: AirframeVisual, paint: THREE.Material): void 
   const white = std(0xb2b5b3, 0.45, 0.12), rib = std(0xb3b2ac, 0.55, 0.06, { vertexColors: true }), edge = std(0x9c9c98, 0.6, 0.06, { vertexColors: true }), grey = std(0x6b7173, 0.62, 0.1);
   const bayMat = std(0xa9aaab, 0.75, 0.05, { vertexColors: true, side: THREE.DoubleSide }), chrome = std(0xe4e7e9, 0.16, 0.95), steel = std(0x85898a, 0.45, 0.5);
   const dark = std(0x2a2c2d, 0.6, 0.35), hose = std(0x141516, 0.7, 0.1);
+  // (the legs are painted silver, the nose leg's links are dark metal)
+  const silver = std(0xb3b8ba, 0.36, 0.34), gun = std(0x5b6062, 0.42, 0.6), black = std(0x222425, 0.55, 0.15), ink = std(0xc9cbc9, 0.6, 0.05), yellow = std(0xc29a26, 0.55, 0.08);
   const put = (to: THREE.Object3D, gs: THREE.BufferGeometry[], m: THREE.Material, detail = false) => {
     const o = new THREE.Mesh(join(gs.map((g) => (g.attributes.color ? g : strip(g)))), m);
     o.castShadow = o.receiveShadow = true;
@@ -304,11 +307,29 @@ export function buildGearRafale(v: AirframeVisual, paint: THREE.Material): void 
         limb([L(1.137, -0.962, 1.205), L(1.08, -0.965, 1.2), L(1.014, -0.938, 1.212)], [0.022, 0.017, 0.022], 12), limb([L(1.137, -0.966, 1.305), L(1.13, -1.0, 1.33), on(-1.04).add(V(s * 0.06, 0, 0))], [0.028, 0.026, 0.03], 12), limb([L(1.137, -0.966, 1.4), L(1.12, -1.0, 1.39), on(-1.04).add(V(s * 0.06, 0, 0.03))], [0.028, 0.026, 0.03], 12),
         // behind it the bell-crank and the rod to the plate's lug, with its bracket
         limb([L(1.137, -0.968, 1.424), L(1.1, -1.02, 1.442), L(1.055, -1.075, 1.468)], [0.019, 0.016, 0.017], 10), rod(L(1.055, -1.075, 1.468), L(1.052, -1.17, 1.482), 0.0105, 0.0105, 10), block(0.945, -0.87, 1.4, 0.06, 0.07, 0.09), rod(L(0.89, -0.86, 1.41), L(0.95, -0.86, 1.41), 0.012, 0.012, 10),
-      ], white);
+      ], silver);
       put(leg.pivot, [rod(pin(1.1), pin(1.1035), 0.048, 0.048, 26), rod(pin(0.511), pin(0.514), 0.0295, 0.0295, 18)], dark);
-      put(leg.pivot, [
-        tube([pin(0.84).add(V(0, 0.03, 0.05)), L(0.93, -0.6, 1.432), L(0.965, -0.85, 1.438), L(1.0, -1.05, 1.44), L(1.02, -1.13, 1.44)], 0.0075, 6, 22), tube([pin(0.8).add(V(0, 0.03, 0.05)), L(0.9, -0.6, 1.425), L(0.945, -0.85, 1.43), L(0.985, -1.05, 1.435), L(1.0, -1.13, 1.435)], 0.0075, 6, 22),
-      ], hose, true);
+      {
+        // two ribbed black hoses down its back with yellow marks on them, a bare pipe beside them, the fittings at their ends
+        const lines = [[pin(0.84).add(V(0, 0.03, 0.05)), L(0.93, -0.6, 1.432), L(0.965, -0.85, 1.442), L(1.0, -1.05, 1.445), L(1.02, -1.13, 1.445)], [pin(0.8).add(V(0, 0.03, 0.05)), L(0.9, -0.6, 1.425), L(0.938, -0.85, 1.434), L(0.972, -1.05, 1.438), L(0.99, -1.13, 1.438)]];
+        const run = lines.map((p, i) => pipe(p, i ? 0.0075 : 0.0105, 30)), curve = new THREE.CatmullRomCurve3(lines[0]);
+        const ringOn = (k: number, h: number, q: number) => { const a = curve.getPointAt(k), d = curve.getTangentAt(k); return rod(a.clone().addScaledVector(d, -h / 2), a.clone().addScaledVector(d, h / 2), q, q, 8); };
+        put(leg.pivot, [...run.map((h) => h.hose), ...Array.from({ length: 34 }, (_, i) => ringOn(0.16 + i * 0.022, 0.006, 0.0135))], hose, true);
+        put(leg.pivot, [0.3, 0.56, 0.86].map((k) => ringOn(k, 0.024, 0.0145)), yellow, true);
+        put(leg.pivot, [...run.map((h) => h.ends), tube([L(0.96, -0.56, 1.425), L(0.99, -0.72, 1.436), L(1.012, -0.9, 1.434), L(1.03, -1.08, 1.436)], 0.005, 6, 20)], steel, true);
+        // two black bands high on the cylinder, the ring the jet is towed and tied down by on its outer side, the dark plate and the plug under it
+        put(leg.pivot, [band(on(-0.5), on(-1.1), 0.33, 0.0805, 0.02, V(s * 0.3, 0, -1)), band(on(-0.5), on(-1.1), 0.45, 0.0805, 0.02, V(s * 0.3, 0, -1))], black, true);
+        const dir = V(s * 0.9, 0, -0.44).normalize(), eye = on(-0.82).addScaledVector(dir, 0.118), side = V(dir.z, 0, -dir.x);
+        put(leg.pivot, [
+          strip(new THREE.TorusGeometry(0.036, 0.0095, 10, 28).applyMatrix4(new THREE.Matrix4().makeBasis(dir, V(0, 1, 0).applyAxisAngle(side, -0.55), side.clone().negate())).translate(eye.x, eye.y - 0.012, eye.z)),
+          ...[-0.017, 0.017].map((e) => limb([on(-0.8).addScaledVector(dir, 0.06).addScaledVector(side, e), on(-0.805).addScaledVector(dir, 0.096).addScaledVector(side, e)], [0.026, 0.015], 10)), rod(on(-0.805).addScaledVector(dir, 0.09).addScaledVector(side, -0.03), on(-0.805).addScaledVector(dir, 0.09).addScaledVector(side, 0.03), 0.009, 0.009, 10),
+        ], steel);
+        const tag = label(on(-0.905), on(-0.845), 0.0785, 0.85, V(s * 1, 0, 0.35), 4);
+        put(leg.pivot, [tag.sheet, rod(on(-0.94).add(V(s * 0.07, 0, 0.02)), on(-0.94).add(V(s * 0.096, 0, 0.028)), 0.017, 0.015, 14)], black, true);
+        put(leg.pivot, [tag.print], ink, true);
+        const nut = flange(on(-1.084), on(-2), 0.086, 0.002, 16);
+        put(leg.pivot, [nut.heads, ...[1.162, 1.434].map((z, i) => rod(L(1.137, -0.963, z), L(1.137, -0.963, z + (i ? 0.012 : -0.012)), 0.021, 0.021, 6)), rod(L(1.137, -0.963, 1.225), L(1.137, -0.963, 1.24), 0.0275, 0.0275, 16), rod(L(1.137, -0.963, 1.33), L(1.137, -0.963, 1.345), 0.0275, 0.0275, 16)], gun, true);
+      }
 
       // --- what turns with the wheel: the collar round the leg's foot, the shock sliding in it
       const turner = new THREE.Group(), held = new THREE.Group(), at = on(-1.2);
@@ -324,7 +345,7 @@ export function buildGearRafale(v: AirframeVisual, paint: THREE.Material): void 
         // the unit behind it, the valves and the pale box in front
         rod(L(1.052, -1.165, 1.482), L(1.062, -1.32, 1.482), 0.026, 0.026, 16), rod(L(1.052, -1.17, 1.482), L(1.053, -1.195, 1.482), 0.032, 0.032, 16), block(1.06, -1.2, 1.44, 0.05, 0.035, 0.06), block(1.063, -1.3, 1.44, 0.05, 0.035, 0.06), block(1.066, -1.345, 1.482, 0.036, 0.03, 0.036),
         block(1.04, -1.255, 1.14, 0.12, 0.075, 0.095), block(1.045, -1.23, 1.215, 0.09, 0.05, 0.07), block(0.985, -1.3, 1.24, 0.05, 0.09, 0.1), rod(L(1.0, -1.2, 1.12), L(1.0, -1.31, 1.12), 0.013, 0.013, 10), ...[0, 1, 2].map((k) => rod(L(1.025 + k * 0.028, -1.315, 1.13), L(1.025 + k * 0.028, -1.355, 1.13), 0.011, 0.011, 10)),
-      ], white);
+      ], silver);
       put(held, [tube([L(1.0, -1.21, 1.12), L(0.97, -1.17, 1.2), L(0.98, -1.15, 1.29)], 0.0065, 6, 14), tube([L(1.08, -1.21, 1.12), L(1.1, -1.16, 1.2), L(1.09, -1.14, 1.28)], 0.0065, 6, 14)], hose, true);
 
       // --- the sliding shock, the axle's block and its foot, the brake
@@ -334,10 +355,16 @@ export function buildGearRafale(v: AirframeVisual, paint: THREE.Material): void 
         limb([on(-1.462), on(-1.5), on(-1.545), on(-1.585)], [0.06, 0.068, 0.068, 0.055], 24), rod(L(1.035, wy, wz), L(1.18, wy, wz), 0.055, 0.055, 24), rod(L(1.17, wy, wz), L(wx, wy, wz), 0.036, 0.034, 18),
         block(1.095, -1.525, 1.295, 0.13, 0.05, 0.05), rod(L(1.03, -1.525, 1.285), L(1.165, -1.525, 1.285), 0.02, 0.02, 14),
         block(1.112, -1.625, 1.362, 0.075, 0.05, 0.07), ...[-0.02, 0.02].map((e) => rod(L(1.112 + e, -1.64, 1.362), L(1.112 + e, -1.665, 1.362), 0.009, 0.009, 8)),
-        // the brake's pressure plate with its pistons
-        rod(L(1.168, wy, wz), L(1.196, wy, wz), 0.15, 0.158, 30), ...Array.from({ length: 8 }, (_, k) => { const a = (k / 8) * Math.PI * 2 + 0.2, y = wy + Math.sin(a) * 0.118, z = wz + Math.cos(a) * 0.118; return rod(L(1.148, y, z), L(1.172, y, z), 0.024, 0.026, 14); }),
-      ], white);
-      put(low, [rod(L(1.033, wy, wz), L(1.036, wy, wz), 0.034, 0.034, 20), rod(L(1.194, wy, wz), L(1.25, wy, wz), 0.185, 0.185, 30)], dark);
+      ], silver);
+      put(low, [rod(L(1.033, wy, wz), L(1.036, wy, wz), 0.034, 0.034, 20)], dark);
+      {
+        // the brake: its discs, the carrier with an arm to every piston (none where the leg comes down), the pipe round them
+        const b = brake({ c: L(wx, wy, wz), to: V(-s, 0, 0), x: wx - 1.186, reach: 0.046, pistons: [-76, -34, 8, 48, 132, 172, 214, 256], r: 0.122, q: 0.023, disc: 0.186 });
+        put(low, [b.discs], dark);
+        put(low, [b.cast], gun);
+        put(low, [b.caps, b.pipe], steel, true);
+        put(low, [band(on(-1.4), on(-1.6), 0.42, 0.0665, 0.012, V(-s, 0, 0.3)), ...Array.from({ length: 6 }, (_, k) => { const a = (k / 6) * Math.PI * 2; return rod(L(1.036, wy + Math.sin(a) * 0.045, wz + Math.cos(a) * 0.045), L(1.03, wy + Math.sin(a) * 0.045, wz + Math.cos(a) * 0.045), 0.0055, 0.0055, 6); })], gun, true);
+      }
       put(low, [[0, 0.05], [0.035, -0.03]].map(([k, dz]) => tube([L(1.1 + k * 0.5, -1.665, 1.362), L(1.115 + k, -1.72, 1.36 + dz), L(1.15, -1.715 + k, 1.36 + dz * 2), L(1.17, -1.64, 1.36 + dz * 2)], 0.0075, 6, 18)), hose, true);
       const w = r.wheels[0];
       w.position.copy(W);
@@ -353,9 +380,16 @@ export function buildGearRafale(v: AirframeVisual, paint: THREE.Material): void 
           c.holes.push(h);
           return [unit(new THREE.ExtrudeGeometry(c, { depth: 0.026, bevelEnabled: false }).translate(0, 0, -0.013), l), unit(new THREE.CylinderGeometry(0.02, 0.02, w0 * 2 + 0.008, 14).rotateZ(Math.PI / 2), l), unit(new THREE.CylinderGeometry(0.019, 0.019, w1 * 2 + 0.02, 14).rotateZ(Math.PI / 2).translate(0, l, 0), l)];
         };
-        const up = put(held, fork(l1, 0.066, 0.02), white), lo = put(held, fork(l2, 0.06, 0.018), white);
-        put(up, [-0.026, 0, 0.026].flatMap((x) => [unit(new THREE.CylinderGeometry(0.0095, 0.0095, 0.11, 10).translate(x, l1 * 0.62, 0.032), l1), unit(new THREE.CylinderGeometry(0.013, 0.013, 0.03, 10).translate(x, l1 * 0.75, 0.032), l1)]), white, true);
-        r.links = { upper: up, lower: lo, a, b, l1, l2, pole: V(0, 0, -1) };
+        const up = put(held, fork(l1, 0.066, 0.02), silver), lo = put(held, fork(l2, 0.06, 0.018), silver);
+        put(up, [-0.026, 0, 0.026].flatMap((x) => [unit(new THREE.CylinderGeometry(0.0095, 0.0095, 0.11, 10).translate(x, l1 * 0.62, 0.032), l1), unit(new THREE.CylinderGeometry(0.013, 0.013, 0.03, 10).translate(x, l1 * 0.75, 0.032), l1)]), silver, true);
+        // the grey box on it with its yellow lead; the brake's hoses, which loop out round the joint
+        put(up, [unit(roundBox(0.1, 0.1, 0.03, 0.006).translate(0, l1 * 0.36, 0.034), l1)], steel);
+        put(up, [-1, 1].flatMap((x) => [0.22, 0.5].map((y) => unit(rod(V(x * 0.038, l1 * y, 0.048), V(x * 0.038, l1 * y, 0.053), 0.005, 0.005, 6), l1))), gun, true);
+        put(up, [unit(tube([V(0.05, l1 * 0.12, 0.03), V(0.066, l1 * 0.3, 0.046), V(0.06, l1 * 0.52, 0.05), V(0.03, l1 * 0.6, 0.04)], 0.0042, 6, 18), l1)], yellow, true);
+        const out = (i: number) => 0.062 + i * 0.022, sides = [-1, 1].flatMap((e) => [0, 1].map((i) => [e, i] as const));
+        put(up, sides.map(([e, i]) => unit(tube([V(e * (0.045 + i * 0.01), l1 * 0.06, 0.02), V(e * (out(i) + 0.014), l1 * 0.36, 0.03), V(e * (out(i) + 0.012), l1 * 0.72, 0.018), V(e * out(i), l1, 0)], 0.0072, 7, 20), l1)), hose, true);
+        put(lo, sides.map(([e, i]) => unit(tube([V(e * out(i), 0, 0), V(e * (out(i) + 0.012), l2 * 0.28, 0.012), V(e * (out(i) + 0.006), l2 * 0.66, 0.012), V(e * (0.045 + i * 0.01), l2 * 0.97, 0)], 0.0072, 7, 20), l2)), hose, true);
+        r.links = { upper: up, lower: lo, a, b, l1, l2, pole: V(0, 0, -1), across: V(1, 0, 0) };
       }
 
       // --- the drag strut in front: two channelled bars that fold back at their joint, the lock's link and spring on the lower one
@@ -365,8 +399,10 @@ export function buildGearRafale(v: AirframeVisual, paint: THREE.Material): void 
           const c = (x: number, th: number, e: number) => unit(new THREE.ExtrudeGeometry(new THREE.Shape([[-w0 / 2 + e, 0.02 + e], [w0 / 2 - e, 0.02 + e], [w1 / 2 - e, l - 0.02 - e], [-w1 / 2 + e, l - 0.02 - e]].map(([a, b]) => new THREE.Vector2(a, b))), { depth: th, bevelEnabled: false }).rotateY(Math.PI / 2).translate(x, 0, 0), l);
           return [c(-t / 2, 0.009, 0), c(t / 2 - 0.009, 0.009, 0), c(-t / 2, t, 0.014), ...[[0, w0], [l, w1]].map(([y, d]) => unit(new THREE.CylinderGeometry(d * 0.56, d * 0.56, t + 0.012, 18).rotateZ(Math.PI / 2).translate(0, y, 0), l))];
         };
-        const up = put(v.body, bar(l1, 0.07, 0.074, 0.05), white), lo = put(v.body, bar(l2, 0.072, 0.056, 0.052), white);
+        const up = put(v.body, bar(l1, 0.07, 0.074, 0.05), silver), lo = put(v.body, bar(l2, 0.072, 0.056, 0.052), silver);
         put(up, [unit(new THREE.CylinderGeometry(0.022, 0.022, 0.068, 16).rotateZ(Math.PI / 2).translate(0, l1, 0), l1), unit(new THREE.CylinderGeometry(0.018, 0.018, 0.066, 16).rotateZ(Math.PI / 2), l1)], dark);
+        // (the round boss half way along the lower bar)
+        put(lo, [unit(new THREE.CylinderGeometry(0.021, 0.021, 0.06, 20).rotateZ(Math.PI / 2).translate(0, l2 * 0.36, 0), l2), unit(new THREE.CylinderGeometry(0.0125, 0.0125, 0.064, 6).rotateZ(Math.PI / 2).translate(0, l2, 0), l2)], gun, true);
         brace('fold', up, lo, p, q, l1, l2, V(0, 0.35, 1));
         // (the spring lies beside the lower bar, behind it: which way that is in the bar's own frame)
         const d = q.clone().sub(k).normalize(), back = V(0, d.z, -d.y).multiplyScalar(-1).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), d).invert()).setY(0).normalize().multiplyScalar(-0.075);
@@ -375,12 +411,12 @@ export function buildGearRafale(v: AirframeVisual, paint: THREE.Material): void 
         const y3 = (y: number) => V(back.x, y, back.z);
         put(lo, [unit(tube(coil, 0.0055, 5, n * 14), l2), unit(rod(y3(0.05), y3(0.44), 0.009, 0.009, 10), l2), ...[[0.12, 0.14], [0.34, 0.36]].map(([a, b]) => unit(rod(y3(a), y3(b), 0.03, 0.03, 14), l2)), unit(rod(V(0, 0.44, 0), y3(0.44), 0.012, 0.012, 8), l2)], steel, true);
         const lockBar = (l: number, w0: number) => [...[-0.018, 0.018].map((x) => unit(new THREE.BoxGeometry(0.009, l, w0).translate(x, l / 2, 0), l)), ...[0, l].map((y) => unit(new THREE.CylinderGeometry(w0 * 0.62, w0 * 0.62, 0.052, 14).rotateZ(Math.PI / 2).translate(0, y, 0), l))];
-        const m1 = put(v.body, lockBar(0.23, 0.034), white), m2 = put(v.body, lockBar(0.12, 0.03), white);
+        const m1 = put(v.body, lockBar(0.23, 0.034), silver), m2 = put(v.body, lockBar(0.12, 0.03), silver);
         r.locks = [{ m1, m2, a: L(0.8, -0.585, 1.37), l1: 0.23, l2: 0.125, pole: V(0, -1, 0) }];
         leg.hideWhenUp.push(m1, m2);
         // the jack that pulls the leg up, above it
         const jl = 0.43, jr = 0.44;
-        brace('jack', put(v.body, [lz([[0.001, -0.03], [0.026, -0.03], [0.026, 0.02], [0.036, 0.03], [0.036, jl - 0.06], [0.04, jl - 0.055], [0.04, jl - 0.01], [0.03, jl], [0.001, jl]], jl)], white), put(v.body, [lz([[0.001, -0.022], [0.024, -0.022], [0.024, 0.02], [0.017, 0.03], [0.017, jr], [0.001, jr]], jr)], chrome), V(s * 0.705, -0.335, 0.735), V(s * 0.712, -0.395, 1.322), jl, jr);
+        brace('jack', put(v.body, [lz([[0.001, -0.03], [0.026, -0.03], [0.026, 0.02], [0.036, 0.03], [0.036, jl - 0.06], [0.04, jl - 0.055], [0.04, jl - 0.01], [0.03, jl], [0.001, jl]], jl)], silver), put(v.body, [lz([[0.001, -0.022], [0.024, -0.022], [0.024, 0.02], [0.017, 0.03], [0.017, jr], [0.001, jr]], jr)], chrome), V(s * 0.705, -0.335, 0.735), V(s * 0.712, -0.395, 1.322), jl, jr);
       }
     } else {
       const L = (x: number, y: number, z: number) => V(x, y, z).sub(H), k = NOSE.down[2] / NOSE.down[1];
@@ -409,12 +445,24 @@ export function buildGearRafale(v: AirframeVisual, paint: THREE.Material): void 
           rod(c(-1.365, -0.05, -0.07), c(-1.365, 0.05, -0.07), 0.02, 0.02, 14), ...[-1, 1].map((e) => block(c(-1.365, e * 0.06, -0.03), 0.02, 0.05, 0.1, tilt)), rod(L(-0.075, -1.405, -3.32), L(0.075, -1.405, -3.32), 0.02, 0.02, 14), ...[-1, 1].map((e) => limb([c(-1.375, e * 0.06, 0.03), L(e * 0.062, -1.405, -3.32)], [0.026, 0.024], 10)),
           // brackets of the lamps
           ...[-1, 1].flatMap((e) => [block(c(-0.82, e * 0.125, -0.03), 0.085, 0.09, 0.06, tilt), rod(c(-0.835, e * 0.05), c(-0.835, e * 0.1), 0.02, 0.02, 10), block(c(-1.075, e * 0.115, 0.0), 0.075, 0.018, 0.1, tilt)]),
-        ], white);
+        ], silver);
+      }
+      {
+        // black bands, the data plate, bolts round the steering housing, the motors' caps
+        put(leg.pivot, [band(c(-0.5), c(-1.03), 0.36, 0.0805, 0.016, V(1, 0, 0.4)), band(c(-0.5), c(-1.03), 0.64, 0.078, 0.016, V(1, 0, 0.4)), ...[-1, 1].map((e) => rod(c(-1.12, e * 0.117, -0.02), c(-1.12, e * 0.1235, -0.02), 0.036, 0.034, 22))], black, true);
+        const tag = label(c(-0.9), c(-0.82), 0.079, 0.9, V(0, 0, 1), 5), nut = flange(c(-1.248), c(-2), 0.0875, 0.002, 16);
+        put(leg.pivot, [tag.sheet], black, true);
+        put(leg.pivot, [tag.print], ink, true);
+        put(leg.pivot, [nut.heads, rod(c(-1.32), c(-1.334), 0.078, 0.078, 26), ...[-1, 1].map((e) => rod(c(-1.12, e * 0.1235, -0.02), c(-1.12, e * 0.13, -0.02), 0.012, 0.012, 6))], gun, true);
+        // hoses that loop behind the links
+        const run = [-1, 1].map((e) => pipe([c(-1.2, e * 0.05, 0.1), c(-1.22, e * 0.06, 0.15), c(-1.29, e * 0.066, 0.175), c(-1.36, e * 0.055, 0.15), c(-1.385, e * 0.045, 0.1)], 0.0078, 26));
+        put(leg.pivot, run.map((h) => h.hose), hose, true);
+        put(leg.pivot, run.map((h) => h.ends), steel, true);
       }
       // the two square lamps, tipped down a little
       for (const e of [-1, 1]) {
         const p = c(-0.965, e * 0.13, -0.05), a = tilt - 0.3;
-        put(leg.pivot, [strip(roundBox(0.092, 0.2, 0.09, 0.014).rotateX(a).translate(p.x, p.y, p.z))], white);
+        put(leg.pivot, [strip(roundBox(0.092, 0.2, 0.09, 0.014).rotateX(a).translate(p.x, p.y, p.z))], silver);
         const glass = (w: number, h: number, dz: number) => strip(roundBox(w, h, 0.006, 0.0025).translate(0, 0, dz).rotateX(a).translate(p.x, p.y, p.z));
         put(leg.pivot, [glass(0.08, 0.186, -0.044)], dark);
         put(leg.pivot, [glass(0.07, 0.174, -0.0475)], pm.lens).receiveShadow = false;
@@ -429,23 +477,23 @@ export function buildGearRafale(v: AirframeVisual, paint: THREE.Material): void 
       put(low, [
         limb([c(-1.53), c(-1.55), L(0, -1.63, az - 0.045), L(0, -1.67, az - 0.03)], [0.052, 0.06, 0.06, 0.05], 22), rod(L(0, -1.66, az - 0.03), L(0, -1.772, az), 0.05, 0.047, 20), rod(L(-wx - 0.02, ay, az), L(wx + 0.02, ay, az), 0.03, 0.03, 18), ...[-1, 1].map((e) => rod(L(e * 0.075, ay, az), L(e * 0.1, ay, az), 0.045, 0.042, 18)),
         rod(L(-0.07, -1.57, -3.46), L(0.07, -1.57, -3.46), 0.022, 0.022, 14), block(L(0, -1.57, -3.47), 0.11, 0.05, 0.05),
-      ], white);
+      ], silver);
       {
         const a = L(0, -1.405, -3.32), b = L(0, -1.57, -3.445), l1 = 0.262, l2 = 0.292;
         const fork = (l: number, w0: number, w1: number) => [...[-1, 1].map((e) => unit(limb([V(e * w0, 0, 0), V(e * w0 * 0.92, l * 0.4, 0), V(e * w1, l, 0)], [0.018, 0.015, 0.015], 10), l)), unit(new THREE.CylinderGeometry(0.0185, 0.0185, w0 * 2 + 0.03, 14).rotateZ(Math.PI / 2), l), unit(new THREE.CylinderGeometry(0.02, 0.02, w1 * 2 + 0.035, 14).rotateZ(Math.PI / 2).translate(0, l, 0), l), unit(new THREE.BoxGeometry(w1 * 2 + 0.02, 0.05, 0.012).translate(0, l * 0.8, 0), l)];
-        const up = put(leg.pivot, fork(l1, 0.06, 0.03), white), lo = put(leg.pivot, fork(l2, 0.055, 0.03), white);
+        const up = put(leg.pivot, fork(l1, 0.06, 0.03), gun), lo = put(leg.pivot, fork(l2, 0.055, 0.03), gun);
         // (three plugs on the upper one, with their leads)
-        put(up, [-0.024, 0, 0.024].flatMap((x) => [unit(new THREE.CylinderGeometry(0.01, 0.01, 0.075, 10).translate(x, l1 * 0.82, 0.04), l1), unit(new THREE.CylinderGeometry(0.0125, 0.0125, 0.022, 10).translate(x, l1 * 0.9, 0.04), l1)]).concat([unit(new THREE.BoxGeometry(0.075, 0.03, 0.03).translate(0, l1 * 0.72, 0.028), l1)]), white, true);
+        put(up, [-0.024, 0, 0.024].flatMap((x) => [unit(new THREE.CylinderGeometry(0.01, 0.01, 0.075, 10).translate(x, l1 * 0.82, 0.04), l1), unit(new THREE.CylinderGeometry(0.0125, 0.0125, 0.022, 10).translate(x, l1 * 0.9, 0.04), l1)]).concat([unit(new THREE.BoxGeometry(0.075, 0.03, 0.03).translate(0, l1 * 0.72, 0.028), l1)]), silver, true);
         put(up, [-0.024, 0.024].map((x) => unit(tube([V(x, l1 * 0.68, 0.04), V(x * 1.2, l1 * 0.5, 0.055), V(x, l1 * 0.3, 0.03), V(x * 0.6, l1 * 0.2, 0.0)], 0.0065, 6, 14), l1)), hose, true);
         r.links = { upper: up, lower: lo, a, b, l1, l2, pole: V(0, 0, 1) };
       }
       r.wheels.forEach((w, i) => { w.position.copy(W[i]).setX(i ? wx : -wx); low.add(w); wheel(w, WHEELS.nose.r, WHEELS.nose.w, i ? 1 : -1, false); });
       r.extend = NOSE.stroke;
       // the drag strut that is the jack as well: its barrel from the bay's end, the white rod out of it to the leg, a unit and leads on its side
-      const l1 = 0.76, l2 = 0.74, barrel = put(v.body, [lz([[0.001, -0.026], [0.03, -0.026], [0.03, 0.03], [0.034, 0.05], [0.034, 0.44], [0.038, 0.445], [0.038, 0.47], [0.034, 0.475], [0.034, 0.6], [0.041, 0.605], [0.041, l1], [0.001, l1]], l1)], white);
-      put(barrel, [unit(rod(V(0, 0.5, 0.058), V(0, 0.62, 0.058), 0.014, 0.014, 12), l1), unit(rod(V(0, 0.42, 0.058), V(0, 0.5, 0.058), 0.008, 0.008, 10), l1), unit(roundBox(0.06, 0.035, 0.07, 0.008).translate(0, 0.62, 0.03), l1), unit(roundBox(0.09, 0.016, 0.03, 0.005).translate(0, 0.14, 0), l1)], white, true);
+      const l1 = 0.76, l2 = 0.74, barrel = put(v.body, [lz([[0.001, -0.026], [0.03, -0.026], [0.03, 0.03], [0.034, 0.05], [0.034, 0.44], [0.038, 0.445], [0.038, 0.47], [0.034, 0.475], [0.034, 0.6], [0.041, 0.605], [0.041, l1], [0.001, l1]], l1)], silver);
+      put(barrel, [unit(rod(V(0, 0.5, 0.058), V(0, 0.62, 0.058), 0.014, 0.014, 12), l1), unit(rod(V(0, 0.42, 0.058), V(0, 0.5, 0.058), 0.008, 0.008, 10), l1), unit(roundBox(0.06, 0.035, 0.07, 0.008).translate(0, 0.62, 0.03), l1), unit(roundBox(0.09, 0.016, 0.03, 0.005).translate(0, 0.14, 0), l1)], silver, true);
       put(barrel, [unit(tube([V(0.02, 0.02, 0.045), V(0.035, 0.14, 0.04), V(0.02, 0.3, 0.055), V(0, 0.42, 0.058)], 0.0055, 6, 16), l1)], hose, true);
-      brace('jack', barrel, put(v.body, [lz([[0.001, -0.028], [0.028, -0.028], [0.028, 0.03], [0.0265, 0.035], [0.0265, l2], [0.001, l2]], l2)], white), V(0, -0.49, -2.965), V(0, -1.25, -3.325), l1, l2);
+      brace('jack', barrel, put(v.body, [lz([[0.001, -0.028], [0.028, -0.028], [0.028, 0.03], [0.0265, 0.035], [0.0265, l2], [0.001, l2]], l2)], silver), V(0, -0.49, -2.965), V(0, -1.25, -3.325), l1, l2);
     }
   }
 }
@@ -497,20 +545,19 @@ function wheel(to: THREE.Object3D, r: number, w: number, s: number, main: boolea
   // (drawn facing +z, then turned to the side the wheel shows)
   const out = (g: THREE.BufferGeometry) => strip(g.rotateY((s * Math.PI) / 2));
   add([lathe(prof, 56).rotateY(Math.PI / 2)], pm.tire);
-  const R = rim * 0.985, f = hw * (main ? 0.72 : 0.42);
-  const inner = out(lathe([[R * 1.05, -hw * 0.74], [R * 1.03, -hw * 0.84], [R * 0.92, -hw * 0.8], [R * 0.86, -hw * 0.3]].reverse() as P2[], 40));
   if (main) {
-    const R1 = R * 0.78, face = new THREE.Shape();
-    face.absarc(0, 0, R1, 0, Math.PI * 2, false);
-    for (let k = 0; k < 9; k++) { const a = (k / 9) * Math.PI * 2 - Math.PI / 2; face.holes.push(new THREE.Path().absarc(Math.cos(a) * R1 * 0.655, Math.sin(a) * R1 * 0.655, R1 * 0.138, 0, Math.PI * 2, true) as THREE.Path); }
-    add([out(new THREE.ExtrudeGeometry(face, { depth: 0.014, bevelEnabled: false, curveSegments: 12 }).translate(0, 0, f - 0.014)), inner,
-      out(lathe([[R * 1.05, hw * 0.78], [R * 1.04, hw * 0.96], [R * 0.96, hw * 1.04], [R * 0.89, hw * 1.0], [R * 0.86, f + hw * 0.08], [R1, f], [R1 * 0.98, f - 0.012]], 48)),
-      out(lathe([[R1 * 0.41, f - 0.002], [R1 * 0.41, f + 0.006], [R1 * 0.31, f + 0.007], [R1 * 0.31, f + 0.028], [R1 * 0.28, f + 0.034], [0.001, f + 0.034]], 30)),
-      ...[0, 1, 2].map((k) => { const a = (k / 3) * Math.PI * 2 + 0.5; return out(new THREE.CylinderGeometry(R1 * 0.022, R1 * 0.022, 0.012, 8).rotateX(Math.PI / 2).translate(Math.cos(a) * R1 * 0.36, Math.sin(a) * R1 * 0.36, f + 0.01)); })], hub);
-    add([out(new THREE.CircleGeometry(R * 0.95, 32).translate(0, 0, f - 0.06)), out(new THREE.CircleGeometry(R * 0.95, 32).rotateY(Math.PI).translate(0, 0, -hw * 0.3))], dark);
-  } else {
-    add([inner, out(lathe([[R * 1.05, hw * 0.76], [R * 1.02, hw * 0.92], [R * 0.95, hw * 0.94], [R * 0.86, hw * 0.7], [R * 0.7, f + 0.004], [R * 0.66, f]], 40))], hub);
-    add([out(lathe([[R * 0.665, f - 0.001], [R * 0.6, f - 0.004], [R * 0.42, f - 0.004], [R * 0.4, f + 0.01], [R * 0.3, f + 0.014], [R * 0.23, f + 0.014], [R * 0.21, f + 0.006], [R * 0.2, f - 0.03], [0.001, f - 0.03]], 32)), ...Array.from({ length: 6 }, (_, k) => { const a = (k / 6) * Math.PI * 2; return out(new THREE.CylinderGeometry(R * 0.045, R * 0.045, 0.012, 8).rotateX(Math.PI / 2).translate(Math.cos(a) * R * 0.52, Math.sin(a) * R * 0.52, f)); }),
-      out(new THREE.CircleGeometry(R * 0.95, 32).rotateY(Math.PI).translate(0, 0, -hw * 0.3))], dark);
+    // the main wheel, off photographs of the Rafale C: nine round holes through a dark steel plate, a pale rim with its two steps, a dark cap
+    const R0 = rim * 0.985, c = castWheel({ R: R0, hw, s, holes: 9, at: 0.535, size: [0.088, 0.088], face: 0.66, edge: 0.76, bolts: 18, boltAt: 0.695, split: true }), q = c.face, metal = new THREE.MeshStandardMaterial({ color: 0x6d7273, roughness: 0.42, metalness: 0.5 }), cap = new THREE.MeshStandardMaterial({ color: 0x3f4344, roughness: 0.5, metalness: 0.4 });
+    const steps = (p: P2[]) => out(lathe([...p].reverse(), 40));
+    add([c.rim!], new THREE.MeshStandardMaterial({ color: 0xa3a8a9, roughness: 0.4, metalness: 0.35 }));
+    add([c.cast, steps([[R0 * 0.27, q + 0.016], [R0 * 0.3, q + 0.014], [R0 * 0.35, q + 0.003], [R0 * 0.37, q - 0.001]])], metal);
+    add([steps([[0.001, q + 0.034], [R0 * 0.2, q + 0.033], [R0 * 0.235, q + 0.028], [R0 * 0.24, q + 0.01]]), c.well], cap);
+    add([c.bolts, ...Array.from({ length: 6 }, (_, k) => { const a = (k / 6) * Math.PI * 2; return out(new THREE.CylinderGeometry(R0 * 0.019, R0 * 0.019, 0.006, 6).rotateX(Math.PI / 2).translate(Math.cos(a) * R0 * 0.29, Math.sin(a) * R0 * 0.29, q + 0.016)); })], dark);
+    return;
   }
+  const R = rim * 0.985, f = hw * 0.42;
+  const inner = out(lathe([[R * 1.05, -hw * 0.74], [R * 1.03, -hw * 0.84], [R * 0.92, -hw * 0.8], [R * 0.86, -hw * 0.3]].reverse() as P2[], 40));
+  add([inner, out(lathe([[R * 1.05, hw * 0.76], [R * 1.02, hw * 0.92], [R * 0.95, hw * 0.94], [R * 0.86, hw * 0.7], [R * 0.7, f + 0.004], [R * 0.66, f]], 40))], hub);
+  add([out(lathe([[R * 0.665, f - 0.001], [R * 0.6, f - 0.004], [R * 0.42, f - 0.004], [R * 0.4, f + 0.01], [R * 0.3, f + 0.014], [R * 0.23, f + 0.014], [R * 0.21, f + 0.006], [R * 0.2, f - 0.03], [0.001, f - 0.03]], 32)), ...Array.from({ length: 6 }, (_, k) => { const a = (k / 6) * Math.PI * 2; return out(new THREE.CylinderGeometry(R * 0.045, R * 0.045, 0.012, 8).rotateX(Math.PI / 2).translate(Math.cos(a) * R * 0.52, Math.sin(a) * R * 0.52, f)); }),
+    out(new THREE.CircleGeometry(R * 0.95, 32).rotateY(Math.PI).translate(0, 0, -hw * 0.3))], dark);
 }

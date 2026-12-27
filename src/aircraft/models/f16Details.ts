@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import type { AirframeVisual } from './visual';
 import { stencil, P2, Livery, line, rivets, join, strip, roundBox, lathe, rod, loftProfile, stations, sstep } from './kit';
 import { partMaterials } from './parts';
+import { castWheel } from './gearDetails';
 
 /**
  * One painted detail: canvas (T top, B bottom: x, z pairs; S sides: z, y pairs), side (0 both, else that side only),
@@ -692,7 +693,7 @@ function hook(v: AirframeVisual, p: F16Place, pm: ReturnType<typeof partMaterial
 /** The wheels' faces: the mains' ring of twelve cooling holes round a dark cap, the nose wheel's bolts round its nut. Takes the
  * lamps off the nose leg (the F-16's are on the nose door, see gearDoors16). */
 export function wheels16(v: AirframeVisual): void {
-  const pm = partMaterials(), face = new THREE.MeshStandardMaterial({ color: 0x9b9e9a, roughness: 0.6, metalness: 0.15 });
+  const pm = partMaterials(), face = new THREE.MeshStandardMaterial({ color: 0xb3b5b0, roughness: 0.52, metalness: 0.15 }), bright = new THREE.MeshStandardMaterial({ color: 0x85898b, roughness: 0.4, metalness: 0.6 });
   const put = (w: THREE.Object3D, g: THREE.BufferGeometry[], m: THREE.Material) => {
     const o = new THREE.Mesh(join(g), m);
     o.userData.detail = true;
@@ -705,12 +706,21 @@ export function wheels16(v: AirframeVisual): void {
       const i = leg.pivot.children.findIndex((c) => (c as THREE.Mesh).material === pm.lens);
       if (i > 0) leg.pivot.remove(...leg.pivot.children.slice(i - 1, i + 2));
     }
-    for (const w of leg.rig.wheels) for (const s of s0 ? [s0] : [1, -1]) {
-      const X = s * (s0 ? 0.11 : 0.075), turn = (g: THREE.BufferGeometry, x: number) => strip(g.rotateY((s * Math.PI) / 2).translate(X * x, 0, 0));
-      put(w, [turn(lathe([[R * 0.97, 0], [R * 0.9, 0.006], [R * 0.82, 0.002], [R * 0.3, 0.008], [0.001, 0.008]].map(([r, z]): P2 => [r, z]), 40), 0.72)], face);
-      const ring = (n: number, r: number, a: number, b: number) => Array.from({ length: n }, (_, k) => turn(new THREE.CircleGeometry(1, 16).scale(a, b, 1).translate(0, r, 0).rotateZ((k / n) * Math.PI * 2), 0.83));
-      if (s0) put(w, [...ring(12, R * 0.6, R * 0.085, R * 0.15), turn(new THREE.CylinderGeometry(R * 0.2, R * 0.22, 0.03, 20).rotateX(Math.PI / 2), 0.84)], pm.rubber);
-      else put(w, [...ring(8, R * 0.62, R * 0.06, R * 0.06), turn(new THREE.CylinderGeometry(R * 0.14, R * 0.2, 0.03, 6).rotateX(Math.PI / 2), 0.84)], pm.antenna);
+    for (const w of leg.rig.wheels) {
+      // (its tyre stays; the hub every plain wheel gets makes way for a cast one)
+      for (const c of [...w.children]) if ((c as THREE.Mesh).material !== pm.tire) w.remove(c);
+      for (const s of s0 ? [s0] : [1, -1]) {
+        const c = s0
+          ? castWheel({ R, hw: 0.11, s, holes: 13, at: 0.6, size: [0.07, 0.125], egg: 0.4, face: 0.6, edge: 0.79, bolts: 13, boltAt: 0.755 })
+          : castWheel({ R, hw: 0.075, s, holes: 8, at: 0.6, size: [0.062, 0.062], face: 0.62, edge: 0.8, bolts: 8, boltAt: 0.42 });
+        const f = c.face, turn = (g: THREE.BufferGeometry) => strip(g.rotateY((s * Math.PI) / 2));
+        const steps = (p: P2[]) => turn(lathe([...p].reverse(), 36));
+        put(w, [c.cast, steps(s0 ? [[R * 0.2, f + 0.006], [R * 0.34, f + 0.005], [R * 0.36, f - 0.001]] : [[R * 0.1, f + 0.012], [R * 0.24, f + 0.011], [R * 0.31, f - 0.001]])], face);
+        put(w, [c.bolts], bright);
+        put(w, [c.well], pm.rubber);
+        // the cap over the axle's nut: six-sided, dark on the main wheel
+        put(w, [turn(new THREE.CylinderGeometry(R * (s0 ? 0.2 : 0.13), R * (s0 ? 0.235 : 0.15), 0.026, 6).rotateX(Math.PI / 2).translate(0, 0, f + 0.015)), turn(new THREE.CylinderGeometry(R * 0.07, R * 0.07, 0.01, 12).rotateX(Math.PI / 2).translate(0, 0, f + 0.031))], s0 ? pm.antenna : bright);
+      }
     }
   }
 }

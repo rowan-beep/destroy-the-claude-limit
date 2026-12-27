@@ -74,7 +74,11 @@ export interface LegRig {
   wheels: THREE.Object3D[];
   wheelR: number;
   /** torque links: from `a` (on the cylinder) to `b` (on the oleo, in `lower`'s frame), knee toward `pole` */
-  links: { upper: THREE.Object3D; lower: THREE.Object3D; a: THREE.Vector3; b: THREE.Vector3; l1: number; l2: number; pole: THREE.Vector3; /** what hangs at the knee: turned about x from `a[0]` to `a[1]` (rad) as the two pins part from `d[0]` to `d[1]` (m) */ end?: { o: THREE.Object3D; d: [number, number]; a: [number, number] } } | null;
+  links: { upper: THREE.Object3D; lower: THREE.Object3D; a: THREE.Vector3; b: THREE.Vector3; l1: number; l2: number; pole: THREE.Vector3; /** what hangs at the knee: turned about x from `a[0]` to `a[1]` (rad) as the two pins part from `d[0]` to `d[1]` (m) */ end?: { o: THREE.Object3D; d: [number, number]; a: [number, number] }; /** the way their pins lie: keeps the links from rolling about their length when they stand nearly straight */ across?: THREE.Vector3 } | null;
+  /** where the shock stands with the leg home (m, as `ext`): a leg too long for its bay is drawn in as it folds (Typhoon) */
+  draw?: number;
+  /** the share of the swing after which the shock stands at `draw` (all of it, if not given) */
+  drawBy?: number;
   /** how far the leg tucks up into its bay over the end of its travel (m), and the hinge it starts from */
   stow: number;
   hinge: THREE.Vector3;
@@ -248,6 +252,14 @@ export function span(o: THREE.Object3D, a: THREE.Vector3, b: THREE.Vector3): voi
   o.position.copy(a);
   o.quaternion.copy(_q.setFromUnitVectors(UP, _d.divideScalar(Math.max(len, 1e-6))));
   o.scale.set(1, Math.max(len, 1e-4), 1);
+}
+
+const _sx = new THREE.Vector3(), _sy = new THREE.Vector3(), _sz = new THREE.Vector3(), _sm = new THREE.Matrix4();
+/** a part laid by `span`, turned about its length until its x lies along `across` */
+function square(o: THREE.Object3D, across: THREE.Vector3): void {
+  _sy.copy(UP).applyQuaternion(o.quaternion);
+  _sx.copy(across).addScaledVector(_sy, -across.dot(_sy)).normalize();
+  o.quaternion.setFromRotationMatrix(_sm.makeBasis(_sx, _sy, _sz.crossVectors(_sx, _sy)));
 }
 
 // ---------------------------------------------------------------------------
@@ -900,6 +912,7 @@ export function updateGear(gear: GearLeg[], st: GearState, mo: GearMotion): void
     if (long) target = ground ? Math.max(target, Math.min(r.extend, room)) : Math.min(target, room);
     r.ext += (target - r.ext) * Math.min(1, st.dt * (ground ? 30 : 4));
     if (long && !ground) r.ext = Math.min(r.ext, room);
+    if (r.draw !== undefined && k > 0) r.ext = target + (r.draw - target) * Math.min(1, k / (r.drawBy ?? 1));
     if (r.arm) {
       const A = r.arm;
       A.o.quaternion.setFromAxisAngle(RIGHT, Math.asin(Math.max(-1, Math.min(1, (A.drop + r.ext) / A.reach))) - A.rest + A.fold * k);
@@ -917,6 +930,7 @@ export function updateGear(gear: GearLeg[], st: GearState, mo: GearMotion): void
       knee(L.a, _b, L.l1, L.l2, L.pole, _k);
       span(L.upper, L.a, _k);
       span(L.lower, _k, _b);
+      if (L.across) for (const o of [L.upper, L.lower]) square(o, L.across);
       if (L.end) {
         const { o, d, a } = L.end;
         o.position.copy(_k);

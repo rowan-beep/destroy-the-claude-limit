@@ -55,6 +55,8 @@ export interface CockpitLayout {
   panelDrop: number;
   panelTilt: number;
   panelHalfWidth: number;
+  /** the widest the tub's side walls may stand (half width, m): on a body much wider below the sills than at them they would come out through the skin */
+  tubMax?: number;
   panelHeight: number;
   /** glare shield top below the eye */
   glareDrop: number;
@@ -525,6 +527,7 @@ export const COCKPIT_LAYOUTS: Record<AircraftType, CockpitLayout> = {
     panelDrop: 0.265,
     panelTilt: 0.28,
     panelHalfWidth: 0.4,
+    tubMax: 0.45,
     panelHeight: 0.38,
     glareDrop: 0.21,
     glareLip: 0.08,
@@ -926,6 +929,7 @@ export const COCKPIT_LAYOUTS: Record<AircraftType, CockpitLayout> = {
     panelTilt: 0.3,
     panelHalfWidth: 0.42,
     panelHeight: 0.4,
+    tubMax: 0.45,
     glareDrop: 0.215,
     glareLip: 0.08,
     hud: { dist: 0.6, halfW: 0.13, top: 0.08, bottom: -0.18, style: 'single' },

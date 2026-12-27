@@ -335,6 +335,17 @@ function tank(): THREE.BufferGeometry {
 }
 
 /** X-15 drop tank: a long, slim propellant tank in the jet's own black, a bare-metal nose cap and a thin NASA-yellow band. */
+/** radius of the Typhoon's own tank (m) */
+export const STORM_TANK_R = 0.33;
+
+/** The Typhoon's 1,000 litre supersonic tank: long, slim, its tail cut off flat (measured in a photograph of a landing jet against the missile beside it). */
+function typhoonTank(): THREE.BufferGeometry {
+  const R = curve([[-2.375, 0.012], [-2.2, 0.095], [-1.9, 0.19], [-1.4, 0.28], [-0.8, 0.325], [-0.3, STORM_TANK_R], [0.9, STORM_TANK_R], [1.5, 0.305], [2.0, 0.255], [2.375, 0.2]]);
+  const prof: P2[] = stations(-2.375, 2.375, 44, 0.15, 0.1).map((z) => [Math.max(0.004, R(z)), z] as P2);
+  const grey = new THREE.Color('#828d8d'), line = new THREE.Color('#5d6468');
+  return paintBands(lathe(prof, 40, 0, 0, true, true), grey, [[-0.62, -0.605, line], [0.98, 0.995, line], [2.3, 2.38, new THREE.Color('#747b7f')]]);
+}
+
 function x15Tank(): THREE.BufferGeometry {
   const L = 6.9, r = 0.42;
   const R = curve([[-3.45, 0.01], [-3.1, 0.15], [-2.5, 0.31], [-1.7, r], [2.4, r], [3.0, 0.34], [3.38, 0.2], [3.45, 0.06]]);
@@ -462,6 +473,7 @@ function kab500(): THREE.BufferGeometry {
 export function storeGeometry(t: StoreType, jet?: string, far = false): THREE.BufferGeometry {
   if (!far && hasDetailedMissile(t)) return (cache['HI:' + t] ??= detailedMissile(t));
   if (t === 'TANK' && jet === 'X15') return (cache['X15TANK'] ??= x15Tank());
+  if (t === 'TANK' && jet === 'TYPHOON') return (cache['TYPHOONTANK'] ??= typhoonTank());
   const key = t;
   if (cache[key]) return cache[key]!;
   const g =

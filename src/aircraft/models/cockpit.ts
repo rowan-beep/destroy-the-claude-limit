@@ -381,7 +381,7 @@ export class Cockpit {
     const fus = this.v.fuselageSections;
     const fs = fus.length ? sectionAt(fus, z) : ({ z, w: 0.6, top: 0.6, bot: 0.6 } as Section);
     // (never narrower than the instrument panel: its edges must not poke through the side walls)
-    return Math.max(0.36, sectionHalfWidthAt(fs, this.tubSill(z)) * 0.93, this.layout.panelHalfWidth + 0.03);
+    return Math.max(0.36, Math.min(this.layout.tubMax ?? Infinity, sectionHalfWidthAt(fs, this.tubSill(z)) * 0.93), this.layout.panelHalfWidth + 0.03);
   }
 
   private buildTub(M: ReturnType<Cockpit['makeMaterials']>): void {

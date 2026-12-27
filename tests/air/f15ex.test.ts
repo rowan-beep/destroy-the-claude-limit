@@ -356,9 +356,9 @@ test('F-15EX: the gear, its doors, the hook, the speedbrake jack and the intakes
 test('the other jets keep their gear as it was: no shutting bay doors, no turning legs, no hook or canopy parts', async () => {
   const visual = await import('../../src/aircraft/models/visual');
   const { Aircraft } = await import('../../src/aircraft/aircraft');
-  const { buildTyphoon } = await import('../../src/aircraft/models/typhoon');
-  const v = new visual.AirframeVisual(new Aircraft('TYPHOON', 'blue', 'T'));
-  buildTyphoon(v);
+  const { buildGripen } = await import('../../src/aircraft/models/gripen');
+  const v = new visual.AirframeVisual(new Aircraft('GRIPEN', 'blue', 'T'));
+  buildGripen(v);
   assert.ok(v.gear.length > 3 && v.gear.every((g) => !g.cycle && !g.lead && !g.twist));
   assert.equal(v.movers.length + v.inletMorphs.length, 0);
 });
@@ -483,7 +483,7 @@ test('F-15EX: plain grey from the factory, the two-tone camouflage a skin for th
   type Skin = THREE.MeshStandardMaterial & { userData: { skinUniforms: Record<string, THREE.IUniform> } };
   // only the F-15EX's paint shop lists it, and no random paint job hands it to another jet
   for (const t of AIRCRAFT_TYPES) assert.equal(wrapsFor(t).some((w) => w.id === 'eagle'), t === 'F15EX', t);
-  assert.equal(wrapsFor('F16').length, WRAPS.length - 1);
+  assert.equal(wrapsFor('F16').length, WRAPS.filter((w) => !w.only).length);
   for (let i = 0; i < 400; i++) assert.notEqual(randomPaint().wrap, 'eagle');
   const eagle = WRAPS.find((w) => w.id === 'eagle')!;
   const cfg = { ...defaultPaint(), mode: 'wrap' as const, wrap: eagle.id, color: eagle.a, color2: eagle.b };
@@ -755,7 +755,7 @@ test('F-15EX: the gear folds as on the animated 3D model, and tucks away inside 
   assert.ok(lowest(nose.rig!.wheels[0]) > -0.58, `the nose wheel hangs below its shut doors: ${lowest(nose.rig!.wheels[0]).toFixed(3)}`);
 });
 
-test('F-15EX: the main wheels have the cast hub of the animated 3D model: a plate with eight holes, its rim bolts, a dark cap', async () => {
+test('F-15EX: the main wheels have the cast hub on photographs of F-15EXs: a plate with fourteen holes, its rim bolts, a dark cap', async () => {
   const visual = await import('../../src/aircraft/models/visual');
   const common = await import('../../src/aircraft/models/common');
   const { buildF15EX } = await import('../../src/aircraft/models/f15ex');
@@ -772,7 +772,7 @@ test('F-15EX: the main wheels have the cast hub of the animated 3D model: a plat
     const s = Math.sign(m.rig!.hinge.x);
     // the spoked hub every other jet has is gone from these wheels
     assert.equal(w.children.filter((c) => (c as THREE.Mesh).material === partMaterials().hub).length, 0);
-    // the plate: points on a ray through a hole's centre (every 45 degrees, from straight up) miss it; between holes they hit
+    // the plate: points on a ray through a hole's centre (fourteen of them, one half a step from straight up) miss it; between holes they hit
     const meshes = w.children.filter((c) => (c as THREE.Mesh).isMesh) as THREE.Mesh[];
     const R = 0.438 * 0.6, hw = 0.249 / 2;
     const ray = new THREE.Raycaster();
@@ -787,12 +787,12 @@ test('F-15EX: the main wheels have the cast hub of the animated 3D model: a plat
       return ray.intersectObjects(meshes, false).length > 0;
     };
     let holes = 0, solid = 0;
-    for (let k = 0; k < 8; k++) {
-      if (!hits(Math.PI / 2 + (k / 8) * Math.PI * 2)) holes++;
-      if (hits(Math.PI / 2 + ((k + 0.5) / 8) * Math.PI * 2)) solid++;
+    for (let k = 0; k < 14; k++) {
+      if (!hits(Math.PI / 2 + ((k + 0.5) / 14) * Math.PI * 2)) holes++;
+      if (hits(Math.PI / 2 + (k / 14) * Math.PI * 2)) solid++;
     }
-    assert.equal(holes, 8, 'eight holes');
-    assert.equal(solid, 8, 'plate between the holes');
+    assert.equal(holes, 14, 'fourteen holes');
+    assert.equal(solid, 14, 'plate between the holes');
     // the tyre is the model's: 43.8 cm in radius, 25 cm wide, round-shouldered
     const tyre = w.children.find((c) => (c as THREE.Mesh).material === partMaterials().tire) as THREE.Mesh, tp = tyre.geometry.getAttribute('position');
     let rad = 0, wide = 0, shoulder = 0;
@@ -809,7 +809,7 @@ test('F-15EX: the main wheels have the cast hub of the animated 3D model: a plat
     toW(new THREE.Vector3(s * 0.3, R * 0.12, 0), new THREE.Vector3(-s, 0, 0));
     ray.far = 1;
     const hit = ray.intersectObjects(meshes, false)[0];
-    assert.ok(hit && 0.3 - hit.distance > hw * 0.55 + 0.012 + 0.02, 'cap in front of the plate');
+    assert.ok(hit && 0.3 - hit.distance > hw * 0.56 + 0.02, 'cap in front of the plate');
   }
 });
 

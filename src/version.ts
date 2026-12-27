@@ -39,6 +39,19 @@ const note = (h: string, ...d: string[]): Note => ({ h, d });
 
 export const RELEASES: Release[] = [
   {
+    version: '7.36.0',
+    date: '2026-12-27',
+    air: {
+      title: 'Typhoon and Su-35, rebuilt',
+      notes: [
+        improved('Eurofighter Typhoon', 'Rebuilt from nose to tail: a new body, intake, wings and cockpit, landing gear that folds into detailed bays, engines you can look into with petals that open and close, an air brake that swings up behind the cockpit, two different wingtip pods, and weapons where the real jet carries them.'),
+        improved('Su-35S', 'Rebuilt from nose to tail: a new body, slanted intakes, wings and turquoise cockpit, the real two-grey paint, green wheels on landing gear that folds forward into its bays, long swivelling nozzles, and jamming pods on the wingtips when no missile hangs there.'),
+        added('Flanker Splinter skin', 'The Su-35S keeps its old blue splinter colours as a skin of its own.'),
+        improved('Engines and landing gear', 'Look up the exhaust of the F-15EX, F-16C, F/A-18E, Rafale or F-35A: vanes, cones and liners after the real engines. Their landing gear has new wheels, brakes, hoses and fittings.'),
+      ],
+    },
+  },
+  {
     version: '7.35.1',
     date: '2026-12-26',
     air: {

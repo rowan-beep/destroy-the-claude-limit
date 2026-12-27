@@ -3,6 +3,19 @@
 Every update gets a version number and notes here. The game shows the same
 notes under **NOTES** in the menu.
 
+## v7.36.0 (2026-12-27)
+
+### Air Combat: Typhoon and Su-35, rebuilt
+
+- **Improved: Eurofighter Typhoon**
+  - Rebuilt from nose to tail: a new body, intake, wings and cockpit, landing gear that folds into detailed bays, engines you can look into with petals that open and close, an air brake that swings up behind the cockpit, two different wingtip pods, and weapons where the real jet carries them.
+- **Improved: Su-35S**
+  - Rebuilt from nose to tail: a new body, slanted intakes, wings and turquoise cockpit, the real two-grey paint, green wheels on landing gear that folds forward into its bays, long swivelling nozzles, and jamming pods on the wingtips when no missile hangs there.
+- **New: Flanker Splinter skin**
+  - The Su-35S keeps its old blue splinter colours as a skin of its own.
+- **Improved: Engines and landing gear**
+  - Look up the exhaust of the F-15EX, F-16C, F/A-18E, Rafale or F-35A: vanes, cones and liners after the real engines. Their landing gear has new wheels, brakes, hoses and fittings.
+
 ## v7.35.1 (2026-12-26)
 
 ### Air Combat: Jets load faster

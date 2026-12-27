@@ -13,6 +13,7 @@ import { P2, join, strip, lathe, rod, tube, roundBox, ring, mirrorHalf, offsetLo
 import { partMaterials } from './parts';
 import { span, doorRod } from './gear';
 import { frame } from './f15exBays';
+import { band, brake, coil, flange, hose as pipe, plate as label } from './gearDetails';
 import { aftBody, BODY_SUB } from './f16Shape';
 
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
@@ -180,7 +181,7 @@ function door(v: AirframeVisual, d: DoorSpec, mats: { paint: THREE.Material; inn
 }
 
 /** Hang a piece cut from the skin on its hinge as a door; `within` tells the joints inside it from its edges. */
-export function hang(v: AirframeVisual, skin: THREE.BufferGeometry, d: Omit<DoorSpec, 'planes'>, mats: { paint: THREE.Material; inner: THREE.Material }, within: (m: THREE.Vector3) => boolean): Door {
+export function hang(v: AirframeVisual, skin: THREE.BufferGeometry, d: Omit<DoorSpec, 'planes'>, mats: { paint: THREE.Material; inner: THREE.Material }, within: (m: THREE.Vector3) => boolean, thick = DOOR_T): Door {
   const pivot = new THREE.Group();
   pivot.position.copy(d.hinge);
   v.body.add(pivot);
@@ -190,7 +191,7 @@ export function hang(v: AirframeVisual, skin: THREE.BufferGeometry, d: Omit<Door
     pivot.add(o);
     return o;
   };
-  add(lining(skin, 0, DOOR_T, within), mats.inner);
+  add(lining(skin, 0, thick, within), mats.inner);
   // (the same skin again a hair further in, behind the joints)
   const back = skin.clone(), bp = back.attributes.position as THREE.BufferAttribute, bn = back.attributes.normal as THREE.BufferAttribute;
   for (let i = 0; i < bp.count; i++) bp.setXYZ(i, bp.getX(i) - bn.getX(i) * 0.004, bp.getY(i) - bn.getY(i) * 0.004, bp.getZ(i) - bn.getZ(i) * 0.004);
@@ -208,18 +209,19 @@ export const DOOR_T = 0.014;
 /** a point of a door's inner face, and which way is in: by how far along the jet (z) and how far down the door from its hinge (a) */
 export type Face = (z: number, a: number) => { p: THREE.Vector3; n: THREE.Vector3 };
 
-/** A flat outline (z, a), with its holes, `h` thick, laid on a door's inner face: how the pressed panel inside is made. */
-export function press(face: Face, outline: P2[], holes: P2[][], h: number, base = 0): THREE.BufferGeometry {
+/** A flat outline (z, a), with its holes, `h` thick, laid on a door's inner face: how the pressed panel inside is made. Where |a| lies between the first two numbers of `bend` it is cut in steps of the third. */
+export function press(face: Face, outline: P2[], holes: P2[][], h: number, base = 0, bend?: [number, number, number]): THREE.BufferGeometry {
   const s = new THREE.Shape(outline.map(([a, b]) => new THREE.Vector2(a, b)));
   for (const q of holes) s.holes.push(new THREE.Path(q.map(([a, b]) => new THREE.Vector2(a, b))));
   const g = new THREE.ExtrudeGeometry(s, { depth: h, bevelEnabled: false }), q = g.attributes.position;
   // (cut fine enough to follow the door's curve)
   let tris: THREE.Vector3[][] = [];
   for (let i = 0; i < q.count; i += 3) tris.push([0, 1, 2].map((k) => V(q.getX(i + k), q.getY(i + k), q.getZ(i + k))));
-  for (let pass = 0; pass < 9; pass++) {
+  const step = (a: number, b: number) => (bend && Math.max(Math.abs(a), Math.abs(b)) > bend[0] && Math.min(Math.abs(a), Math.abs(b)) < bend[1] ? bend[2] : 0.075);
+  for (let pass = 0; pass < (bend ? 16 : 9); pass++) {
     let more = false;
     tris = tris.flatMap((t) => {
-      const long = (p: THREE.Vector3, q: THREE.Vector3) => Math.max(Math.abs(p.y - q.y) / 0.075, Math.abs(p.x - q.x) / 0.16), l0 = long(t[0], t[1]), l1 = long(t[1], t[2]), l2 = long(t[2], t[0]), L = Math.max(l0, l1, l2), k = l0 === L ? 0 : l1 === L ? 1 : 2;
+      const long = (p: THREE.Vector3, q: THREE.Vector3) => Math.max(Math.abs(p.y - q.y) / step(p.y, q.y), Math.abs(p.x - q.x) / 0.16), l0 = long(t[0], t[1]), l1 = long(t[1], t[2]), l2 = long(t[2], t[0]), L = Math.max(l0, l1, l2), k = l0 === L ? 0 : l1 === L ? 1 : 2;
       if (L < 1) return [t];
       more = true;
       const a = t[k], b = t[(k + 1) % 3], c = t[(k + 2) % 3], m = a.clone().add(b).multiplyScalar(0.5);
@@ -399,11 +401,11 @@ export function skinAbove(g: THREE.BufferGeometry): (x: number, z: number) => nu
 export function buildGear16(v: AirframeVisual, paint: THREE.Material, num: string): void {
   const pm = partMaterials();
   const std = (color: number, roughness: number, metalness: number, o: THREE.MeshStandardMaterialParameters = {}) => new THREE.MeshStandardMaterial({ color, roughness, metalness, ...o });
-  const white = std(0x9a9d98, 0.62, 0.08), rib = std(0x999c97, 0.58, 0.08, { vertexColors: true }), legPaint = std(0xb0b2ac, 0.48, 0.12);
+  const white = std(0x9a9d98, 0.62, 0.08), rib = std(0x999c97, 0.58, 0.08, { vertexColors: true }), legPaint = std(0xb6b5a9, 0.5, 0.1);
   const bayMat = std(0xb4b7b1, 0.78, 0.05, { vertexColors: true, side: THREE.DoubleSide }), chrome = std(0xe2e6e9, 0.16, 0.95);
   const dark = std(0x33373a, 0.6, 0.4), hose = std(0x17191a, 0.7, 0.1);
   const legs = v.gear.filter((g) => g.rig);
-  const steel = std(0x9ea2a2, 0.45, 0.5), hingeTube = std(0x7d8080, 0.5, 0.45);
+  const copper = std(0x8d7a63, 0.45, 0.5), ink = std(0xd6d7d2, 0.6, 0.05), steel = std(0x9ea2a2, 0.45, 0.5), hingeTube = std(0x7d8080, 0.5, 0.45);
   const onPivot = (leg: GearLeg, gs: THREE.BufferGeometry[], m: THREE.Material) => {
     const o = new THREE.Mesh(join(gs.map((g) => (g.attributes.color ? g : strip(g)))), m);
     o.castShadow = o.receiveShadow = true;
@@ -670,6 +672,9 @@ export function buildGear16(v: AirframeVisual, paint: THREE.Material, num: strin
   for (const leg of legs) {
     const r = leg.rig!, H = r.hinge.clone(), side = Math.sign(H.x), w = r.wheels[0].position.clone();
     const { low, parts } = bare(v, leg);
+    /** (small things, left out when the jet is far away) */
+    const small = (g: THREE.BufferGeometry, m: THREE.Material, to: THREE.Object3D) => { parts(g, m, to).userData.detail = true; };
+    const all = (g: THREE.BufferGeometry[]) => join(g.map((k) => strip(k)));
     if (side) {
       // folding, as the model's leg does: the lower strut swings forward and in about one pin in the keel, 32 degrees off
       // square (30 on the model), through 87 degrees (82), and over the second half of that the wheel turns 63 degrees (72)
@@ -701,6 +706,8 @@ export function buildGear16(v: AirframeVisual, paint: THREE.Material, num: strin
       const end = new THREE.Group();
       end.position.copy(K);
       for (const c of [...low.children]) {
+        // (the plain brake every leg is given makes way for its own, below)
+        if (!r.wheels.includes(c)) { low.remove(c); continue; }
         c.position.sub(K);
         end.add(c);
       }
@@ -723,7 +730,21 @@ export function buildGear16(v: AirframeVisual, paint: THREE.Material, num: strin
       ]), legPaint, leg.pivot);
       const foot = on(MAIN.foot).addScaledVector(up1, 0.125);
       parts(join([strip(new THREE.CylinderGeometry(0.018, 0.018, 0.1, 12).rotateX(Math.PI / 2).translate(foot.x, foot.y, foot.z))]), steel, leg.pivot);
-      parts(strip(tube([on(0.04).add(V(0, 0.06, 0.02)), on(0.4).add(V(0, 0.066, 0.02)), on(0.8).add(V(0, 0.08, 0.02)), K.clone().add(V(0, 0.04, 0.07))], 0.007, 6, 20)), hose, leg.pivot);
+      {
+        // two hoses wound down the strut, held by dark clamps, and a third straight under it
+        const round = (t: number, deg: number, q: number) => on(t).addScaledVector(up1, Math.cos(deg * D2R) * q).add(V(0, 0, Math.sin(deg * D2R) * q));
+        const wound = (from: number, turn: number, q: number) => pipe(Array.from({ length: 15 }, (_, i) => round(0.05 + (i / 14) * 0.74, from + turn * (i / 14), q + 0.006 * Math.sin((i / 14) * Math.PI * 3))), 0.0075, 60);
+        const run = [wound(80, 245, 0.062), wound(52, 245, 0.062), pipe([round(0.1, 180, 0.058), round(0.35, 178, 0.062), round(0.6, 182, 0.062), round(0.8, 180, 0.072), round(0.9, 170, 0.084)], 0.006, 30)];
+        parts(all(run.map((h) => h.hose)), hose, leg.pivot);
+        small(all(run.map((h) => h.ends)), steel, leg.pivot);
+        small(all([0.21, 0.45, 0.67].map((t) => band(on(0), on(1), t, 0.0535, 0.018, V(0, -0.3, -1)))), dark, leg.pivot);
+        small(all([0.13, 0.725].map((t) => band(on(0), on(1), t, 0.0535, 0.012, V(0, 0.2, 1)))), copper, leg.pivot);
+        const tag = label(on(0.34), on(0.43), 0.053, 1.3, V(side * 0.2, -0.4, -1), 7), nut = flange(on(0.785), on(1), 0.0665, 0.014, 12);
+        small(tag.sheet, dark, leg.pivot);
+        small(tag.print, ink, leg.pivot);
+        small(nut.heads, steel, leg.pivot);
+        parts(nut.ring, legPaint, leg.pivot);
+      }
       parts(rod(on(0.7), K.clone().addScaledVector(n, 0.03), 0.045, 0.045, 16), legPaint, leg.pivot);
       // the axle's knuckle: a block beside the wheel, the brake's two housings on it, its torque arm down behind
       parts(join([
@@ -732,19 +753,47 @@ export function buildGear16(v: AirframeVisual, paint: THREE.Material, num: strin
         rod(V(K.x, w.y - 0.02, w.z + 0.06), V(K.x + side * 0.05, w.y + 0.12, w.z + 0.1), 0.02, 0.02, 8),
         rod(V(K.x - side * 0.03, w.y - 0.08, w.z - 0.03), V(K.x + side * 0.03, w.y - 0.08, w.z - 0.03), 0.02, 0.02, 10),
       ]).translate(-K.x, -K.y, -K.z), legPaint, end);
-      parts(join([[0.115, -0.04], [0.03, -0.13], [-0.09, -0.09], [-0.12, 0.03], [0.05, 0.12]].map(([a, b]) => strip(roundBox(0.05, 0.06, 0.06, 0.012).rotateX(Math.atan2(a, -b)).translate(w.x - side * 0.1, w.y + a, w.z + b)))).translate(-K.x, -K.y, -K.z), steel, end);
+      {
+        // the brake round it: the discs, the carrier's arms with their pistons, the pipe that joins them; the knuckle's bolts
+        const c = w.clone().sub(K), b = brake({ c, to: V(-side, 0, 0), x: 0.088, reach: 0.054, pistons: [-90, -28, 35, 145, 208], r: 0.122, q: 0.028, disc: 0.176 });
+        parts(b.discs, dark, end);
+        parts(b.cast, legPaint, end);
+        parts(b.caps, steel, end);
+        small(b.pipe, steel, end);
+        const B = V(side * 0.015, -0.03, 0);
+        small(all([-1, 1].flatMap((e) => [[0.028, 0.07], [-0.028, 0.07], [0.028, -0.07], [-0.028, -0.07]].map(([x, y]) => rod(B.clone().add(V(x, y, e * 0.056)), B.clone().add(V(x, y, e * 0.068)), 0.008, 0.008, 6)))), steel, end);
+        const line = [0, 1].map((i) => pipe([V(side * -0.03, 0.075, 0.05 + i * 0.012), V(side * -0.045, 0.02, 0.1 + i * 0.012), V(side * 0.0, -0.08, 0.13 + i * 0.01), c.clone().add(V(-side * 0.125, 0.03 - i * 0.11, 0.115))], 0.0068, 24));
+        parts(all(line.map((h) => h.hose)), hose, end);
+        small(all(line.map((h) => h.ends)), steel, end);
+      }
       // the shock: the slim rod it hangs by, a thick barrel in stepped collars, the dark placarded band, the bright
       // piston, the lower tube down to its foot
       const T = V(side * 0.501, -0.53, 1.446), q = foot.clone().add(H);
       const d = T.distanceTo(q), l1 = d * 0.66, l2 = d * 0.6, u = (t: number) => d * t;
       const up = parts(lz([[0.001, -0.022], [0.026, -0.022], [0.026, u(0.1)], [0.036, u(0.13)], [0.042, u(0.16)], [0.052, u(0.165)], [0.052, u(0.2)], [0.066, u(0.21)], [0.066, u(0.25)], [0.06, u(0.255)], [0.06, u(0.3)], [0.068, u(0.305)], [0.068, u(0.35)], [0.056, u(0.36)], [0.056, u(0.45)], [0.05, u(0.455)], [0.05, l1], [0.036, l1], [0.036, l1 - 0.02], [0.001, l1 - 0.02]], l1), legPaint, v.body);
       up.add(new THREE.Mesh(lz([[0.0515, u(0.47)], [0.0515, u(0.61)]], l1), dark));
+      {
+        // a hose wound round its barrel, the bolts of its collar, two bands (drawn to its length, as it is)
+        const fit = (g: THREE.BufferGeometry) => strip(g.scale(1, 1 / l1, 1)), a = V(0, 0, 0), b = V(0, d, 0);
+        const run = [0, 1].map((k) => pipe(Array.from({ length: 13 }, (_, i) => { const f = i / 12, g = (k * 34 + 40 - side * 290 * f) * D2R, q = 0.078 - 0.018 * Math.max(0, f - 0.45) / 0.55; return V(Math.cos(g) * q, u(0.12 + 0.5 * f), Math.sin(g) * q); }), 0.007, 50));
+        up.add(new THREE.Mesh(all(run.map((h) => fit(h.hose))), hose));
+        small(all(run.map((h) => fit(h.ends))), steel, up);
+        small(fit(flange(V(0, u(0.352), 0), b, 0.07, 0.012, 14).heads), steel, up);
+        small(all([fit(band(a, b, 0.275, 0.06, 0.014, V(0, 0, 1))), fit(band(a, b, 0.4, 0.056, 0.014, V(0, 0, 1)))]), copper, up);
+      }
       const ram = parts(lz([[0.001, -0.026], [0.03, -0.026], [0.03, 0.03], [0.044, 0.045], [0.044, u(0.17)], [0.049, u(0.175)], [0.049, u(0.2)], [0.045, u(0.205)], [0.045, u(0.27)], [0.036, u(0.28)], [0.036, l2], [0.001, l2]], l2), legPaint, v.body);
       ram.add(new THREE.Mesh(lz([[0.0365, u(0.285)], [0.0365, u(0.45)]], l2), chrome));
       brace('jack', up, ram, T, q, l1, l2, V(0, 1, 0));
       // the drag brace: two machined girders that fold upward at their joint
       const p = V(side * 0.118, -0.752, 0.65), e = on(0.94).add(H).add(V(0, -0.035, -0.055)), dd = p.distanceTo(e);
-      brace('fold', parts(girder(dd * 0.41, 0.11, 0.115, 0.06, 2).rotateY(Math.PI / 2), legPaint, v.body), parts(girder(dd * 0.59 + 0.002, 0.115, 0.07, 0.05, 5).rotateY(Math.PI / 2), legPaint, v.body), p, e, dd * 0.41, dd * 0.59 + 0.002, V(-side * 0.3, 0.3, 1).normalize());
+      {
+        const a1 = dd * 0.41, a2 = dd * 0.59 + 0.002, first = parts(girder(a1, 0.11, 0.115, 0.06, 2).rotateY(Math.PI / 2), legPaint, v.body);
+        brace('fold', first, parts(girder(a2, 0.115, 0.07, 0.05, 5).rotateY(Math.PI / 2), legPaint, v.body), p, e, a1, a2, V(-side * 0.3, 0.3, 1).normalize());
+        // its joint: the big pin's nuts, and the sprung lock lying along the upper half
+        const fit = (g: THREE.BufferGeometry) => strip(g.scale(1, 1 / a1, 1));
+        small(all([...[-1, 1].map((k) => fit(rod(V(0, a1, k * 0.072), V(0, a1, k * 0.086), 0.022, 0.022, 6))), fit(coil(V(0.036, a1 * 0.5, 0), V(0.036, a1 * 0.86, 0), 0.011, 0.0032, 13))]), steel, first);
+        parts(all([fit(rod(V(0.036, a1 * 0.42, 0), V(0.036, a1 * 0.92, 0), 0.006, 0.006, 8)), ...[0.44, 0.9].map((k) => fit(roundBox(0.036, 0.026, 0.03, 0.006).translate(0.03, a1 * k, 0)))]), legPaint, first);
+      }
       // the jack that pulls it in, from the bay's middle to the strut
       const j = V(side * 0.119, -0.546, 0.69), jq = on(0.3).add(H).addScaledVector(up1, 0.075), jd = j.distanceTo(jq);
       brace('jack', parts(lz([[0.001, 0], [0.026, 0], [0.026, jd * 0.06], [0.035, jd * 0.07], [0.035, jd * 0.5], [0.029, jd * 0.51], [0.029, jd * 0.56], [0.001, jd * 0.56]], jd * 0.56), legPaint, v.body),
@@ -767,6 +816,17 @@ export function buildGear16(v: AirframeVisual, paint: THREE.Material, num: strin
       const m = on(0.5).add(V(-0.045, 0, -0.05)), f = V(0, -0.12, -1).normalize(), mf = (t: number) => m.clone().addScaledVector(f, t);
       g.push(rod(mf(-0.04), mf(0.15), 0.036, 0.034, 16), rod(mf(0.15), mf(0.165), 0.028, 0.028, 16), rod(mf(0.165), mf(0.2), 0.01, 0.01, 8), strip(roundBox(0.075, 0.07, 0.07, 0.012).translate(m.x + 0.02, m.y, m.z)), rod(mf(0.09), mf(0.09).add(V(0, 0.06, -0.01)), 0.014, 0.012, 10));
       parts(join(g.map((x) => strip(x))), legPaint, leg.pivot);
+      {
+        const back = V(0, 0, 1), tag = label(on(0.3), on(0.16), 0.05, 1.3, back, 7), nut = flange(on(0.66), on(2), 0.064, 0.012, 12);
+        small(all([band(on(0), on(1), 0.33, 0.05, 0.013, back), band(on(0), on(1), 0.44, 0.05, 0.013, back), band(on(0), on(1), 0.565, 0.066, 0.012, V(-1, 0, 0.3))]), copper, leg.pivot);
+        small(tag.sheet, dark, leg.pivot);
+        small(tag.print, ink, leg.pivot);
+        small(all([nut.heads, rod(mf(0.2), mf(0.212), 0.013, 0.013, 6), rod(m.clone().add(V(0.06, 0, 0)), m.clone().add(V(0.07, 0, 0)), 0.014, 0.014, 6)]), steel, leg.pivot);
+        parts(nut.ring, legPaint, leg.pivot);
+        const run = [0, 1].map((i) => pipe([on(0.08).add(V(0.055 + i * 0.012, 0, 0.02)), on(0.25).add(V(0.058 + i * 0.012, 0, 0.024)), on(0.42).add(V(0.066 + i * 0.012, 0, 0.03)), on(0.56).add(V(0.078 + i * 0.01, 0, 0.02)), on(0.62).add(V(0.07 + i * 0.01, 0, -0.03))], 0.006, 24));
+        parts(all(run.map((h) => h.hose)), hose, leg.pivot);
+        small(all(run.map((h) => h.ends)), steel, leg.pivot);
+      }
       parts(join([-0.012, 0.016].map((x) => tube([V(x, 0.0, -0.055), on(0.18).add(V(x * 1.6 - 0.01, 0, -0.08)), on(0.36).add(V(x - 0.02, 0, -0.12)), mf(0.09).add(V(x, 0.055, -0.01))], 0.007, 6, 16))), hose, leg.pivot);
       parts(rod(on(0.55), on(0.98), 0.037, 0.037, 18), chrome, low);
       const ax = 0.075 + 0.055;
@@ -783,6 +843,11 @@ export function buildGear16(v: AirframeVisual, paint: THREE.Material, num: strin
       for (const c of [...low.children]) if ((c as THREE.Mesh).isMesh && !r.wheels.includes(c) && r.wheels.some((o) => o.position.distanceTo(c.position) < 1e-6)) low.remove(c);
       parts(cut(fork, [below(V(-1, 0, 0), -0.04)])!, legPaint, over);
       parts(fork, legPaint, low);
+      // the fork's collar and its pinch bolt, the two towing lugs ahead, the axle's nut (that one lies over the folded wheel too)
+      small(band(on(0.86), on(1), 0.4, 0.0395, 0.016, V(0, 0, -1)), copper, low);
+      parts(all([-0.03, 0.03].map((x) => rod(on(0.95).add(V(x, 0, -0.03)), on(0.97).add(V(x, 0, -0.078)), 0.012, 0.01, 10))), legPaint, low);
+      small(rod(on(0.968).add(V(-0.046, 0, -0.068)), on(0.968).add(V(0.04, 0, -0.068)), 0.0065, 0.0065, 8), steel, low);
+      small(rod(V(ax + 0.03, w.y, w.z), V(ax + 0.042, w.y, w.z), 0.02, 0.02, 6), steel, over);
       // the scissors behind
       const back = V(0, 0, 1).addScaledVector(dir, -dir.z).normalize(), la = on(0.63).addScaledVector(back, 0.06), lb = on(0.94).addScaledVector(back, 0.06), h = la.distanceTo(lb) / 2;
       const arm = () => parts(girder(h * 1.35, 0.07, 0.05, 0.024, 1), legPaint, leg.pivot);

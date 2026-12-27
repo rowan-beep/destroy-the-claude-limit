@@ -144,7 +144,7 @@ const deck = (x: number, z: number, q: P2): number => mix(q[1], shoulder(z), Mat
 
 /** points between the control points of one strip: \`sub\` to each interval, its ends left free */
 let coarse = Infinity;
-function fine(p: P2[], sub: number): P2[] {
+export function fine(p: P2[], sub: number): P2[] {
   const n = p.length, s = Math.min(dense(sub), sub * coarse), out: P2[] = [], end = (a: P2, b: P2, c: P2): P2 => [3 * a[0] - 3 * b[0] + c[0], 3 * a[1] - 3 * b[1] + c[1]];
   for (let i = 0; i < n - 1; i++) {
     const a = i ? p[i - 1] : end(p[0], p[1], p[2]), d = i < n - 2 ? p[i + 2] : end(p[n - 1], p[n - 2], p[n - 3]);
@@ -155,7 +155,7 @@ function fine(p: P2[], sub: number): P2[] {
   return out;
 }
 /** rows made with at most `k` times the plain number of points, whatever the model's detail: to look heights up in */
-function roughly<T>(k: number, f: () => T): T { const was = coarse; coarse = k; try { return f(); } finally { coarse = was; } }
+export function roughly<T>(k: number, f: () => T): T { const was = coarse; coarse = k; try { return f(); } finally { coarse = was; } }
 /** strips side by side as one row of points */
 const row = (s: P2[][], sub: number[]): P2[] => s.flatMap((p, i) => { const f = fine(p, sub[i]); return i ? f.slice(1) : f; });
 /** the i-th point of such a row, by itself */
@@ -173,7 +173,7 @@ const at = (r: P2[], z: number): P3[] => r.map(([x, y]) => [x, y, z]);
 
 // --- meshes ---------------------------------------------------------------------------------------------------------------------------
 
-function mesh(pos: number[], idx: number[]): THREE.BufferGeometry {
+export function mesh(pos: number[], idx: number[]): THREE.BufferGeometry {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setIndex(idx);
@@ -203,14 +203,14 @@ export function lid(r: P3[], turn = false): THREE.BufferGeometry {
   return mesh(r.flat(), f.flatMap(([a, b, c]) => (turn === s ? [a, c, b] : [a, b, c])));
 }
 /** a closed piece turned so that its skin faces out */
-function outward(g: THREE.BufferGeometry): THREE.BufferGeometry {
+export function outward(g: THREE.BufferGeometry): THREE.BufferGeometry {
   const p = g.getAttribute('position'), ix = g.index!, a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), o = new THREE.Vector3().fromBufferAttribute(p, 0);
   let v = 0;
   for (let i = 0; i < ix.count; i += 3) { a.fromBufferAttribute(p, ix.getX(i)).sub(o); b.fromBufferAttribute(p, ix.getX(i + 1)).sub(o); c.fromBufferAttribute(p, ix.getX(i + 2)).sub(o); v += a.dot(b.cross(c)); }
   if (v < 0) for (let i = 0; i < ix.count; i += 3) { const k = ix.getX(i + 1); ix.setX(i + 1, ix.getX(i + 2)); ix.setX(i + 2, k); }
   return g;
 }
-const steps = (a: number, b: number, d: number) => { const n = Math.max(1, dense(Math.round((b - a) / d))); return range(n + 1, (i) => mix(a, b, i / n)); };
+export const steps = (a: number, b: number, d: number) => { const n = Math.max(1, dense(Math.round((b - a) / d))); return range(n + 1, (i) => mix(a, b, i / n)); };
 
 // --- the intake -----------------------------------------------------------------------------------------------------------------------
 
@@ -309,7 +309,7 @@ const MID = [SUB.keel, ...COWL, SUB.back, SUB.top], AFTS = [2, 2, 2, 1, 2, 1, 2,
 const pair = (g: THREE.BufferGeometry) => [g, mirror(g)];
 
 /** the glass: its normals are fitted over a hand's breadth, so that what it mirrors runs on without a ripple */
-function clearView(rows: P3[][]): THREE.BufferGeometry {
+export function clearView(rows: P3[][]): THREE.BufferGeometry {
   const g = sheet(rows);
   g.computeVertexNormals();
   const m = rows[0].length, n = g.getAttribute('normal') as THREE.BufferAttribute, R = 0.2, src = Array.from(n.array), T = rows.map((r) => r.map((q) => Math.atan2(q[0], q[1] - 0.2)));

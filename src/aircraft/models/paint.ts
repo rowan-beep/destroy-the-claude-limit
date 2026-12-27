@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import type { AircraftType } from '../specs';
 
 export type PaintMode = 'factory' | 'solid' | 'wrap';
-export type WrapId = 'blackice' | 'inferno' | 'aurora' | 'galaxy' | 'raptor' | 'eagle' | 'digital' | 'splinter' | 'tiger' | 'hex' | 'woodland' | 'arctic' | 'carbon' | 'chevron';
+export type WrapId = 'blackice' | 'inferno' | 'aurora' | 'galaxy' | 'raptor' | 'eagle' | 'flanker' | 'digital' | 'splinter' | 'tiger' | 'hex' | 'woodland' | 'arctic' | 'carbon' | 'chevron';
 export type Finish = 'matte' | 'satin' | 'gloss' | 'metallic';
 
 export interface PaintConfig {
@@ -61,6 +61,8 @@ export const SOLID_COLORS: [string, string][] = [
 export const WRAPS: { id: WrapId; name: string; a: string; b: string; tileM: number; full?: number; only?: AircraftType }[] = [
   // the F-15EX's own two blue-greys, on the F-15EX alone
   { id: 'eagle', name: 'EAGLE CAMO', a: '#7e8b96', b: '#5f6e7b', tileM: 6, full: 8, only: 'F15EX' },
+  // the pale and dark blue-grey shards that the Su-35S wore here before its own two-grey scheme, on the Su-35S alone
+  { id: 'flanker', name: 'FLANKER SPLINTER', a: '#b6c7d2', b: '#607688', tileM: 8, only: 'SU35' },
   { id: 'blackice', name: 'BLACK ICE', a: '#020405', b: '#2ec4d4', tileM: 5, full: 3 },
   { id: 'inferno', name: 'INFERNO', a: '#0d0706', b: '#ff5a14', tileM: 5, full: 4 },
   { id: 'aurora', name: 'AURORA', a: '#050d24', b: '#2effa8', tileM: 6, full: 5 },
@@ -164,6 +166,47 @@ function tiled(g: CanvasRenderingContext2D, draw: (ox: number, oy: number) => vo
   for (const ox of [-S, 0, S]) for (const oy of [-S, 0, S]) draw(ox, oy);
 }
 
+/**
+ * Straight-edged shards that interlock without a gap, long and slanting, in three tones: a black, a grey or a white one round each
+ * seed, up to half way to the next ("near" is measured in a stretched and slanted space). The seeds repeat with the tile.
+ */
+function drawShards(g: CanvasRenderingContext2D, r: () => number): void {
+  const N = 4, M = 9, seeds: [number, number, string][] = [];
+  for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) {
+    const x = ((i + r() * 0.9) / N) * S, y = ((j + r() * 0.9) / M) * S, t = r();
+    seeds.push([x, y, t < 0.36 ? '#000' : t < 0.7 ? '#fff' : '#808080']);
+  }
+  // how far apart: across the shards counts 2.4 times as much as along them; they lean 0.55 up for each 1 along
+  const k = 1 / 2.4, lean = 0.55, to = (dx: number, dy: number): [number, number] => {
+    const u = dx * k, v = dy - dx * lean;
+    return [u * k - v * lean, v];
+  };
+  for (const [sx, sy, tone] of seeds) {
+    let poly: [number, number][] = [[-S, -S], [S, -S], [S, S], [-S, S]];
+    for (const [qx, qy] of seeds) for (const ox of [-S, 0, S]) for (const oy of [-S, 0, S]) {
+      const dx = qx + ox - sx, dy = qy + oy - sy;
+      if (dx === 0 && dy === 0) continue;
+      const [nx, ny] = to(dx, dy), far = (p: [number, number]) => (p[0] - dx / 2) * nx + (p[1] - dy / 2) * ny;
+      const out: [number, number][] = [];
+      poly.forEach((a, i) => {
+        const b = poly[(i + 1) % poly.length], da = far(a), db = far(b);
+        if (da <= 0) out.push(a);
+        if (da <= 0 !== db <= 0) out.push([a[0] + ((b[0] - a[0]) * da) / (da - db), a[1] + ((b[1] - a[1]) * da) / (da - db)]);
+      });
+      poly = out;
+    }
+    g.fillStyle = g.strokeStyle = tone;
+    g.lineWidth = 1;
+    tiled(g, (ox, oy) => {
+      g.beginPath();
+      poly.forEach(([x, y], i) => (i ? g.lineTo(sx + x + ox, sy + y + oy) : g.moveTo(sx + x + ox, sy + y + oy)));
+      g.closePath();
+      g.fill();
+      g.stroke();
+    });
+  }
+}
+
 function drawMask(id: WrapId, g: CanvasRenderingContext2D): void {
   if (id === 'blackice') {
     drawBlackIce(g);
@@ -217,6 +260,10 @@ function drawMask(id: WrapId, g: CanvasRenderingContext2D): void {
           g.fill();
         });
       }
+      break;
+    }
+    case 'flanker': {
+      drawShards(g, r);
       break;
     }
     case 'tiger': {

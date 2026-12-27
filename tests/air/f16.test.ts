@@ -305,7 +305,7 @@ test('F-16C: from the side, its outline is that of a real Block 50', async () =>
   for (const [z, top] of [[-4.6, 0.816], [-4.2, 1.025], [-3.8, 1.14], [-3.4, 1.178], [-2.6, 1.125], [-2.0, 1.012]]) near(edge(z, 1), top, 0.012, `the canopy at z ${z}`);
   for (const [z, bottom] of [[-4.6, -0.3], [-4.0, -0.257]]) near(edge(z, -1), bottom, 0.025, `the keel at z ${z}`);
   // the nozzle ends 45 cm behind the rudder's foot; air shows under the fin's housing ahead of it
-  near(Math.max(...tris((m) => v.nozzleMorphs.some((n) => n.mesh === m)).flat().map((p) => p.z)), 6.69, 0.02, 'the nozzle\'s end');
+  near(tris((m) => v.nozzleMorphs.some((n) => n.mesh === m)).flat().reduce((q, p) => Math.max(q, p.z), -9), 6.69, 0.02, 'the nozzle\'s end');
   // the strake's sharp edge runs low and level from the nose to the wing
   const skin = tris((m) => m.material === v.paintMat).flat();
   for (const [z, y] of [[-4.26, 0], [-2.9, 0.028], [-1.5, 0.013]]) {

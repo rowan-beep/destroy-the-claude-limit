@@ -14,6 +14,7 @@ import type { WingStation } from './kit';
 import { storeGeometry, pylonGeometry, shoulderGeometry, storeCenterY, storeCenterX, storeRoll, onShoulder, storeRadius, PYLON_DROP } from './stores';
 import { shinyStores } from './missiles';
 import { jetRacks, bayLauncher } from './racks';
+import { WINGTIPS } from './wingtips';
 import { DEG } from '../../core/constants';
 import { clamp, smoothstep } from '../../core/math';
 import { makeInsignia } from './decals';
@@ -491,6 +492,11 @@ export class AirframeVisual {
     this.navLights.push({ mesh: m, kind });
   }
 
+  /** Put a light of a kind somewhere else (the wingtip lights follow what the tips wear: wingtips.ts). */
+  moveNavLight(kind: 'red' | 'green', x: number, y: number, z: number): void {
+    for (const l of this.navLights) if (l.kind === kind) l.mesh.position.set(x, y, z);
+  }
+
   addInsignia(pos: THREE.Vector3, normal: THREE.Vector3, size: number): void {
     const m = makeInsignia(this.ac.team, size);
     m.position.copy(pos);
@@ -575,10 +581,10 @@ export class AirframeVisual {
     const base = this.paintMat;
     if (!base) return;
     // a wrap that belongs to another jet: the factory paint instead
-    const own = cfg?.mode === 'wrap' ? WRAPS.find((x) => x.id === cfg!.wrap)?.only : undefined;
+    const worn = cfg?.mode === 'wrap' ? WRAPS.find((x) => x.id === cfg!.wrap) : undefined, own = worn?.only;
     if (cfg && own && own !== this.ac.type) cfg = { ...cfg, mode: 'factory' };
-    // (the jet's own camouflage goes under the factory markings, touched-up panels and all)
-    if (own) plain = null;
+    // (a jet's own camouflage that the shader draws goes under the factory markings, touched-up panels and all)
+    if (own && worn!.full) plain = null;
     const stock = !cfg || (cfg.mode === 'factory' && Math.abs(cfg.brightness - 1) < 0.01 && cfg.finish === 'satin');
     let target: THREE.Material = base;
     if (!stock) {
@@ -619,6 +625,12 @@ export class AirframeVisual {
       else if (mesh.isMesh && (mesh.material === prev || mesh.material === base || mesh.material === this.customMat)) mesh.material = target;
     });
     if (this.speck) this.speck.material = target;
+    this.paintNow = target;
+  }
+  private paintNow: THREE.Material | null = null;
+  /** the skin's material as painted now (for parts that are put on later) */
+  get skinNow(): THREE.Material {
+    return this.paintNow ?? this.paintMat!;
   }
 
   private suitOrig = new Map<THREE.Mesh, THREE.Material>();
@@ -1142,6 +1154,11 @@ export class AirframeVisual {
       py.geometry.dispose();
     }
     this.pylons = [];
+    // what the wingtips wear with this load (wingtips.ts)
+    for (const o of this.tips) this.body.remove(o);
+    const tips = WINGTIPS[this.ac.type];
+    this.tips = tips ? ([-1, 1] as const).flatMap((s, i) => tips.make(this, s, this.ac.stations.some((q) => q.def.id === tips.stations[i] && !!q.store))) : [];
+    for (const o of this.tips) this.body.add(o);
     // the jet's own racks (racks.ts): its real pylons, launchers and ejectors, fitted to the skin
     const racks = jetRacks(this.ac.spec, this.ac.stations.flatMap((s) => (s.store ? [{ def: s.def, store: s.store }] : [])));
 
@@ -1185,6 +1202,7 @@ export class AirframeVisual {
       const store = this.storeMesh(st.store, this.ac.type);
       store.rotation.z = storeRoll(st.def);
       if (st.def.noseDown) store.rotation.x = -st.def.noseDown;
+      if (st.def.toeIn) store.rotation.y = Math.sign(st.def.pos[0]) * st.def.toeIn;
       store.castShadow = true;
       g.add(store);
       if (racks.handled.has(st.def.id)) {
@@ -1222,6 +1240,7 @@ export class AirframeVisual {
     }
   }
   private pylons: THREE.Mesh[] = [];
+  private tips: THREE.Object3D[] = [];
 
   removeStation(id: number): void {
     const m = this.stationMeshes.get(id);

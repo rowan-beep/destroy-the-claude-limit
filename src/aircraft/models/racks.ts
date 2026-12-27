@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 import { join, colorize, roundBox, rod, P2, loftProfile, stations } from './kit';
 import type { AircraftSpec, StationDef, StoreType } from '../specs';
-import { storeCenterX, storeCenterY, storeRadius, storeRoll, hungOnRack, onShoulder, PYLON_DROP } from './stores';
+import { storeCenterX, storeCenterY, storeRadius, storeRoll, hungOnRack, onShoulder, PYLON_DROP, STORM_TANK_R } from './stores';
 
 type V3 = THREE.Vector3;
 const v3 = (x: number, y: number, z: number): V3 => new THREE.Vector3(x, y, z);
@@ -446,19 +446,15 @@ const RACKS: Partial<Record<string, RackStyle>> = {
   // the weapons pylon, 4 / 6 the long tank pylons. The leading-edge flap droops 25 degrees ahead of its hinge, so the
   // pylons' tops are cut away under it (GUESS: how far; the real ones clear the flap too).
   F16C: { len: 2.2, front: 0.85, heavyLen: 2.7, heavyFront: 1.25, half: 0.06, nose: 0.45, tail: 0.3, noseCut: 0.35, keel: 0.9, launcher: 'us', lauLen: [2.75, 2.55], lauAft: 0.05, lauW: 0.11, lauH: 0.12, over: 0.25, flap: [-0.8515, 0.6891, 0.44], by: [{ min: 3.8, max: 4.1, s: { len: 1.5, front: 0.55, half: 0.05, nose: 0.28, tail: 0.2, over: 0 } }], pylon: '#8a9095', rail: '#82898e' },
-  // Typhoon (photo: an RAF FGR4 from the side with ASRAAMs, AMRAAMs and tanks): the outboard missile
-  // launchers are long slim rails nearly flush under the wing; the wing pylons long, with a long tapering
-  // nose; the AMRAAMs semi-recessed in the belly on their ejectors; the jet's light grey.
-  // Each station its own (an RAF FGR4 from below, Flickr): the inner (tank) pylon the longest, reaching back to
-  // the trailing edge; the mid pylon long and slim; the outer station only the ASRAAM rail.
-  TYPHOON: { len: 2.7, front: 1.15, heavyLen: 3.2, heavyFront: 1.55, half: 0.075, nose: 0.8, tail: 0.3, noseCut: 0.75, keel: 0.88, launcher: 'eu', lauLen: [3.0, 2.85], lauAft: 0.1, lauW: 0.11, lauH: 0.1, over: 0.35, by: [{ min: 3.5, max: 4.2, s: { len: 2.6, front: 1.0, half: 0.065 } }, { min: 2.5, max: 3.2, s: { len: 3.0, front: 1.3 } }], pylon: '#8f979c', rail: '#878f94' },
+  // Typhoon (drawn by storm() above, to the reference model's own pylons)
+  TYPHOON: { len: 2.86, front: 0.71, half: 0.073, nose: 0.4, tail: 0.1, launcher: 'eu', lauLen: [2.75, 2.5], lauAft: 0.035, lauW: 0.09, lauH: 0.11, pylon: '#8b9695', rail: '#848f8e' },
   // Su-35S (photos: a fully armed jet from below with each store named, an R-77M close-up under the wing):
   // short, thick wing pylons with rounded noses; long APU-170 rails for the R-77s (a long pointed front
   // fairing reaching forward), shorter P-72s for the R-73 / R-74; the R-77s under the intakes on their
   // launchers right against the duct; R-74s under the wingtips' own rails; the underside's pale blue.
   // Each station its own (the labelled photo from below): the outer pylon small (R-73), the inner the biggest,
   // long pylons between the engines in the tunnel.
-  SU35: { len: 2.0, front: 0.75, heavyLen: 2.7, heavyFront: 1.2, half: 0.075, nose: 0.45, tail: 0.3, noseCut: 0.4, keel: 0.9, launcher: 'ru', lauLen: [3.35, 2.55], lauAft: 0.2, lauH: 0.16, over: 0.3, by: [{ min: 5.5, max: 6.0, s: { len: 1.6, front: 0.55, half: 0.065, nose: 0.35 } }, { min: 2.9, max: 3.3, s: { len: 2.4, front: 0.9 } }, { min: 0, max: 0.2, s: { len: 2.4, front: 0.9, half: 0.09 } }], pylon: '#a9bcc8', rail: '#c2c8cb' },
+  SU35: { len: 2.0, front: 0.75, heavyLen: 2.7, heavyFront: 1.2, half: 0.075, nose: 0.45, tail: 0.3, noseCut: 0.4, keel: 0.9, launcher: 'ru', lauLen: [3.35, 2.55], lauAft: 0.2, lauH: 0.16, over: 0.3, by: [{ min: 6.0, max: 6.5, s: { len: 1.8, front: 0.66, half: 0.065, nose: 0.35 } }, { min: 4.5, max: 5.0, s: { len: 2.5, front: 0.95 } }, { min: 3.4, max: 3.8, s: { len: 2.45, front: 0.6 } }, { min: 1.2, max: 1.4, s: { len: 1.92, front: 0.88 } }, { min: 0, max: 0.2, s: { len: 2.4, front: 0.9, half: 0.09 } }], pylon: '#a5bac4', rail: '#c2c8cb' },
   // MiG-31BM (photos: the wing pylons from behind at an air show, R-37Ms under the belly on the ramp): short,
   // shallow, boxy pylons with flat keels and blunt ends; P-72s for the R-73 / R-74 under them; the R-37Ms
   // on AKU-410 ejectors right against the flat belly; grey.
@@ -647,6 +643,114 @@ function lightning(parts: THREE.BufferGeometry[], ss: RackStyle, d: StationDef, 
   for (let i = p0; i < parts.length; i++) paint(parts[i], metal);
 }
 
+/** a line through a few measured points [z, y], held flat past its ends */
+const along = (t: P2[]) => (z: number): number => {
+  if (z <= t[0][0]) return t[0][1];
+  for (let i = 1; i < t.length; i++) if (z <= t[i][0]) return t[i - 1][1] + ((t[i][1] - t[i - 1][1]) * (z - t[i - 1][0])) / (t[i][0] - t[i - 1][0]);
+  return t[t.length - 1][1];
+};
+
+/** one Typhoon pylon, measured: its keel, its front edge up to the skin (both z, y) and its half width (z, x) */
+interface StormPylon {
+  keel: P2[];
+  front: P2[];
+  half: P2[];
+  /** from here back its top stays under the skin, clear of the flap's hinge (z) */
+  tail?: number;
+  /** the ejector's two feet (z) */
+  feet: [number, number];
+}
+const STORM: Record<'mid' | 'inner' | 'centre' | 'outer', StormPylon> = {
+  // measured on the reference model (its head is cut back up to the slat's hinge, so that the drooped slat clears it)
+  mid: {
+    keel: [[1.53, -0.785], [2.1, -0.73], [2.5, -0.702], [3.2, -0.66], [4.1, -0.572], [4.31, -0.55], [4.335, -0.53]],
+    front: [[1.53, -0.755], [1.55, -0.725], [1.6, -0.697], [1.7, -0.67], [1.83, -0.64], [1.88, -0.585], [1.9, -0.555], [1.92, -0.52], [2.115, -0.474], [2.13, -0.43]],
+    half: [[1.53, 0.006], [1.56, 0.02], [1.63, 0.032], [1.78, 0.043], [1.95, 0.05], [2.58, 0.05], [2.68, 0.073], [4.335, 0.073]],
+    tail: 4.3,
+    feet: [2.0, 2.5],
+  },
+  // GUESS: the reference has no tank pylon. The mid one's shape, set as far behind the leading edge as that one, and longer (photographs: it reaches further back)
+  inner: {
+    keel: [[0.45, -0.815], [1.0, -0.773], [1.5, -0.745], [2.3, -0.7], [3.2, -0.628], [3.9, -0.555], [3.95, -0.53]],
+    front: [[0.45, -0.785], [0.47, -0.755], [0.52, -0.727], [0.62, -0.7], [0.75, -0.67], [0.8, -0.615], [0.82, -0.565], [0.84, -0.53], [1.105, -0.48], [1.12, -0.44]],
+    half: [[0.45, 0.006], [0.48, 0.02], [0.55, 0.032], [0.7, 0.043], [0.87, 0.05], [1.9, 0.05], [2.0, 0.073], [3.95, 0.073]],
+    feet: [1.22, 1.78],
+  },
+  // measured on the reference model (its keel slopes down toward the nose)
+  centre: {
+    keel: [[0.76, -1.0], [2.86, -0.862]],
+    front: [[0.76, -0.992], [0.8, -0.95], [0.9, -0.885], [1.0, -0.83], [1.1, -0.785], [1.14, -0.74]],
+    half: [[0.76, 0.004], [0.82, 0.033], [0.9, 0.055], [1.0, 0.066], [2.62, 0.066], [2.72, 0.052], [2.8, 0.03], [2.86, 0.004]],
+    feet: [1.29, 1.86],
+  },
+  // the wingtip station's pylon and rail in one piece, measured on the reference model
+  outer: {
+    keel: [[1.73, -0.87], [3.95, -0.722], [4.05, -0.7], [4.08, -0.56], [4.38, -0.54]],
+    front: [[1.73, -0.86], [1.76, -0.812], [1.85, -0.762], [1.95, -0.737], [2.1, -0.712], [2.55, -0.682], [2.65, -0.657], [2.75, -0.62], [2.9, -0.557], [3.0, -0.502], [3.06, -0.465], [3.125, -0.45], [3.14, -0.39]],
+    half: [[1.73, 0.005], [1.8, 0.022], [1.9, 0.037], [2.05, 0.046], [3.1, 0.048], [3.6, 0.055], [4.38, 0.057]],
+    feet: [0, 0],
+  },
+};
+
+/**
+ * The Typhoon's own pylons (the reference model's, measured): the outer station's pylon and missile rail in one long piece with the
+ * chaff dispenser's box at its back, the mid and tank pylons with a low nose reaching out ahead of the wing and a multi-missile rail
+ * on their feet, and the centreline tank's. The four body missiles lie in the hollows of the airframe itself.
+ */
+function storm(parts: THREE.BufferGeometry[], ss: RackStyle, d: StationDef, store: StoreType, sk: Skin): void {
+  if (d.mount === 'semi-recessed') return;
+  const x = d.pos[0], z = d.pos[2], ax = Math.abs(x), k = ax < 0.1 ? 'centre' : ax < 3.3 ? 'inner' : ax < 4.1 ? 'mid' : 'outer', P = STORM[k];
+  const skin = skinFn(sk), keel = along(P.keel), front = along(P.front), half = along(P.half), z0 = P.keel[0][0], z1 = P.keel[P.keel.length - 1][0], zf = P.front[P.front.length - 1][0];
+  const pylonC = C(ss.pylon), railC = C(ss.rail), metal = C('#3b3f42'), dark = C('#202427');
+  const put = (c: THREE.Color, ...gs: THREE.BufferGeometry[]) => parts.push(...gs.map((g) => paint(g, c)));
+  const zs = [...new Set([...stations(z0, z1, 26), ...[P.keel, P.front, P.half].flatMap((t) => t.map((p) => p[0])), ...(P.tail ? [P.tail, P.tail + 0.005] : [])].map((q) => +q.toFixed(4)))].filter((q) => q >= z0 && q <= z1).sort((a, b) => a - b).filter((q, i, l) => !i || q - l[i - 1] > 0.004);
+  put(pylonC, loftProfile({
+    stations: zs,
+    profile: (q) => {
+      const yb = keel(q), yt = Math.max(yb + 0.006, q >= zf ? skin(q) + (P.tail && q > P.tail ? -0.012 : 0.03) : Math.min(front(q), skin(q) + 0.03)), w = half(q), c = Math.min(0.014, w * 0.5, (yt - yb) * 0.4), e = q >= zf ? 0.001 : Math.min(0.018, w * 0.5, (yt - yb) * 0.45);
+      return [[0, yb], [w - c, yb], [w, yb + c], [w, yt - e], [w - e, yt], [0, yt]] as P2[];
+    },
+    sub: 1,
+    capStart: true,
+    capEnd: true,
+  }).translate(x, 0, 0));
+  const cx = storeCenterX(d, store), cy = storeCenterY(d, store), r = storeRadius(store), tilt = d.noseDown ?? 0, slope = Math.tan(tilt);
+  const disc = (c: THREE.Color, s: number, rr: number, y: number, q: number) => put(c, new THREE.CylinderGeometry(rr, rr, 0.004, 14).rotateZ(Math.PI / 2).translate(x + s * (half(q) + 0.001), y, q));
+  if (k === 'outer') {
+    // the seam between pylon and rail, the long blister, the rail's gold edge, the vent holes; the dispenser's box with its open mouth
+    for (const s of [-1, 1]) {
+      put(railC, rb(0.008, 0.022, 1.5, 0.003).rotateX(-tilt).translate(x + s * 0.053, -0.63, 3.3));
+      put(pylonC, new THREE.SphereGeometry(1, 20, 12).scale(0.02, 0.045, 0.36).rotateX(-tilt * 0.6).translate(x + s * 0.054, -0.452, 3.66));
+      put(C('#8d7a45'), rb(0.004, 0.012, 1.9, 0.001).rotateX(-tilt).translate(x + s * 0.048, keel(3.0) + 0.016, 3.0));
+      for (const [y, q] of [[-0.738, 2.56], [-0.73, 2.64], [-0.722, 2.72], [-0.745, 2.72]] as P2[]) disc(dark, s, 0.011, y, q);
+    }
+    put(railC, rb(0.166, 0.15, 0.5, 0.012).translate(x, -0.595, 4.37));
+    put(dark, rb(0.11, 0.1, 0.012, 0.003).translate(x, -0.6, 4.618));
+    put(railC, ...[-0.03, 0.03].map((w) => rb(0.008, 0.1, 0.012, 0.002).translate(x + w, -0.6, 4.622)));
+    for (const f of [-0.55, 0.05, 0.55]) put(metal, rb(0.05, 0.03, 0.09, 0.004).translate(x, cy + r + 0.004 + slope * f, z + f));
+    return;
+  }
+  // the covers on its flanks and the two round openings under it
+  for (const s of [-1, 1]) for (const q of k === 'centre' ? [1.3, 1.87] : [P.feet[0] + 0.19, P.feet[0] + 0.25]) disc(dark, s, k === 'centre' ? 0.02 : 0.018, keel(q) + (k === 'centre' ? 0.12 : 0.12), q);
+  const m = P.feet[1] + (k === 'centre' ? 0.2 : 0.25);
+  if (k !== 'inner') for (const q of [m, m + 0.11]) put(dark, new THREE.CylinderGeometry(0.036, 0.036, 0.006, 18).rotateX(Math.atan(0.066)).translate(x, keel(q) - 0.001, q));
+  const mid = (P.feet[0] + P.feet[1]) / 2;
+  if (hungOnRack(store)) {
+    // (a Typhoon's own tank is slimmer than the shared one its place is worked out for)
+    const rr = store === 'TANK' ? STORM_TANK_R : r, at = cy + slope * (mid - z), n = parts.length;
+    swayBraces(parts, x, keel(mid), at, mid, rr, P.feet[1] - P.feet[0]);
+    for (const q of P.feet) parts.push(rod(v3(x, keel(q) + 0.02, q), v3(x, cy + slope * (q - z) + rr - 0.006, q), 0.028, 0.028, 12));
+    for (let i = n; i < parts.length; i++) paint(parts[i], metal);
+    return;
+  }
+  const lp: THREE.BufferGeometry[] = [], L = ss.lauLen[isIr(store) ? 1 : 0], top = lauEU(lp, r, L, ss.lauAft, ss.lauW, ss.lauH);
+  put(railC, ...lp.map((g) => g.rotateX(-tilt).translate(cx, cy, z)));
+  for (const q of P.feet) {
+    const a = cy + slope * (q - z) + top - 0.012, b = keel(q) + 0.012;
+    if (b > a) put(metal, rb(0.07, b - a, 0.13, 0.006).translate(x, (a + b) / 2, q));
+  }
+}
+
 export interface JetRacks {
   /** stations drawn here (the generic pylon is not built for them) */
   handled: Set<number>;
@@ -820,6 +924,14 @@ export function jetRacks(spec: AircraftSpec, loaded: Loaded[]): JetRacks {
       handled.add(d.id);
       continue;
     }
+    if (spec.type === 'TYPHOON') {
+      // (measured along the whole pylon, not centred on the store)
+      const own = SKIN.TYPHOON?.[d.id];
+      if (!own) continue;
+      storm(parts, ss, d, l.store, own);
+      handled.add(d.id);
+      continue;
+    }
     const cx = storeCenterX(d, l.store), cy = storeCenterY(d, l.store), r = storeRadius(l.store);
     const z = d.pos[2];
     if (d.mount === 'rail' && d.attachX !== undefined) {
@@ -937,31 +1049,33 @@ const SKIN: Partial<Record<string, Record<number, Skin>>> = {
     8: { x: 3.95, z: 1.45, y: [null, null, null, null, 0.012, 0.007, 0.015, 0.033, 0.052] },
   },
   TYPHOON: {
-    1: { x: -4.85, z: 3.95, y: [null, null, -0.42, -0.426, -0.426, -0.422, -0.416, null, null] },
-    2: { x: -3.9, z: 2.95, y: [null, -0.392, -0.404, -0.411, -0.413, -0.413, -0.41, -0.405, -0.398] },
-    3: { x: -2.8, z: 2.35, y: [-0.384, -0.392, -0.398, -0.401, -0.401, -0.4, -0.396, -0.392, -0.385] },
-    4: { x: -0.86, z: -1, y: [-0.923, -0.957, -0.98, -0.995, -1.001, -1, -1, -1, -1] },
-    5: { x: -0.86, z: 2, y: [-1, -1, -0.999, -0.994, -0.984, -0.968, -0.936, -0.824, -0.797] },
-    6: { x: 0, z: 0.4, y: [-1.043, -1.04, -1.04, -1.04, -1.04, -1.04, -1.04, -1.037, -1.03] },
-    7: { x: 0.86, z: 2, y: [-1, -1, -0.999, -0.994, -0.984, -0.968, -0.936, -0.824, -0.797] },
-    8: { x: 0.86, z: -1, y: [-0.923, -0.957, -0.98, -0.995, -1.001, -1, -1, -1, -1] },
-    9: { x: 2.8, z: 2.35, y: [-0.384, -0.392, -0.398, -0.401, -0.401, -0.4, -0.396, -0.392, -0.385] },
-    10: { x: 3.9, z: 2.95, y: [null, -0.392, -0.404, -0.411, -0.413, -0.413, -0.41, -0.405, -0.398] },
-    11: { x: 4.85, z: 3.95, y: [null, null, -0.42, -0.426, -0.426, -0.422, -0.416, null, null] },
+    // (1 and 11, 2 and 10, 3 and 9: the wing over the pylons, beside the flap fairings; 4, 5, 7 and 8: the roof of the missile hollows)
+    1: { x: -4.555, z: 3.35, y: [null, null, null, -0.425, -0.426, -0.42, -0.398, -0.375, -0.349] },
+    2: { x: -3.725, z: 2.9, y: [-0.44, -0.445, -0.449, -0.458, -0.461, -0.454, -0.438, -0.422, -0.403] },
+    3: { x: -2.9, z: 2.2, y: [-0.45, -0.456, -0.466, -0.482, -0.49, -0.488, -0.48, -0.467, -0.455] },
+    4: { x: -0.96, z: -1.07, y: [-0.722, -0.712, -0.697, -0.683, -0.67, -0.659, -0.649, -0.641, -0.634] },
+    5: { x: -1.047, z: 3.62, y: [-0.612, -0.59, -0.571, -0.554, -0.525, -0.506, -0.485, -0.462, -0.43] },
+    6: { x: 0, z: 1.8, y: [-0.831, -0.817, -0.802, -0.787, -0.771, -0.751, -0.729, -0.706, -0.68] },
+    7: { x: 1.047, z: 3.62, y: [-0.612, -0.59, -0.571, -0.554, -0.525, -0.506, -0.485, -0.462, -0.43] },
+    8: { x: 0.96, z: -1.07, y: [-0.722, -0.712, -0.697, -0.683, -0.67, -0.659, -0.649, -0.641, -0.634] },
+    9: { x: 2.9, z: 2.2, y: [-0.45, -0.456, -0.466, -0.482, -0.49, -0.488, -0.48, -0.467, -0.455] },
+    10: { x: 3.725, z: 2.9, y: [-0.44, -0.445, -0.449, -0.458, -0.461, -0.454, -0.438, -0.422, -0.403] },
+    11: { x: 4.555, z: 3.35, y: [null, null, null, -0.425, -0.426, -0.42, -0.398, -0.375, -0.349] },
   },
   SU35: {
-    1: { x: -7.24, z: 3.2, y: [-0.04, -0.052, -0.052, -0.051, -0.05, -0.054, -0.057, -0.058, -0.048] },
-    2: { x: -5.7, z: 2.7, y: [null, 0.039, 0.03, 0.027, 0.026, 0.029, 0.033, 0.04, 0.048] },
-    3: { x: -4.4, z: 2, y: [0.06, 0.051, 0.046, 0.044, 0.044, 0.047, 0.052, 0.059, 0.066] },
-    4: { x: -3.1, z: 1.3, y: [0.071, 0.064, 0.061, 0.06, 0.061, 0.065, 0.07, 0.076, 0.084] },
-    5: { x: -1.55, z: 0.4, y: [-1.22, -1.222, -1.222, -1.22, -1.216, -1.209, -1.201, -1.187, -1.17] },
-    6: { x: 0, z: -1.6, y: [-0.654, -0.606, -0.557, -0.496, -0.439, -0.396, -0.378, -0.371, -0.367] },
-    7: { x: 0, z: 2.4, y: [-0.361, -0.36, -0.36, -0.359, -0.359, -0.357, -0.355, -0.352, -0.348] },
-    8: { x: 1.55, z: 0.4, y: [-1.22, -1.222, -1.222, -1.22, -1.216, -1.209, -1.201, -1.187, -1.17] },
-    9: { x: 3.1, z: 1.3, y: [0.071, 0.064, 0.061, 0.06, 0.061, 0.065, 0.07, 0.076, 0.084] },
-    10: { x: 4.4, z: 2, y: [0.06, 0.051, 0.046, 0.044, 0.044, 0.047, 0.052, 0.059, 0.066] },
-    11: { x: 5.7, z: 2.7, y: [null, 0.039, 0.03, 0.027, 0.026, 0.029, 0.033, 0.04, 0.048] },
-    12: { x: 7.24, z: 3.2, y: [-0.04, -0.052, -0.052, -0.051, -0.05, -0.054, -0.057, -0.058, -0.048] },
+    // (1 and 12: the launch rail that the wingtip wears with a missile)
+    1: { x: -7.369, z: 3.2, y: [null, 0.162, 0.162, 0.162, 0.162, 0.162, 0.162, 0.162, 0.198] },
+    2: { x: -6.24, z: 2.8, y: [null, null, 0.24, 0.239, 0.244, 0.248, 0.252, 0.258, 0.265] },
+    3: { x: -4.72, z: 1.7, y: [null, 0.257, 0.249, 0.244, 0.245, 0.247, 0.247, 0.249, 0.25] },
+    4: { x: -3.58, z: 1.2, y: [0.263, 0.254, 0.248, 0.247, 0.248, 0.247, 0.247, 0.246, 0.247] },
+    5: { x: -1.285, z: 0.4, y: [-0.991, -0.998, -0.997, -0.992, -0.986, -0.98, -0.974, -0.967, -0.96] },
+    6: { x: 0, z: -0.3, y: [-0.049, -0.049, -0.049, -0.049, -0.049, -0.049, -0.049, -0.048, -0.048] },
+    7: { x: 0, z: 4.55, y: [-0.063, -0.102, -0.14, -0.163, -0.177, -0.189, -0.2, -0.195, -0.209] },
+    8: { x: 1.285, z: 0.4, y: [-0.991, -0.997, -0.996, -0.992, -0.986, -0.98, -0.974, -0.967, -0.96] },
+    9: { x: 3.58, z: 1.2, y: [0.263, 0.254, 0.248, 0.247, 0.248, 0.247, 0.247, 0.246, 0.247] },
+    10: { x: 4.72, z: 1.7, y: [null, 0.257, 0.249, 0.244, 0.245, 0.247, 0.247, 0.249, 0.25] },
+    11: { x: 6.24, z: 2.8, y: [null, null, 0.24, 0.239, 0.243, 0.248, 0.252, 0.258, 0.265] },
+    12: { x: 7.369, z: 3.2, y: [null, 0.162, 0.162, 0.162, 0.162, 0.162, 0.162, 0.162, 0.198] },
   },
   RAFALE: {
     // (1 and 13: the missiles ride on the tip rails' outer side, nothing above them; 5 and 9: under the intakes' lips; 6 and 8: the

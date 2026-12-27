@@ -86,6 +86,8 @@ export interface StationDef {
   cant?: number;
   /** how far the store and its rail hang nose down (rad; the F-35A's outer pylons) */
   noseDown?: number;
+  /** how far the store points in toward the jet's middle (rad; the Typhoon's front body missiles lie along the slanting intake corners) */
+  toeIn?: number;
   /** a missile here rides this much lower than a bomb would (m): the depth of the rail under a pylon whose own size stays the same */
   railDrop?: number;
   /** twin rack with a dual bomb rack (the Super Hornet's BRU-55): two bombs ride side by side, each at its own x, not one at the pylon centre */
@@ -615,20 +617,23 @@ const TYPHOON: AircraftSpec = {
     muzzleVelocity: 1025,
     damage: 16,
     dispersionMil: 3.5,
-    port: [0.98, -0.2, -2.15],
+    // (the nose of its fairing on the right intake's side, measured on the reference model)
+    port: [0.915, -0.392, -2.45],
   },
+  // where the stores hang on the reference model (the outer and mid wing stations and the four body missiles), its hardpoint
+  // diagram and a photograph of a jet with tanks (the inner wing station)
   stations: [
-    { id: 1, label: 'LW OB', pos: [-4.85, -0.35, 3.95], allowed: [AIM9], mount: 'rail', hang: -0.44 },
-    { id: 2, label: 'LW MID', pos: [-3.9, -0.6, 2.95], allowed: [AIM120, AIM9, PW4], mount: 'pylon', hang: -0.44 },
-    { id: 3, label: 'LW IB', pos: [-2.8, -0.7, 2.35], allowed: [AIM120, AIM9, TANK, PW4], mount: 'pylon', hang: -0.45 },
-    { id: 4, label: 'L FUS-F', pos: [-0.86, -1.02, -1.0], allowed: [AIM120], mount: 'semi-recessed' },
-    { id: 5, label: 'L FUS-A', pos: [-0.86, -1.02, 2.0], allowed: [AIM120], mount: 'semi-recessed' },
-    { id: 6, label: 'CL', pos: [0, -1.42, 0.4], allowed: [TANK], mount: 'pylon' },
-    { id: 7, label: 'R FUS-A', pos: [0.86, -1.02, 2.0], allowed: [AIM120], mount: 'semi-recessed' },
-    { id: 8, label: 'R FUS-F', pos: [0.86, -1.02, -1.0], allowed: [AIM120], mount: 'semi-recessed' },
-    { id: 9, label: 'RW IB', pos: [2.8, -0.7, 2.35], allowed: [AIM120, AIM9, TANK, PW4], mount: 'pylon', hang: -0.45 },
-    { id: 10, label: 'RW MID', pos: [3.9, -0.6, 2.95], allowed: [AIM120, AIM9, PW4], mount: 'pylon', hang: -0.44 },
-    { id: 11, label: 'RW OB', pos: [4.85, -0.35, 3.95], allowed: [AIM9], mount: 'rail', hang: -0.44 },
+    { id: 1, label: 'LW OB', pos: [-4.555, -0.865, 3.0], allowed: [AIM9], mount: 'pylon', noseDown: 0.066 },
+    { id: 2, label: 'LW MID', pos: [-3.725, -0.985, 2.24], allowed: [AIM120, AIM9, PW4], mount: 'pylon', hang: -0.45, attach: -0.44, railDrop: 0.136, noseDown: 0.047 },
+    { id: 3, label: 'LW IB', pos: [-2.9, -1.02, 1.5], allowed: [AIM120, AIM9, TANK, PW4], mount: 'pylon', hang: -0.466, attach: -0.445, railDrop: 0.166, noseDown: 0.055 },
+    { id: 4, label: 'L FUS-F', pos: [-0.96, -0.77, -1.07], allowed: [AIM120], mount: 'semi-recessed', noseDown: 0.033, toeIn: 0.034 },
+    { id: 5, label: 'L FUS-A', pos: [-1.047, -0.648, 3.62], allowed: [AIM120], mount: 'semi-recessed', noseDown: 0.052 },
+    { id: 6, label: 'CL', pos: [0, -1.33, 1.575], allowed: [TANK], mount: 'pylon', noseDown: 0.066 },
+    { id: 7, label: 'R FUS-A', pos: [1.047, -0.648, 3.62], allowed: [AIM120], mount: 'semi-recessed', noseDown: 0.052 },
+    { id: 8, label: 'R FUS-F', pos: [0.96, -0.77, -1.07], allowed: [AIM120], mount: 'semi-recessed', noseDown: 0.033, toeIn: 0.034 },
+    { id: 9, label: 'RW IB', pos: [2.9, -1.02, 1.5], allowed: [AIM120, AIM9, TANK, PW4], mount: 'pylon', hang: -0.466, attach: -0.445, railDrop: 0.166, noseDown: 0.055 },
+    { id: 10, label: 'RW MID', pos: [3.725, -0.985, 2.24], allowed: [AIM120, AIM9, PW4], mount: 'pylon', hang: -0.45, attach: -0.44, railDrop: 0.136, noseDown: 0.047 },
+    { id: 11, label: 'RW OB', pos: [4.555, -0.865, 3.0], allowed: [AIM9], mount: 'pylon', noseDown: 0.066 },
   ],
   loadouts: [
     {
@@ -665,9 +670,10 @@ const TYPHOON: AircraftSpec = {
   flares: 60,
   rcs: 1.2,
   irSignature: 0.9,
-  gear: { nose: -4.4, main: 1.4, track: 1.3, height: 1.9 },
+  // (measured on a 3D model of the jet with its gear down, against its panel lines: see typhoonGear.ts)
+  gear: { nose: -2.47, main: 1.415, track: 2.01, height: 2.22 },
   hitRadius: 4.8,
-  paint: { top: '#7f878d', bottom: '#98a0a5', accent: '#555c61' },
+  paint: { top: '#7b888a', bottom: '#93a0a0', accent: '#555c61' },
 };
 
 // ---------------------------------------------------------------------------
@@ -736,21 +742,21 @@ const SU35: AircraftSpec = {
     muzzleVelocity: 860,
     damage: 19,
     dispersionMil: 4,
-    port: [1.05, 0.1, -4.0],
+    port: [1.04, 0.44, -5.2],
   },
   stations: [
-    { id: 1, label: 'LWT', pos: [-7.24, -0.155, 3.2], allowed: [R74], mount: 'rail' },
-    { id: 2, label: 'LW OB', pos: [-5.7, -0.55, 2.7], allowed: [R74, R77], mount: 'pylon' },
-    { id: 3, label: 'LW MID', pos: [-4.4, -0.56, 2.0], allowed: [R77, R74, KAB], mount: 'pylon' },
-    { id: 4, label: 'LW IB', pos: [-3.1, -0.57, 1.3], allowed: [R77, R74, KAB], mount: 'pylon' },
-    { id: 5, label: 'L NAC', pos: [-1.55, -1.5, 0.4], allowed: [R77], mount: 'pylon' },
-    { id: 6, label: 'TUN-F', pos: [0, -0.95, -1.6], allowed: [R77], mount: 'pylon' },
-    { id: 7, label: 'TUN-A', pos: [0, -0.95, 2.4], allowed: [R77], mount: 'pylon' },
-    { id: 8, label: 'R NAC', pos: [1.55, -1.5, 0.4], allowed: [R77], mount: 'pylon' },
-    { id: 9, label: 'RW IB', pos: [3.1, -0.57, 1.3], allowed: [R77, R74, KAB], mount: 'pylon' },
-    { id: 10, label: 'RW MID', pos: [4.4, -0.56, 2.0], allowed: [R77, R74, KAB], mount: 'pylon' },
-    { id: 11, label: 'RW OB', pos: [5.7, -0.55, 2.7], allowed: [R74, R77], mount: 'pylon' },
-    { id: 12, label: 'RWT', pos: [7.24, -0.155, 3.2], allowed: [R74], mount: 'rail' },
+    { id: 1, label: 'LWT', pos: [-7.369, -0.1, 3.2], allowed: [R74], mount: 'rail' },
+    { id: 2, label: 'LW OB', pos: [-6.24, -0.28, 2.8], allowed: [R74, R77], mount: 'pylon' },
+    { id: 3, label: 'LW MID', pos: [-4.72, -0.34, 1.7], allowed: [R77, R74, KAB], mount: 'pylon' },
+    { id: 4, label: 'LW IB', pos: [-3.58, -0.34, 1.2], allowed: [R77, R74, KAB], mount: 'pylon' },
+    { id: 5, label: 'L NAC', pos: [-1.285, -1.43, 0.4], allowed: [R77], mount: 'pylon' },
+    { id: 6, label: 'TUN-F', pos: [0, -0.72, -0.3], allowed: [R77], mount: 'pylon' },
+    { id: 7, label: 'TUN-A', pos: [0, -0.72, 4.55], allowed: [R77], mount: 'pylon' },
+    { id: 8, label: 'R NAC', pos: [1.285, -1.43, 0.4], allowed: [R77], mount: 'pylon' },
+    { id: 9, label: 'RW IB', pos: [3.58, -0.34, 1.2], allowed: [R77, R74, KAB], mount: 'pylon' },
+    { id: 10, label: 'RW MID', pos: [4.72, -0.34, 1.7], allowed: [R77, R74, KAB], mount: 'pylon' },
+    { id: 11, label: 'RW OB', pos: [6.24, -0.28, 2.8], allowed: [R74, R77], mount: 'pylon' },
+    { id: 12, label: 'RWT', pos: [7.369, -0.1, 3.2], allowed: [R74], mount: 'rail' },
   ],
   loadouts: [
     {
@@ -787,9 +793,9 @@ const SU35: AircraftSpec = {
   flares: 64,
   rcs: 8,
   irSignature: 1.2,
-  gear: { nose: -4.15, main: 1.5, track: 2.2, height: 2.3 },
+  gear: { nose: -4.235, main: 1.5, track: 2.16, height: 2.3 },
   hitRadius: 6,
-  paint: { top: '#6f8ea6', bottom: '#b7cad6', accent: '#40566a' },
+  paint: { top: '#6a727b', bottom: '#a5bac4', accent: '#4a5057' },
 };
 
 // ---------------------------------------------------------------------------
