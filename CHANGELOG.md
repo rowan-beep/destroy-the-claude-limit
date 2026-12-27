@@ -3,6 +3,17 @@
 Every update gets a version number and notes here. The game shows the same
 notes under **NOTES** in the menu.
 
+## v7.37.0 (2026-12-27)
+
+### Air Combat: 3-D clouds and smoke
+
+- **Improved: Real 3-D clouds**
+  - Clouds are now true volumes with sunlit tops, dark flat bases and soft edges. Fly around them, over a rolling sea of overcast, or straight through a storm tower. If the game runs slowly, turn CLOUD QUALITY down in Settings.
+- **Improved: Real 3-D smoke**
+  - Missile trails, contrails, flares, wreck smoke and catapult steam now have depth and are lit by the sun.
+- **Fixed: Missile motor flame**
+  - A burning missile motor now shows one steady flame at its nozzle instead of a row of dots.
+
 ## v7.36.1 (2026-12-27)
 
 ### Air Combat: Typhoon intakes

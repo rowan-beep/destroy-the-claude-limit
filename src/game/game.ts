@@ -87,7 +87,6 @@ const _camInv = new THREE.Quaternion();
 export type GameState = 'menu' | 'loading' | 'settling' | 'playing' | 'paused' | 'map' | 'results' | 'replay' | 'briefing';
 
 const GUN_WEAPONS = new Set(['M61', 'BK-27', 'GSh-30', '30M791', 'GUN']);
-const CLOUD_DENSITY: Record<string, number> = { low: 0.5, medium: 0.75, high: 1, ultra: 1.35 };
 
 /** Let the page draw a frame (and the music go on) before going on with a long job. */
 function breathe(): Promise<void> {
@@ -244,7 +243,7 @@ export class Game implements ModeHost {
       this.renderer.shadowLight = w.env.sun;
       w.env.sun.shadow.bias = sunShadowBias(this.renderer.renderer.capabilities.reversedDepthBuffer);
       w.setQuality(WORLD_QUALITY[g.quality]);
-      w.clouds.setDensity(CLOUD_DENSITY[g.cloudQuality]);
+      w.clouds.setQuality(g.cloudQuality);
       w.clouds.shadowStrength = g.cloudShadows ? 1 : 0;
       w.clouds.setScattering(g.lightScattering);
       w.env.scattering = g.lightScattering;

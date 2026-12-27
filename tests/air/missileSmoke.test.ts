@@ -1,14 +1,11 @@
-// Missile smoke (src/render/missileSmoke.ts, trails.ts): a burning motor lays an unbroken ribbon of
-// smoke and evenly spaced puffs along its whole path, at any speed and frame rate, lit like the sky.
+// Missile smoke (src/render/missileSmoke.ts, trails.ts): a burning motor lays an unbroken column of
+// smoke along its whole path, at any speed and frame rate.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { Trail, TrailRenderer, TrailStyle } from '../../src/render/trails';
-import {
-  MAX_PUFFS_PER_FRAME, PuffSpot, puffGap, puffLook, puffSpots, smokeColour, smokeDensity, trailStyle,
-} from '../../src/render/missileSmoke';
+import { smokeDensity, trailStyle } from '../../src/render/missileSmoke';
 import { MISSILES } from '../../src/weapons/weaponSpecs';
-import { newVaporLight } from '../../src/render/vaporLight';
 
 const style = (spacing: number): TrailStyle => ({ width0: 1, width1: 5, life: 60, color: new THREE.Color(1, 1, 1), alpha: 0.5, spacing });
 
@@ -57,47 +54,6 @@ test('a missile trail is drawn from ignition', () => {
   assert.ok((r.mesh.geometry.drawRange.count as number) > 0);
 });
 
-/** puffs laid flying `dist` metres at `speed` m/s and `fps` */
-function puffs(dist: number, speed: number, fps: number, gap: number): PuffSpot[] {
-  const all: PuffSpot[] = [];
-  const out: PuffSpot[] = [];
-  const a = new THREE.Vector3(), b = new THREE.Vector3();
-  let carry = gap;
-  while (a.x < dist) {
-    b.set(Math.min(dist, a.x + speed / fps), 0, 0);
-    carry = puffSpots(a, b, carry, gap, out);
-    all.push(...out.map((p) => ({ ...p })));
-    a.copy(b);
-  }
-  return all;
-}
-
-test('puffs are evenly spaced along the path, across frames', () => {
-  for (const fps of [30, 60, 144]) {
-    const ps = puffs(3000, 1000, fps, 10);
-    assert.equal(ps[0].x, 0, 'the first puff is at the nozzle');
-    for (let i = 1; i < ps.length; i++) assert.ok(Math.abs(ps[i].x - ps[i - 1].x - 10) < 1e-6, `${fps} fps: gap ${ps[i].x - ps[i - 1].x}`);
-    assert.ok(Math.abs(ps.length - 301) <= 1, `${fps} fps: ${ps.length}`);
-  }
-});
-
-test('a missile leaves as many puffs at any frame rate (no dotted line at speed)', () => {
-  const n = [20, 30, 60, 144].map((fps) => puffs(5000, 1200, fps, 10).length);
-  for (const k of n) assert.ok(Math.abs(k - n[0]) <= 1, `${n}`);
-});
-
-test('a very long frame does not flood the particles', () => {
-  const out: PuffSpot[] = [];
-  puffSpots(new THREE.Vector3(), new THREE.Vector3(5000, 0, 0), 0, 10, out);
-  assert.equal(out.length, MAX_PUFFS_PER_FRAME);
-});
-
-test('puffs are closer for a smoky motor and further apart far from the eye', () => {
-  assert.ok(puffGap(1, 500) < puffGap(0.4, 500));
-  assert.ok(puffGap(0.45, 6000) > puffGap(0.45, 500));
-  assert.ok(puffGap(0.45, 1e6) <= 4 * puffGap(0.45, 0));
-});
-
 test('every missile smokes on its boost; a ramjet burns clean', () => {
   for (const [type, s] of Object.entries(MISSILES)) {
     if (!('smoke' in s)) continue;
@@ -113,21 +69,4 @@ test('a classic smoky motor leaves a thicker, longer-lasting trail than a reduce
     const thin = trailStyle(0.4, seeker, c), thick = trailStyle(1, seeker, c);
     assert.ok(thick.width1 > thin.width1 && thick.life > thin.life && thick.alpha > thin.alpha, seeker);
   }
-  assert.ok(puffLook(1).size1 > puffLook(0.4).size1 && puffLook(1).alpha > puffLook(0.4).alpha);
-});
-
-test('smoke is white in daylight, dim at night, and never brighter than white smoke', () => {
-  const day = newVaporLight();
-  day.sunDir.set(0, 0.9, 0.4).normalize();
-  day.sunCol.setRGB(1.1, 1.05, 0.96);
-  day.ambCol.setRGB(0.16, 0.19, 0.26);
-  const night = newVaporLight();
-  night.sunDir.set(0, -0.4, 0.9).normalize();
-  night.sunCol.setRGB(0.02, 0.02, 0.04);
-  night.ambCol.setRGB(0.03, 0.035, 0.05);
-  const d = smokeColour(day, new THREE.Color()), n = smokeColour(night, new THREE.Color());
-  const white = new THREE.Color().setRGB(0.92, 0.92, 0.94, THREE.SRGBColorSpace);
-  assert.ok(d.r > 0.75 && d.g > 0.75 && d.b > 0.75, `day ${d.toArray()}`);
-  assert.ok(n.r < 0.1 && n.g < 0.1 && n.b < 0.1, `night ${n.toArray()}`);
-  for (const c of [d, n]) assert.ok(c.r <= white.r + 1e-6 && c.g <= white.g + 1e-6 && c.b <= white.b + 1e-6);
 });

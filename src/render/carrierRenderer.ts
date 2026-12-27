@@ -11,7 +11,8 @@ import { keepLightsVisible } from './night';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { CARRIERS, Carrier, CarrierLayout } from '../world/carriers';
 import { DECK_HEIGHT, LANDING_AREA } from '../world/islands';
-import { getSoftDotTexture, getSmokeTexture, makeTextTexture } from './textures';
+import { getSoftDotTexture, makeTextTexture } from './textures';
+import { ParticleSystem } from './particles';
 import { waveHeight, seaMoves } from '../world/waves';
 import type { Environment } from './environment';
 import { Aircraft } from '../aircraft/aircraft';
@@ -19,6 +20,7 @@ import { createAirframe, AirframeVisual } from '../aircraft/models';
 
 type G = THREE.BufferGeometry;
 const DEG = Math.PI / 180;
+const STEAM = new THREE.Color(0xf4f6f8);
 /** the waterline, in the ship model's frame (flight deck at y = 0) */
 const WL = -DECK_HEIGHT;
 
@@ -673,7 +675,9 @@ class CarrierView {
   /** the catapult shuttles (the jet's nose gear is hooked to one) and where each is (m along the stroke) */
   private shuttles: { mesh: THREE.Object3D; s: number; seen: number }[] = [];
   /** steam left on the deck after a shot (steam catapults: the Nimitz class) */
-  private steam: { spr: THREE.Sprite; life: number; age: number; vu: number; vy: number }[] = [];
+  private steam: ParticleSystem | null = null;
+  /** steam still to rise from the track: in how long, and where on the deck */
+  private steamDue: { in: number; x: number; z: number }[] = [];
   private ball: THREE.Mesh;
   private ballGlow: THREE.Points;
   private datum: THREE.Object3D[] = [];
@@ -776,13 +780,9 @@ class CarrierView {
       this.shuttles.push({ mesh: sh, s: 0, seen: c.catFired[i] });
     });
     if (cls === 'nimitz') {
-      const tex = getSmokeTexture();
-      for (let k = 0; k < 18; k++) {
-        const spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, color: 0xf4f6f8, transparent: true, opacity: 0, depthWrite: false }));
-        spr.visible = false;
-        this.root.add(spr);
-        this.steam.push({ spr, life: 0, age: 0, vu: 0, vy: 0 });
-      }
+      this.steam = new ParticleSystem(160, null, false, 14);
+      // (it works out its own place in the world, whatever the ship it hangs on does)
+      this.root.add(this.steam.mesh);
     }
     // the Fresnel lens on the port side, abeam the target wire, facing the approach
     const aim = c.f.aimPoint ?? 72;
@@ -853,6 +853,25 @@ class CarrierView {
     this.root.add(this.farLights);
   }
 
+  private updateSteam(steam: ParticleSystem, dt: number, cam: THREE.Vector3): void {
+    if (this.steamDue.length) {
+      this.root.updateMatrixWorld();
+      const p = new THREE.Vector3(), v = new THREE.Vector3();
+      for (const s of this.steamDue) {
+        s.in -= dt;
+        if (s.in > 0) continue;
+        p.set(s.x, 0.6, s.z).applyMatrix4(this.root.matrixWorld);
+        // the wind over the deck carries it aft
+        v.set(0, 1.5 + Math.random(), 6 + Math.random() * 4).applyQuaternion(this.root.quaternion);
+        v.x += this.c.vx;
+        v.z += this.c.vz;
+        steam.spawn({ x: p.x, y: p.y, z: p.z, vx: v.x, vy: v.y, vz: v.z, life: 2.4 + Math.random(), size0: 4 + Math.random() * 2, size1: 13 + Math.random() * 6, c0: STEAM, a0: 0.5, a1: 0, drag: 0 });
+      }
+      this.steamDue = this.steamDue.filter((s) => s.in > 0);
+    }
+    steam.update(dt, cam);
+  }
+
   update(dt: number, cam: THREE.Vector3, night: number, light: number, tanHalf: number): void {
     const c = this.c;
     this.t += dt;
@@ -883,35 +902,16 @@ class CarrierView {
       // a fresh shot on a steam catapult: a cloud of steam along the track
       if (c.catFired[i] !== sh.seen) {
         sh.seen = c.catFired[i];
-        if (this.steam.length && d < 20000) {
-          for (let n = 0; n < 9; n++) {
-            const p = this.steam.find((q) => q.age >= q.life) ?? this.steam[n % this.steam.length];
-            const along = (n / 8) * cat.stroke * 0.9 + 6;
-            p.spr.position.set(cat.v + Math.sin(a) * along + (Math.random() - 0.5) * 2, 0.6, -(cat.u + Math.cos(a) * along));
-            p.age = -n * 0.12;
-            p.life = 2.4 + Math.random();
-            p.vu = -(6 + Math.random() * 4);
-            p.vy = 1.5 + Math.random();
-            p.spr.scale.setScalar(3);
+        if (this.steam && d < 20000) {
+          // (close enough together to make one bank of steam)
+          for (let n = 0; n < 34; n++) {
+            const along = (n / 33) * cat.stroke * 0.9 + 6;
+            this.steamDue.push({ in: n * 0.032, x: cat.v + Math.sin(a) * along + (Math.random() - 0.5) * 2, z: -(cat.u + Math.cos(a) * along) });
           }
         }
       }
     });
-    for (const p of this.steam) {
-      if (p.age >= p.life) {
-        p.spr.visible = false;
-        continue;
-      }
-      p.age += dt;
-      if (p.age < 0) continue;
-      const f = p.age / p.life;
-      p.spr.visible = true;
-      // the wind over the deck carries it aft
-      p.spr.position.z -= p.vu * dt;
-      p.spr.position.y += p.vy * dt;
-      p.spr.scale.setScalar(3 + f * 12);
-      (p.spr.material as THREE.SpriteMaterial).opacity = 0.55 * (1 - f) * Math.min(1, p.age * 6) * (0.25 + 0.75 * light);
-    }
+    if (this.steam) this.updateSteam(this.steam, dt, cam);
     // lights: bright at night, faint by day
     (this.lights.material as THREE.PointsMaterial).opacity = 0.25 + 0.75 * night;
     (this.farLights.material as THREE.PointsMaterial).opacity = (0.15 + 0.85 * night) * (d > 400 ? 1 : d / 400);

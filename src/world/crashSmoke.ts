@@ -7,7 +7,7 @@
 
 import * as THREE from 'three';
 import { ParticleSystem } from '../render/particles';
-import { getSmokeTexture, getSoftDotTexture } from '../render/textures';
+import { getSoftDotTexture } from '../render/textures';
 import { NIGHT } from '../render/night';
 import { srgb } from '../core/math';
 import { mulberry32 } from '../core/rng';
@@ -45,7 +45,7 @@ const SMOKE_RANGE = 14000;
 const _c = new THREE.Color();
 
 export class CrashFires {
-  private smoke = new ParticleSystem(4000, getSmokeTexture(), false, 14);
+  private smoke = new ParticleSystem(4000, null, false, 14);
   private fire = new ParticleSystem(2500, getSoftDotTexture(), true, 16);
   private emitters: Emitter[] = [];
   private time = 0;

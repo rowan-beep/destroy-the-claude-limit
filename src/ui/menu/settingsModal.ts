@@ -333,7 +333,7 @@ export class SettingsModal {
     this.seg(
       w,
       'CLOUD QUALITY',
-      'Puffs per cloud: higher is fuller, rounder cumulus.',
+      'How finely the clouds are drawn: higher is sharper, but slower.',
       [
         ['low', 'LOW'],
         ['medium', 'MEDIUM'],

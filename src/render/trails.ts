@@ -1,55 +1,126 @@
-// Camera-facing ribbon trails: missile smoke, contrails and wingtip vortices.
+// Trails of smoke and vapour (missile smoke, contrails, flares, falling wreckage) as real volumes: a column
+// of smoke the eye looks into from any side, lit by the sun and shaded by itself.
 
 import * as THREE from 'three';
+import { takeDepth, VOLUME_GLSL, volumeUniforms } from './volume';
+import { startVaporNoise } from './vaporNoise';
 
+/** the tube is this much wider than the smoke's own width (its ragged edge lies inside it) */
+const SWELL = 1.3; // GUESS, like the lumps and thickness of the smoke below: by eye
+
+// Every stretch of a trail between two of its points is a piece of a tube, drawn as the box round it. In
+// the box the ray is followed through the tube itself: in where it meets the tube (or from the eye, inside
+// it) and out at its far side, the planes it shares with its neighbours, or the first solid thing.
 const VERT = /* glsl */ `
-attribute vec4 color4;
-attribute float side;
-attribute float along;
-varying vec4 vColor;
-varying float vSide;
-varying float vAlong;
+attribute vec4 iA;       // one end and the tube's radius there
+attribute vec4 iB;       // the other end
+attribute vec4 iTanA;    // which way the trail runs there, and how thick the smoke is
+attribute vec4 iTanB;
+attribute vec4 iColor;   // colour, and the trail's own pattern
+attribute vec2 iAlong;   // distance along the trail (in billows)
+uniform vec3 uEye;
+uniform float uPixel;
+flat varying vec4 vA;
+flat varying vec4 vB;
+flat varying vec4 vTanA;
+flat varying vec4 vTanB;
+flat varying vec4 vColor;
+flat varying vec2 vAlong;
+varying vec3 vRel;
 #include <common>
 #include <fog_pars_vertex>
-#include <logdepthbuf_pars_vertex>
 void main() {
-  vColor = color4;
-  vSide = side;
-  vAlong = along;
-  vec4 mvPosition = curveView( modelViewMatrix * vec4( position, 1.0 ) );
-  gl_Position = projectionMatrix * mvPosition;
-  #include <logdepthbuf_vertex>
+  vec3 a = iA.xyz - uEye, b = iB.xyz - uEye, axis = b - a;
+  float len = max( length( axis ), 1e-4 );
+  axis /= len;
+  // a thread thinner than a pixel is drawn a pixel wide, and as much fainter
+  float ra = max( iA.w, uPixel * length( a ) ), rb = max( iB.w, uPixel * length( b ) );
+  vA = vec4( a, ra );
+  vB = vec4( b, rb );
+  vTanA = vec4( iTanA.xyz, iTanA.w * iA.w / ra );
+  vTanB = vec4( iTanB.xyz, iTanB.w * iB.w / rb );
+  vColor = iColor;
+  vAlong = iAlong;
+  float R = max( ra, rb );
+  vec3 u = normalize( abs( axis.y ) < 0.9 ? cross( axis, vec3( 0.0, 1.0, 0.0 ) ) : cross( axis, vec3( 1.0, 0.0, 0.0 ) ) ), v = cross( axis, u );
+  // (at a bend the shared plane is slanted: the box reaches as far as the tube does)
+  float ca = clamp( dot( iTanA.xyz, axis ), 0.4, 1.0 ), cb = clamp( dot( iTanB.xyz, axis ), 0.4, 1.0 );
+  float ea = R * sqrt( 1.0 - ca * ca ) / ca, eb = R * sqrt( 1.0 - cb * cb ) / cb;
+  vRel = a + axis * mix( -ea, len + eb, position.z + 0.5 ) + ( u * position.x + v * position.y ) * 2.0 * R;
+  vec4 mvPosition = curveView( viewMatrix * vec4( vRel, 0.0 ) );
+  gl_Position = projectionMatrix * vec4( mvPosition.xyz, 1.0 );
   #include <fog_vertex>
 }
 `;
 
 const FRAG = /* glsl */ `
-varying vec4 vColor;
-varying float vSide;
-varying float vAlong;
 #include <common>
 #include <fog_pars_fragment>
-#include <logdepthbuf_pars_fragment>
-float trailHash( vec2 p ) { p = fract( p * vec2( 0.1031, 0.1030 ) ); p += dot( p, p.yx + 33.33 ); return fract( ( p.x + p.y ) * p.x ); }
-float trailNoise( vec2 p ) {
-  vec2 i = floor( p ), f = fract( p );
-  f = f * f * ( 3.0 - 2.0 * f );
-  return mix( mix( trailHash( i ), trailHash( i + vec2( 1.0, 0.0 ) ), f.x ), mix( trailHash( i + vec2( 0.0, 1.0 ) ), trailHash( i + vec2( 1.0, 1.0 ) ), f.x ), f.y );
-}
+${VOLUME_GLSL}
+flat varying vec4 vA;
+flat varying vec4 vB;
+flat varying vec4 vTanA;
+flat varying vec4 vTanB;
+flat varying vec4 vColor;
+flat varying vec2 vAlong;
+varying vec3 vRel;
 void main() {
-  #include <logdepthbuf_fragment>
-  // smoke is lumpy: billows along the trail and a ragged edge, not a clean ribbon
-  vec2 q = vec2( vAlong, vSide * 1.6 + vAlong * 0.21 );
-  float n = trailNoise( q ) * 0.65 + trailNoise( q * 2.3 + 7.1 ) * 0.35;
-  float edge = 1.0 - abs( vSide );
-  float a = vColor.a * smoothstep( 0.0, 0.75, edge - ( n - 0.5 ) * 0.55 ) * ( 0.62 + 0.62 * n );
+  vec3 dir = normalize( vRel ), axis = vB.xyz - vA.xyz;
+  float len = length( axis );
+  axis /= len;
+  float t0 = 0.0, t1 = 1e9;
+  // the planes shared with the pieces before and after
+  float da = dot( dir, vTanA.xyz ), pa = dot( vA.xyz, vTanA.xyz ), db = dot( dir, vTanB.xyz ), pb = dot( vB.xyz, vTanB.xyz );
+  if ( abs( da ) > 1e-5 ) { if ( da > 0.0 ) t0 = max( t0, pa / da ); else t1 = min( t1, pa / da ); } else if ( pa > 0.0 ) discard;
+  if ( abs( db ) > 1e-5 ) { if ( db > 0.0 ) t1 = min( t1, pb / db ); else t0 = max( t0, pb / db ); } else if ( pb < 0.0 ) discard;
+  // the tube
+  float R = max( vA.w, vB.w );
+  vec3 dp = dir - axis * dot( dir, axis ), op = -vA.xyz + axis * dot( vA.xyz, axis );
+  float qa = dot( dp, dp ), qb = dot( dp, op ), qc = dot( op, op ) - R * R;
+  if ( qa > 1e-7 ) {
+    float disc = qb * qb - qa * qc;
+    if ( disc <= 0.0 ) discard;
+    disc = sqrt( disc );
+    t0 = max( t0, ( -qb - disc ) / qa );
+    t1 = min( t1, ( -qb + disc ) / qa );
+  } else if ( qc > 0.0 ) discard;
+  vec2 uv = gl_FragCoord.xy / volRes;
+  t1 = min( t1, volSceneDist( uv, dir ) );
+  if ( t1 <= t0 ) discard;
+
+  vec3 sun = volSunDir - axis * dot( volSunDir, axis );
+  float dt = ( t1 - t0 ) / float( STEPS ), T = 1.0;
+  vec3 col = vec3( 0.0 );
+  for ( int i = 0; i < STEPS; i ++ ) {
+    vec3 p = dir * ( t0 + ( float( i ) + 0.5 ) * dt ) - vA.xyz;
+    float s = dot( p, axis ), k = clamp( s / len, 0.0, 1.0 );
+    float r = mix( vA.w, vB.w, k );
+    vec3 o = ( p - axis * s ) / r;
+    float along = mix( vAlong.x, vAlong.y, k );
+    // the smoke's own shape: it grows as the smoke spreads, and never slides along it
+    vec3 q = o * 0.17 + vec3( 0.71, 0.53, 0.47 ) * along * 0.17 + vColor.a;
+    vec4 n = textureLod( volNoise, q, 0.0 );
+    // the whole column wanders and swells
+    vec4 w = textureLod( volNoise, vec3( along * 0.043 + vColor.a, 0.31, vColor.a * 1.7 ), 0.0 );
+    vec3 c = o - ( w.gba - 0.5 ) * 0.5;
+    float body = 1.0 - length( c ) * ( 1.18 + 0.5 * ( 0.5 - w.r ) );
+    float f = textureLod( volNoise, q * 3.1 + ( n.gba - 0.5 ) * 0.12, 0.0 ).g;
+    float d = clamp( ( body + ( n.r - 0.62 ) * 0.95 - ( 1.0 - f ) * 0.34 + 0.12 ) * 2.6, 0.0, 1.0 ) * smoothstep( 1.0, 0.8, length( o ) );
+    if ( d <= 0.0 ) continue;
+    // how opaque it is across its middle, as a density
+    float tau = -log( 1.0 - min( mix( vTanA.w, vTanB.w, k ), 0.97 ) ) * 1.5;
+    float tr = exp( -tau * d * dt / r );
+    col += volSmokeLight( o, tau * ( 0.4 + d ), dir, sun ) * T * ( 1.0 - tr );
+    T *= tr;
+  }
+  float a = 1.0 - T;
   if ( a < 0.003 ) discard;
-  // a little self-shading: the thin, ragged parts are brighter, the dense core greyer
-  vec3 col = vColor.rgb * ( 0.84 + 0.22 * n - 0.1 * edge );
-  gl_FragColor = vec4( col, min( a, 1.0 ) );
-  #include <tonemapping_fragment>
-  #include <colorspace_fragment>
-  #include <fog_fragment>
+  float mid = 0.5 * ( t0 + t1 );
+  col = vColor.rgb * col / a;
+  #ifdef USE_FOG
+    col = mix( col, hazeColor( dir * mid ), altitudeFogFactor( dir * mid ) );
+  #endif
+  gl_FragColor = vec4( col, a * volBehindCloud( uv, mid ) );
 }
 `;
 
@@ -116,53 +187,58 @@ export class Trail {
   }
 }
 
+const FLOATS = 22; // a piece of a trail: iA iB iTanA iTanB iColor iAlong
+
 export class TrailRenderer {
   readonly mesh: THREE.Mesh;
-  private geo: THREE.BufferGeometry;
-  private posArr: Float32Array;
-  private colArr: Float32Array;
-  private sideArr: Float32Array;
-  private alongArr: Float32Array;
-  private idx: Uint32Array;
+  private geo = new THREE.InstancedBufferGeometry();
+  private arr: Float32Array;
+  private buf: THREE.InstancedInterleavedBuffer;
+  private eye = { value: new THREE.Vector3() };
+  private pixel = { value: 0.0005 };
   trails: Trail[] = [];
   private origin = new THREE.Vector3();
-  private readonly maxVerts: number;
 
-  constructor(maxPoints = 24000) {
-    this.maxVerts = maxPoints * 2;
-    this.geo = new THREE.BufferGeometry();
-    this.posArr = new Float32Array(this.maxVerts * 3);
-    this.colArr = new Float32Array(this.maxVerts * 4);
-    this.sideArr = new Float32Array(this.maxVerts);
-    this.alongArr = new Float32Array(this.maxVerts);
-    this.idx = new Uint32Array(maxPoints * 6);
-    const pa = new THREE.BufferAttribute(this.posArr, 3);
-    const ca = new THREE.BufferAttribute(this.colArr, 4);
-    const sa = new THREE.BufferAttribute(this.sideArr, 1);
-    const la = new THREE.BufferAttribute(this.alongArr, 1);
-    const ia = new THREE.BufferAttribute(this.idx, 1);
-    for (const a of [pa, ca, sa, la, ia]) a.setUsage(THREE.DynamicDrawUsage);
-    this.geo.setAttribute('position', pa);
-    this.geo.setAttribute('color4', ca);
-    this.geo.setAttribute('side', sa);
-    this.geo.setAttribute('along', la);
-    this.geo.setIndex(ia);
+  constructor(private readonly maxPieces = 24000) {
+    const box = new THREE.BoxGeometry(1, 1, 1);
+    this.geo.index = box.index;
+    this.geo.setAttribute('position', box.attributes.position);
+    this.arr = new Float32Array(maxPieces * FLOATS);
+    this.buf = new THREE.InstancedInterleavedBuffer(this.arr, FLOATS);
+    this.buf.setUsage(THREE.DynamicDrawUsage);
+    let at = 0;
+    for (const [name, size] of [['iA', 4], ['iB', 4], ['iTanA', 4], ['iTanB', 4], ['iColor', 4], ['iAlong', 2]] as const) {
+      this.geo.setAttribute(name, new THREE.InterleavedBufferAttribute(this.buf, size, at));
+      at += size;
+    }
+    this.geo.instanceCount = 0;
     this.geo.setDrawRange(0, 0);
     const mat = new THREE.ShaderMaterial({
       vertexShader: VERT,
       fragmentShader: FRAG,
-      uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog]),
+      defines: { STEPS: 6 },
+      uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), ...volumeUniforms(), uEye: this.eye, uPixel: this.pixel },
       transparent: true,
+      // (the far sides of the box, whatever stands before them: the ray itself stops at solid things)
+      side: THREE.BackSide,
+      depthTest: false,
       depthWrite: false,
-      side: THREE.DoubleSide,
       fog: true,
     });
     this.mesh = new THREE.Mesh(this.geo, mat);
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 12;
+    this.mesh.name = 'smoke-trails';
+    this.mesh.onBeforeRender = (r, _s, cam) => {
+      takeDepth(r, cam);
+      this.eye.value.setFromMatrixPosition(cam.matrixWorld).sub(this.mesh.position);
+      const rows = r.getRenderTarget()?.height ?? r.domElement.height;
+      this.pixel.value = 0.75 / (cam.projectionMatrix.elements[5] * 0.5 * rows);
+    };
   }
 
   create(style: TrailStyle): Trail {
+    startVaporNoise();
     const t = new Trail(style);
     this.trails.push(t);
     return t;
@@ -170,11 +246,8 @@ export class TrailRenderer {
 
   update(now: number, cam: THREE.Vector3): void {
     this.origin.set(Math.round(cam.x / 500) * 500, Math.round(cam.y / 500) * 500, Math.round(cam.z / 500) * 500);
-    let v = 0, ii = 0;
-    const P = this.posArr, C = this.colArr, S = this.sideArr, Al = this.alongArr, I = this.idx;
-    const tmp = new THREE.Vector3();
-    const view = new THREE.Vector3();
-    const tan = new THREE.Vector3();
+    const D = this.arr, ox = this.origin.x, oy = this.origin.y, oz = this.origin.z;
+    let count = 0;
     for (let k = this.trails.length - 1; k >= 0; k--) {
       const tr = this.trails[k];
       tr.prune(now);
@@ -184,65 +257,58 @@ export class TrailRenderer {
       }
       const n = tr.xs.length;
       if (n < 2) continue;
-      if (v + n * 2 > this.maxVerts) break;
-      const st = tr.style;
-      const base = v;
+      if (count + n - 1 > this.maxPieces) break;
+      const st = tr.style, c = st.color;
       const bill = 1.2 / Math.max(0.5, st.width0 + st.width1);
+      const seed = tr.seed / 97;
       for (let i = 0; i < n; i++) {
         const age = now - tr.ts[i];
-        const f = Math.min(1, age / st.life);
-        const w = (st.width0 + (st.width1 - st.width0) * Math.sqrt(f)) * 0.5;
-        const i0 = Math.max(0, i - 1), i1 = Math.min(n - 1, i + 1);
-        tan.set(tr.xs[i1] - tr.xs[i0], tr.ys[i1] - tr.ys[i0], tr.zs[i1] - tr.zs[i0]);
-        view.set(tr.xs[i] - cam.x, tr.ys[i] - cam.y, tr.zs[i] - cam.z);
-        tmp.crossVectors(tan, view);
-        const l = tmp.length();
-        // how side-on the ribbon is to the eye: looking straight along it, a flat ribbon
-        // collapses into a hard line, so it fades out there instead
-        const tl = tan.length(), vl = view.length();
-        const sideOn = tl > 1e-6 && vl > 1e-6 ? l / (tl * vl) : 1;
-        if (l > 1e-6) tmp.multiplyScalar(w / l);
-        else tmp.set(w, 0, 0);
-        const x = tr.xs[i] - this.origin.x, y = tr.ys[i] - this.origin.y, z = tr.zs[i] - this.origin.z;
+        const f = Math.min(1, Math.max(0, age / st.life));
+        const r = (st.width0 + (st.width1 - st.width0) * Math.sqrt(f)) * 0.5 * SWELL;
         let a = st.alpha * (1 - f) * (1 - f);
-        const sv = Math.min(1, Math.max(0, (sideOn - 0.06) / 0.3));
-        a *= sv * sv * (3 - 2 * sv);
         if (st.fadeIn) a *= Math.min(1, age / st.fadeIn);
         // soften the head so it grows out of the emitter
         if (i === n - 1) a *= 0.3;
+        // which way the trail runs here (the pieces on both sides end in this plane)
+        const i0 = Math.max(0, i - 1), i1 = Math.min(n - 1, i + 1);
+        let tx = tr.xs[i1] - tr.xs[i0], ty = tr.ys[i1] - tr.ys[i0], tz = tr.zs[i1] - tr.zs[i0];
+        const tl = Math.sqrt(tx * tx + ty * ty + tz * tz) || 1;
+        tx /= tl;
+        ty /= tl;
+        tz /= tl;
+        const x = tr.xs[i] - ox, y = tr.ys[i] - oy, z = tr.zs[i] - oz, l = tr.ls[i] * bill;
+        // this point ends the piece before it and begins the next
         for (let s = 0; s < 2; s++) {
-          const sgn = s === 0 ? -1 : 1;
-          P[v * 3] = x + tmp.x * sgn;
-          P[v * 3 + 1] = y + tmp.y * sgn;
-          P[v * 3 + 2] = z + tmp.z * sgn;
-          C[v * 4] = st.color.r;
-          C[v * 4 + 1] = st.color.g;
-          C[v * 4 + 2] = st.color.b;
-          C[v * 4 + 3] = a;
-          S[v] = sgn;
-          // a billow about every width of the full-grown smoke
-          Al[v] = tr.ls[i] * bill + tr.seed;
-          v++;
-        }
-        if (i < n - 1) {
-          const a0 = base + i * 2;
-          I[ii++] = a0;
-          I[ii++] = a0 + 1;
-          I[ii++] = a0 + 2;
-          I[ii++] = a0 + 1;
-          I[ii++] = a0 + 3;
-          I[ii++] = a0 + 2;
+          if (s === 0 ? i === 0 : i === n - 1) continue;
+          const o = (count - (s === 0 ? 1 : 0)) * FLOATS + (s === 0 ? 4 : 0);
+          D[o] = x;
+          D[o + 1] = y;
+          D[o + 2] = z;
+          D[o + 3] = r;
+          D[o + 8] = tx;
+          D[o + 9] = ty;
+          D[o + 10] = tz;
+          D[o + 11] = a;
+          if (s === 0) D[o + 17] = l;
+          else {
+            D[o + 16] = c.r;
+            D[o + 17] = c.g;
+            D[o + 18] = c.b;
+            D[o + 19] = seed;
+            D[o + 20] = l;
+            count++;
+          }
         }
       }
     }
-    this.geo.setDrawRange(0, ii);
+    this.geo.instanceCount = count;
+    this.geo.setDrawRange(0, count ? 36 : 0);
     this.mesh.position.copy(this.origin);
-    const at = this.geo.attributes;
-    (at.position as THREE.BufferAttribute).needsUpdate = true;
-    (at.color4 as THREE.BufferAttribute).needsUpdate = true;
-    (at.side as THREE.BufferAttribute).needsUpdate = true;
-    (at.along as THREE.BufferAttribute).needsUpdate = true;
-    this.geo.index!.needsUpdate = true;
+    this.buf.clearUpdateRanges();
+    if (count) {
+      this.buf.addUpdateRange(0, count * FLOATS);
+      this.buf.needsUpdate = true;
+    }
   }
 
   clear(): void {

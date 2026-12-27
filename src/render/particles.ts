@@ -1,13 +1,16 @@
-// Instanced billboard particles (smoke, fire, sparks, spray). Simulated on
+// Instanced particles: balls of smoke (volumes, see below) and glowing fire and sparks. Simulated on
 // the CPU in double precision and uploaded relative to a floating origin so
 // effects stay rock-steady 350 km from the map centre.
 
 import * as THREE from 'three';
+import { VOLUME_GLSL, volumeUniforms } from './volume';
+import { smokeLayer, uSmokeCell } from './smokeLayer';
+import { startVaporNoise } from './vaporNoise';
 
 const VERT = /* glsl */ `
 attribute vec3 iPos;
 attribute vec4 iColor;   // rgb, alpha
-attribute vec2 iSizeRot; // size, rotation
+attribute vec3 iSizeRot; // size, rotation
 varying vec2 vUv;
 varying vec4 vColor;
 #include <common>
@@ -28,7 +31,6 @@ void main() {
 
 const FRAG = /* glsl */ `
 uniform sampler2D map;
-uniform float additive;
 varying vec2 vUv;
 varying vec4 vColor;
 #include <common>
@@ -40,14 +42,94 @@ void main() {
   float a = t.a * vColor.a;
   if ( a < 0.004 ) discard;
   vec3 col = vColor.rgb * t.rgb;
-  if ( additive > 0.5 ) {
-    gl_FragColor = vec4( col * a, 1.0 );
-  } else {
-    gl_FragColor = vec4( col, a );
-  }
+  gl_FragColor = vec4( col * a, 1.0 );
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
   #include <fog_fragment>
+}
+`;
+
+// Smoke is a ball of it, not a picture of one: the ray is followed through the ball, whose billows are cut
+// from the same 3-D noise as the clouds and lit from the sun's side.  (GUESS: its lumps and thickness, by eye.)
+const SMOKE_VERT = /* glsl */ `
+attribute vec3 iPos;
+attribute vec4 iColor;   // rgb, how opaque it is through the middle
+attribute vec3 iSizeRot; // size, how far it has turned, its own pattern
+uniform vec3 uEye;
+flat varying vec4 vBall;   // its middle seen from the eye, and its radius
+flat varying vec4 vColor;
+flat varying vec2 vTurn;
+varying vec3 vRel;
+#include <common>
+#include <fog_pars_vertex>
+void main() {
+  vec3 mid = iPos - uEye;
+  float r = iSizeRot.x * 0.5, far = length( mid );
+  vBall = vec4( mid, r );
+  vColor = iColor;
+  vTurn = iSizeRot.yz;
+  // a square before the ball, wide enough for how it looks from this close (all of the view, from inside)
+  vec3 w = far > 1e-3 ? mid / far : vec3( 0.0, 0.0, -1.0 );
+  if ( far < r * 1.15 ) {
+    w = -vec3( viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2] );
+    mid = w * max( r, 1.0 );
+    far = max( r, 1.0 );
+    r = far * 4.0;
+  } else r *= far / sqrt( max( far * far - r * r, r * r * 0.05 ) );
+  vec3 u = normalize( abs( w.y ) < 0.95 ? cross( w, vec3( 0.0, 1.0, 0.0 ) ) : cross( w, vec3( 1.0, 0.0, 0.0 ) ) ), v = cross( u, w );
+  vRel = mid + ( u * position.x + v * position.y ) * 2.0 * r;
+  vec4 mvPosition = curveView( viewMatrix * vec4( vRel, 0.0 ) );
+  gl_Position = projectionMatrix * vec4( mvPosition.xyz, 1.0 );
+  #include <fog_vertex>
+}
+`;
+
+const SMOKE_FRAG = /* glsl */ `
+layout( location = 1 ) out highp vec4 outDist;
+uniform vec2 uSmokeCell;
+#include <common>
+#include <fog_pars_fragment>
+${VOLUME_GLSL}
+flat varying vec4 vBall;
+flat varying vec4 vColor;
+flat varying vec2 vTurn;
+varying vec3 vRel;
+void main() {
+  vec3 dir = normalize( vRel );
+  float r = vBall.w, b = dot( dir, vBall.xyz ), disc = r * r - dot( vBall.xyz, vBall.xyz ) + b * b;
+  if ( disc <= 0.0 || vColor.a < 0.004 ) discard;
+  disc = sqrt( disc );
+  // (as far as the farthest thing in this cell of the screen's pixels: smokeLayer.ts keeps smoke off nearer ones)
+  vec2 uv = gl_FragCoord.xy * uSmokeCell / volRes, cell = uSmokeCell * 0.5 / volRes;
+  float scene = max( max( volSceneDist( uv - cell * 0.5, dir ), volSceneDist( uv + cell * 0.5, dir ) ), max( volSceneDist( uv + cell * vec2( 0.5, -0.5 ), dir ), volSceneDist( uv + cell * vec2( -0.5, 0.5 ), dir ) ) );
+  float t0 = max( b - disc, 0.0 ), t1 = min( b + disc, scene );
+  if ( t1 <= t0 ) discard;
+  float cs = cos( vTurn.x ), sn = sin( vTurn.x );
+  float tau = -log( 1.0 - min( vColor.a, 0.96 ) ) * 3.2;
+  float dt = ( t1 - t0 ) / float( STEPS ), T = 1.0;
+  vec3 col = vec3( 0.0 ), seed = vec3( vTurn.y, vTurn.y * 7.31, vTurn.y * 3.77 );
+  for ( int i = 0; i < STEPS; i ++ ) {
+    vec3 o = ( dir * ( t0 + ( float( i ) + 0.5 ) * dt ) - vBall.xyz ) / r;
+    vec3 q = vec3( o.x * cs - o.z * sn, o.y, o.x * sn + o.z * cs ) * 0.17 + seed;
+    vec4 n = textureLod( volNoise, q, 0.0 );
+    float f = textureLod( volNoise, q * 3.1 + ( n.gba - 0.5 ) * 0.1, 0.0 ).g;
+    float d = clamp( ( 0.9 - length( o ) * 1.15 + ( n.g * 0.6 + n.r * 0.4 - 0.55 ) * 0.95 - ( 1.0 - f ) * 0.42 ) * 3.2, 0.0, 1.0 ) * smoothstep( 1.0, 0.86, length( o ) );
+    if ( d <= 0.0 ) continue;
+    float tr = exp( -tau * d * dt / r );
+    col += volSmokeLight( o, tau * ( 0.4 + d ), dir, volSunDir ) * T * ( 1.0 - tr );
+    T *= tr;
+  }
+  float a = 1.0 - T;
+  if ( a < 0.004 ) discard;
+  float mid = 0.5 * ( t0 + t1 );
+  // (soot is black, but its billows still catch some light)
+  col = ( vColor.rgb * 0.96 + 0.022 ) * col / a;
+  #ifdef USE_FOG
+    col = mix( col, hazeColor( dir * mid ), altitudeFogFactor( dir * mid ) );
+  #endif
+  a *= volBehindCloud( uv, mid );
+  gl_FragColor = vec4( col * a, a );
+  outDist = vec4( mid * a * 0.001, a, 0.0, a );
 }
 `;
 
@@ -73,7 +155,10 @@ export interface ParticleSpawn {
 }
 
 export class ParticleSystem {
+  /** what goes into the scene */
   readonly mesh: THREE.Mesh;
+  /** the particles themselves (for smoke, drawn into its own picture: see smokeLayer.ts) */
+  private body: THREE.Mesh;
   private geo: THREE.InstancedBufferGeometry;
   private pos: Float32Array;
   private col: Float32Array;
@@ -97,12 +182,19 @@ export class ParticleSystem {
   private grav: Float32Array;
   private rot: Float32Array;
   private spin: Float32Array;
+  /** each ball's own pattern */
+  private seed: Float32Array;
+  private eye = { value: new THREE.Vector3() };
+  private readonly smoky: boolean;
+  /** smoke: which ball to draw when (see update) */
+  private order: Float64Array | null;
   count = 0;
   private origin = new THREE.Vector3();
 
   constructor(
     readonly max: number,
-    texture: THREE.Texture,
+    /** what a glowing particle looks like (smoke needs none: it is a volume) */
+    texture: THREE.Texture | null,
     additive: boolean,
     renderOrder = 15,
   ) {
@@ -113,28 +205,48 @@ export class ParticleSystem {
     this.geo.setAttribute('uv', quad.attributes.uv);
     this.pos = new Float32Array(max * 3);
     this.col = new Float32Array(max * 4);
-    this.sr = new Float32Array(max * 2);
+    this.sr = new Float32Array(max * 3);
     const a1 = new THREE.InstancedBufferAttribute(this.pos, 3);
     const a2 = new THREE.InstancedBufferAttribute(this.col, 4);
-    const a3 = new THREE.InstancedBufferAttribute(this.sr, 2);
+    const a3 = new THREE.InstancedBufferAttribute(this.sr, 3);
     for (const a of [a1, a2, a3]) a.setUsage(THREE.DynamicDrawUsage);
     this.geo.setAttribute('iPos', a1);
     this.geo.setAttribute('iColor', a2);
     this.geo.setAttribute('iSizeRot', a3);
     this.geo.instanceCount = 0;
-    const mat = new THREE.ShaderMaterial({
-      vertexShader: VERT,
-      fragmentShader: FRAG,
-      uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { map: { value: null }, additive: { value: additive ? 1 : 0 } }]),
-      transparent: true,
-      depthWrite: false,
-      blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending,
-      fog: true,
-    });
-    mat.uniforms.map.value = texture;
-    this.mesh = new THREE.Mesh(this.geo, mat);
-    this.mesh.frustumCulled = false;
+    const mat = additive
+      ? new THREE.ShaderMaterial({
+          vertexShader: VERT,
+          fragmentShader: FRAG,
+          uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { map: { value: null } }]),
+          transparent: true,
+          depthWrite: false,
+          blending: THREE.AdditiveBlending,
+          fog: true,
+        })
+      : new THREE.ShaderMaterial({
+          vertexShader: SMOKE_VERT,
+          fragmentShader: SMOKE_FRAG,
+          defines: { STEPS: 5 },
+          uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), ...volumeUniforms(), uEye: this.eye, uSmokeCell },
+          transparent: true,
+          // (the ray itself stops at solid things, so smoke fades into them)
+          depthTest: false,
+          depthWrite: false,
+          side: THREE.DoubleSide,
+          fog: true,
+          blending: THREE.CustomBlending,
+          blendSrc: THREE.OneFactor,
+          blendDst: THREE.OneMinusSrcAlphaFactor,
+          blendSrcAlpha: THREE.OneFactor,
+          blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
+        });
+    if (additive) mat.uniforms.map.value = texture;
+    this.body = new THREE.Mesh(this.geo, mat);
+    this.body.frustumCulled = false;
+    this.mesh = additive ? this.body : smokeLayer(this.body, () => this.count);
     this.mesh.renderOrder = renderOrder;
+    if (!additive) this.body.onBeforeRender = (_r, _s, cam) => void this.eye.value.setFromMatrixPosition(cam.matrixWorld).sub(this.body.position);
     this.px = new Float64Array(max);
     this.py = new Float64Array(max);
     this.pz = new Float64Array(max);
@@ -153,9 +265,13 @@ export class ParticleSystem {
     this.grav = new Float32Array(max);
     this.rot = new Float32Array(max);
     this.spin = new Float32Array(max);
+    this.seed = new Float32Array(max);
+    this.smoky = !additive;
+    this.order = additive ? null : new Float64Array(max);
   }
 
   spawn(p: ParticleSpawn): void {
+    if (this.smoky) startVaporNoise();
     let i: number;
     if (this.count < this.max) i = this.count++;
     else {
@@ -185,6 +301,7 @@ export class ParticleSystem {
     this.grav[i] = p.gravity ?? 0;
     this.rot[i] = p.rot ?? Math.random() * Math.PI * 2;
     this.spin[i] = p.spin ?? (Math.random() - 0.5) * 0.6;
+    this.seed[i] = Math.random();
   }
 
   private kill(i: number): void {
@@ -210,6 +327,7 @@ export class ParticleSystem {
     this.grav[i] = this.grav[j];
     this.rot[i] = this.rot[j];
     this.spin[i] = this.spin[j];
+    this.seed[i] = this.seed[j];
   }
 
   update(dt: number, cam: THREE.Vector3): void {
@@ -230,22 +348,34 @@ export class ParticleSystem {
       this.rot[i] += this.spin[i] * dt;
     }
     const n = this.count;
-    for (let i = 0; i < n; i++) {
+    // smoke is drawn farthest first, so that a billow in front hides those behind it (distance and
+    // number in one key: a plain number sort is quick)
+    const order = this.order;
+    if (order) {
+      for (let i = 0; i < n; i++) {
+        const dx = this.px[i] - cam.x, dy = this.py[i] - cam.y, dz = this.pz[i] - cam.z;
+        order[i] = -Math.floor(Math.min(4e6, Math.sqrt(dx * dx + dy * dy + dz * dz)) * 8) * 65536 - i;
+      }
+      order.subarray(0, n).sort();
+    }
+    for (let o = 0; o < n; o++) {
+      const i = order ? -order[o] % 65536 : o;
       const t = this.age[i] / this.life[i];
-      this.pos[i * 3] = this.px[i] - this.origin.x;
-      this.pos[i * 3 + 1] = this.py[i] - this.origin.y;
-      this.pos[i * 3 + 2] = this.pz[i] - this.origin.z;
-      this.col[i * 4] = this.c0[i * 3] + (this.c1[i * 3] - this.c0[i * 3]) * t;
-      this.col[i * 4 + 1] = this.c0[i * 3 + 1] + (this.c1[i * 3 + 1] - this.c0[i * 3 + 1]) * t;
-      this.col[i * 4 + 2] = this.c0[i * 3 + 2] + (this.c1[i * 3 + 2] - this.c0[i * 3 + 2]) * t;
+      this.pos[o * 3] = this.px[i] - this.origin.x;
+      this.pos[o * 3 + 1] = this.py[i] - this.origin.y;
+      this.pos[o * 3 + 2] = this.pz[i] - this.origin.z;
+      this.col[o * 4] = this.c0[i * 3] + (this.c1[i * 3] - this.c0[i * 3]) * t;
+      this.col[o * 4 + 1] = this.c0[i * 3 + 1] + (this.c1[i * 3 + 1] - this.c0[i * 3 + 1]) * t;
+      this.col[o * 4 + 2] = this.c0[i * 3 + 2] + (this.c1[i * 3 + 2] - this.c0[i * 3 + 2]) * t;
       // fade in quickly, then toward a1
       const fadeIn = Math.min(1, t * 12);
-      this.col[i * 4 + 3] = (this.a0[i] + (this.a1[i] - this.a0[i]) * t) * fadeIn;
-      this.sr[i * 2] = this.s0[i] + (this.s1[i] - this.s0[i]) * Math.sqrt(t);
-      this.sr[i * 2 + 1] = this.rot[i];
+      this.col[o * 4 + 3] = (this.a0[i] + (this.a1[i] - this.a0[i]) * t) * fadeIn;
+      this.sr[o * 3] = this.s0[i] + (this.s1[i] - this.s0[i]) * Math.sqrt(t);
+      this.sr[o * 3 + 1] = this.rot[i];
+      this.sr[o * 3 + 2] = this.seed[i];
     }
     this.geo.instanceCount = n;
-    this.mesh.position.copy(this.origin);
+    this.body.position.copy(this.origin);
     const at = this.geo.attributes;
     (at.iPos as THREE.InstancedBufferAttribute).needsUpdate = true;
     (at.iColor as THREE.InstancedBufferAttribute).needsUpdate = true;

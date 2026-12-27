@@ -39,6 +39,18 @@ const note = (h: string, ...d: string[]): Note => ({ h, d });
 
 export const RELEASES: Release[] = [
   {
+    version: '7.37.0',
+    date: '2026-12-27',
+    air: {
+      title: '3-D clouds and smoke',
+      notes: [
+        improved('Real 3-D clouds', 'Clouds are now true volumes with sunlit tops, dark flat bases and soft edges. Fly around them, over a rolling sea of overcast, or straight through a storm tower. If the game runs slowly, turn CLOUD QUALITY down in Settings.'),
+        improved('Real 3-D smoke', 'Missile trails, contrails, flares, wreck smoke and catapult steam now have depth and are lit by the sun.'),
+        fixed('Missile motor flame', 'A burning missile motor now shows one steady flame at its nozzle instead of a row of dots.'),
+      ],
+    },
+  },
+  {
     version: '7.36.1',
     date: '2026-12-27',
     air: {

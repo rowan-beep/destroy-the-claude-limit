@@ -20,8 +20,8 @@ import { shinyStores } from '../aircraft/models/missiles';
 import { cloneMaterial } from '../aircraft/models/kit';
 import { ParticleSystem } from './particles';
 import { TrailRenderer, Trail } from './trails';
-import { MotorPhase, PuffSpot, puffGap, puffLook, puffSpots, smokeColour, smokeDensity, trailStyle } from './missileSmoke';
-import { getSmokeTexture, getSoftDotTexture } from './textures';
+import { MotorPhase, smokeDensity, trailStyle } from './missileSmoke';
+import { getSoftDotTexture } from './textures';
 import { rand, randGauss } from '../core/rng';
 import { tracerBurn, tracerMaterial, tracerTail, tracerView } from './tracers';
 import { gunSmokePuffs, GUN_SMOKE_INTERVAL, GUN_SMOKE_LIFE } from './gunSmoke';
@@ -34,13 +34,9 @@ import { xraySamples } from '../aircraft/models/xray';
 
 interface MissileVis {
   mesh: THREE.Mesh;
-  /** the smoke ribbon the motor is laying now (none before ignition or while it burns clean) */
   trail: Trail | null;
-  /** where the nozzle was last frame, while smoking */
-  nozzle: THREE.Vector3;
+  /** its motor is laying smoke */
   smoking: boolean;
-  /** metres the nozzle has gone since its last puff */
-  carry: number;
 }
 
 interface DecoyVis {
@@ -59,7 +55,8 @@ const MAX_BURNS = 40;
 const WHITE_SMOKE = srgb(0.92, 0.92, 0.94);
 const GREY_SMOKE = srgb(0.55, 0.55, 0.57);
 const _nozzle = new THREE.Vector3();
-const _spots: PuffSpot[] = [];
+/** a motor's smoke: white with a touch of tan (GUESS, from photos of Sparrows and Sidewinders) */
+const MOTOR_SMOKE = srgb(0.93, 0.915, 0.89);
 const DARK_SMOKE = srgb(0.12, 0.12, 0.13);
 const FIRE_HOT = srgb(1.0, 0.85, 0.55);
 const FIRE_ORANGE = srgb(1.0, 0.45, 0.1);
@@ -87,10 +84,7 @@ export class CombatRenderer {
   /** the vortex threads the jets leave in the air (all jets share one mesh) */
   private ropes = new VortexRopes();
   private vaporLight = newVaporLight();
-  /** missile smoke as the sun and sky light it this frame (its trails share this colour) */
-  private litSmoke = WHITE_SMOKE.clone();
-  private litSmokeGrey = GREY_SMOKE.clone();
-  private camPos = new THREE.Vector3();
+
   /** graphics tier (sets how finely the vapour is ray-marched) */
   vaporQuality: 'low' | 'medium' | 'high' = 'high';
   private flash: THREE.PointLight;
@@ -113,7 +107,7 @@ export class CombatRenderer {
     private scene: THREE.Scene,
     private sim: Sim,
   ) {
-    this.smoke = new ParticleSystem(9000, getSmokeTexture(), false, 14);
+    this.smoke = new ParticleSystem(9000, null, false, 14);
     this.fire = new ParticleSystem(6000, getSoftDotTexture(), true, 16);
     scene.add(this.smoke.mesh, this.fire.mesh, this.trails.mesh, this.ropes.mesh);
     this.eject = new EjectionEffects(scene, this.smoke, this.fire, this.trails);
@@ -247,37 +241,18 @@ export class CombatRenderer {
     mesh.castShadow = true;
     this.scene.add(mesh);
     // (its smoke starts at motor ignition: see missileSmoke)
-    this.missileVis.set(m, { mesh, trail: null, nozzle: new THREE.Vector3(), smoking: false, carry: 0 });
+    this.missileVis.set(m, { mesh, trail: null, smoking: false });
     // rail launch flash
     this.fire.spawn({ x: m.pos.x, y: m.pos.y, z: m.pos.z, life: 0.25, size0: 3, size1: 8, c0: FIRE_HOT, c1: FIRE_ORANGE, a0: 1, a1: 0 });
   }
 
   /**
-   * A burning motor's smoke (`k` how smoky it is now): the ribbon from its nozzle, and puffs laid
-   * every few metres along the nozzle's path since last frame, however far it went.
+   * A burning motor's smoke (`k` how smoky it is now): a column of it along the nozzle's whole path.
    */
   private missileSmoke(m: Missile, mv: MissileVis, k: number): void {
-    if (!mv.trail) mv.trail = this.trails.create(trailStyle(k, m.spec.seeker, this.litSmoke));
+    if (!mv.trail) mv.trail = this.trails.create(trailStyle(k, m.spec.seeker, MOTOR_SMOKE));
     mv.trail.add(_nozzle, this.time);
-    if (!mv.smoking) {
-      // ignition: the first puff right at the nozzle
-      mv.smoking = true;
-      mv.nozzle.copy(_nozzle);
-      mv.carry = puffGap(k, _nozzle.distanceTo(this.camPos));
-    }
-    const look = puffLook(k);
-    const n = puffSpots(mv.nozzle, _nozzle, mv.carry, puffGap(k, _nozzle.distanceTo(this.camPos)), _spots);
-    mv.carry = n;
-    for (const p of _spots) {
-      // (smoke leaves the nozzle at about the speed of the air: it barely follows the missile)
-      this.smoke.spawn({
-        x: p.x, y: p.y, z: p.z,
-        vx: m.vel.x * 0.02 + randGauss() * 1.5, vy: m.vel.y * 0.02 + randGauss() * 1.5, vz: m.vel.z * 0.02 + randGauss() * 1.5,
-        life: look.life * rand(0.8, 1.2), size0: look.size0, size1: look.size1 * rand(0.8, 1.2),
-        c0: this.litSmoke, c1: this.litSmokeGrey, a0: look.alpha, a1: 0, drag: 1.2, gravity: 0.3,
-      });
-    }
-    mv.nozzle.copy(_nozzle);
+    mv.smoking = true;
   }
 
   private removeMissile(m: Missile): void {
@@ -505,9 +480,7 @@ export class CombatRenderer {
     this.ropes.update(this.time, pc, this.vaporLight, (typeof window !== 'undefined' ? window.innerHeight * (window.devicePixelRatio || 1) : 1080) || 1080);
 
     // missiles
-    this.camPos.copy(cam);
-    smokeColour(this.vaporLight, this.litSmoke);
-    this.litSmokeGrey.copy(this.litSmoke).multiplyScalar(0.62);
+
     for (const m of this.sim.missiles) {
       const mv = this.missileVis.get(m);
       if (!mv) continue;
@@ -522,7 +495,17 @@ export class CombatRenderer {
       if (m.motorOn) {
         // motor plume (a ramjet sustainer burns on with a small clean flame; a rocket sustainer smaller)
         const fl = sus ? 0.55 : 1;
-        this.fire.spawn({ x: _nozzle.x, y: _nozzle.y, z: _nozzle.z, life: 0.06, size0: 2.2 * fl, size1: 1.2 * fl, c0: FIRE_HOT, c1: FIRE_ORANGE, a0: 1, a1: 0.3 });
+        // (one long flame that flies along with the nozzle, thinner and redder toward its end)
+        const s = vl > 1 ? 1 / vl : 0;
+        for (let i = 0; i < 11; i++) {
+          // (back by the way it still goes this frame, before it is drawn)
+          const b = (0.5 + i * 0.42) * fl + vl * dt, w = 1 - i * 0.065;
+          this.fire.spawn({
+            x: _nozzle.x - m.vel.x * s * b, y: _nozzle.y - m.vel.y * s * b, z: _nozzle.z - m.vel.z * s * b,
+            vx: m.vel.x, vy: m.vel.y, vz: m.vel.z, drag: 0,
+            life: Math.max(0.03, dt * 1.6), size0: 1.7 * fl * w, size1: 1.3 * fl * w, c0: i < 5 ? FIRE_HOT : FIRE_ORANGE, c1: FIRE_ORANGE, a0: 0.45 * w, a1: 0.2 * w,
+          });
+        }
       }
       if (k > 0) this.missileSmoke(m, mv, k);
       else if (mv.smoking) {

@@ -17,6 +17,7 @@ import { HeatHazeShader, HazeSource, writeHaze } from './heatHaze';
 import { SunShaftPass } from './cinematic';
 import { FinalPass } from './finalPass';
 import { DofPass } from './dofPass';
+import { volumeScene } from './volume';
 import { BAD_TEXEL_GLSL, SCRUB_GLSL } from './scrub';
 import { UnderwaterShader, UNDERWATER, underwaterActive } from './underwaterPass';
 import { WarpPass, WarpPostParams } from './warpPass';
@@ -90,7 +91,9 @@ class ScenePass extends Pass {
     r.autoClear = false;
     r.setRenderTarget(this.msaa);
     r.clear();
+    volumeScene(this.msaa);
     r.render(this.scene, this.camera);
+    volumeScene(null);
     const ov = this.overlayScene && this.overlayCamera;
     if (this.haze.enabled) {
       this.haze.render(r, read, this.msaa, 0, false);
