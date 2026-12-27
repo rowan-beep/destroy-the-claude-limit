@@ -527,6 +527,7 @@ export class OnlineMode extends GameMode {
     fm.agl = fm.pos.y;
     const flags = d1[16];
     a.gunFiring = !!(flags & F_GUN) && a.alive;
+    a.gunDoor = a.gunFiring ? 1 : 0;
     if (flags & F_CRASHED && !fm.crashed) {
       fm.crashed = true;
       fm.surfaceKind = flags & F_WATER ? 'water' : 'terrain';

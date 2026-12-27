@@ -197,6 +197,15 @@ export function acrylic<T extends THREE.MeshStandardMaterial>(m: T, o: AcrylicOp
         roughnessFactor = clamp( roughnessFactor + acrS * 0.05, 0.0, 1.0 );`,
       )
       .replace(
+        '#include <lights_fragment_begin>',
+        // a flare or a gun's flash mirrored in the glass is a small bright streak, not a second flare: uncapped, the
+        // bloom makes a ball of light of it
+        THREE.ShaderChunk.lights_fragment_begin.replace(
+          '#if ( NUM_SPOT_LIGHTS > 0 )',
+          'reflectedLight.directSpecular = min( reflectedLight.directSpecular, vec3( 1.2 ) );\n#if ( NUM_SPOT_LIGHTS > 0 )',
+        ) + '\n{ vec3 s = reflectedLight.directSpecular; reflectedLight.directSpecular = s * min( 1.0, 3.0 / max( max( s.r, max( s.g, s.b ) ), 1e-3 ) ); } // (the sun\'s glint too)',
+      )
+      .replace(
         '#include <opaque_fragment>',
         `{
           float cosT = clamp( abs( dot( normalize( vViewPosition ), normal ) ), 0.0, 1.0 );
@@ -217,7 +226,7 @@ export function acrylic<T extends THREE.MeshStandardMaterial>(m: T, o: AcrylicOp
         }`,
       );
   };
-  m.customProgramCacheKey = () => 'acrylic-v1';
+  m.customProgramCacheKey = () => 'acrylic-v2';
   return m;
 }
 

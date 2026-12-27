@@ -3,6 +3,23 @@
 Every update gets a version number and notes here. The game shows the same
 notes under **NOTES** in the menu.
 
+## v7.39.0 (2026-12-27)
+
+### Air Combat: Fire that lights things up, and gun doors
+
+- **Improved: Light from fire**
+  - Flares, missile motors, guns, explosions and afterburners now light up what is round them: your jet, its missiles, the smoke, the sea, the ground and the cockpit.
+- **Improved: Flares, missiles, guns and explosions**
+  - Flares are a small blinding point with a torn flame and glowing smoke, missile motors burn with a real flame, the gun spits a different tongue of fire every shot, and fireballs billow.
+- **New: Gun doors**
+  - The F-35A and the F-22 hide their guns behind a door. It flips open just before the first round and shuts after the burst.
+- **Fixed: Gun positions**
+  - The Gripen, F-22, MiG-31 and Su-57 now fire from their guns.
+- **Fixed: Night**
+  - Lights in a pitch-black night no longer turn into balls with red rings.
+- **Fixed: Clouds and vapor**
+  - No more ripples and specks in the clouds after the view turns or cuts, and no vapor showing under the wings.
+
 ## v7.38.0 (2026-12-27)
 
 ### Air Combat: Vapor for every jet

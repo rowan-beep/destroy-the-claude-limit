@@ -337,6 +337,7 @@ interface UnitVis {
 }
 
 const _m = new THREE.Vector3();
+const _muzzleDir = new THREE.Vector3();
 const _q = new THREE.Quaternion();
 const _fwd = new THREE.Vector3(0, 0, -1);
 
@@ -544,7 +545,7 @@ export class GroundRenderer {
         for (let i = 0; i < v.muzzles.length; i++) {
           if (Math.random() < 0.55) {
             _m.copy(v.muzzles[i]).applyMatrix4(v.gun.matrixWorld);
-            this.combat.muzzleFlash(_m, 1);
+            this.combat.muzzleFlash(_m, _muzzleDir.setFromMatrixPosition(v.gun.matrixWorld).sub(_m).negate().normalize(), 1);
           }
         }
       }

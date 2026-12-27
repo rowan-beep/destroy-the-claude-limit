@@ -43,10 +43,10 @@ const N2: P2[] = [[-0.364, -5.612], [-0.1285, -5.612], [-0.1285, -4.888], [-0.36
 const N3: P2[] = [[-0.178, -4.857], [0.178, -4.857], [0.178, -3.556], [-0.178, -3.556]];
 const PLATE: P2[] = [[-0.09, -3.53], [0.09, -3.53], [0.09, -2.65], [0.155, -2.51], [0.155, -2.36], [-0.155, -2.36], [-0.155, -2.51], [-0.09, -2.65]];
 
-/** Cut the skin along an outline seen from below ([x, z]), under `top`: the piece, as one sheet. */
-export function opening(v: AirframeVisual, paint: THREE.Material, plan: P2[], top: number): THREE.BufferGeometry {
+/** Cut the skin along an outline seen from below ([x, z]), under `top` (or, with `over`, above it): the piece, as one sheet. */
+export function opening(v: AirframeVisual, paint: THREE.Material, plan: P2[], top: number, over = false): THREE.BufferGeometry {
   const xs = plan.map((p) => p[0]), zs = plan.map((p) => p[1]);
-  const around = [below(V(0, 1, 0), top), below(V(1, 0, 0), Math.max(...xs)), below(V(-1, 0, 0), -Math.min(...xs)), below(V(0, 0, 1), Math.max(...zs)), below(V(0, 0, -1), -Math.min(...zs))];
+  const around = [over ? below(V(0, -1, 0), -top) : below(V(0, 1, 0), top), below(V(1, 0, 0), Math.max(...xs)), below(V(-1, 0, 0), -Math.min(...xs)), below(V(0, 0, 1), Math.max(...zs)), below(V(0, 0, -1), -Math.min(...zs))];
   const sheet: THREE.BufferGeometry[] = [];
   for (const o of v.body.children) {
     const m = o as THREE.Mesh;

@@ -34,7 +34,7 @@ const A_STRIDE = 22;
 const M_T = 0, M_X = 1, M_Y = 2, M_Z = 3, M_VX = 4, M_VY = 5, M_VZ = 6, M_MOTOR = 7;
 const M_STRIDE = 8;
 
-const F_ALIVE = 1, F_CRASHED = 2, F_EJECTED = 4, F_GUN = 8, F_FIRE = 16, F_HURT = 32;
+const F_ALIVE = 1, F_CRASHED = 2, F_EJECTED = 4, F_GUN = 8, F_FIRE = 16, F_HURT = 32, F_GUN_DOOR = 64;
 
 export interface AircraftTrack {
   id: number;
@@ -177,6 +177,7 @@ export class ReplayRecorder {
     if (fm.crashed) flags |= F_CRASHED;
     if (a.ejected) flags |= F_EJECTED;
     if (a.gunFiring) flags |= F_GUN;
+    if (a.gunDoorHold > 0) flags |= F_GUN_DOOR;
     if (a.damage.fire > 0 || (!a.alive && !fm.crashed)) flags |= F_FIRE;
     if (a.damage.integrity < 0.55 || a.damage.frac('engineL') < 0.6 || a.damage.frac('engineR') < 0.6) flags |= F_HURT;
     tr.data.push(
@@ -514,6 +515,7 @@ export class ReplayPlayer {
       c.yaw = L(A_YAW);
       const flags = d[a + A_FLAGS];
       p.ac.gunFiring = !!(flags & F_GUN);
+      p.ac.gunDoor = flags & (F_GUN | F_GUN_DOOR) ? 1 : 0;
       // damage appearance
       const dm = p.ac.damage;
       dm.fire = flags & F_FIRE ? 5 : 0;

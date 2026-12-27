@@ -13,6 +13,7 @@ import { Section } from './builder';
 import { P2, loftProfile, keyedProfile, stations, mergeStations, wing, WingStation, finMatrix, both, mirror, join, stamp, lathe, rrect, Livery, skinMaterial, line, rivets, weather, prng, roundel, LINE, LINE_LIGHT, curve, sstep, roundBox, colorize, resample } from './kit';
 import { intake, partMaterials, blade, probe, formationStrip, withMorph, acrylic } from './parts';
 import { DEG } from '../../core/constants';
+import { buildGunDoor } from './gunDoor';
 import { buildCanopy, buildGearSet, wingPanels, finPanels, sectionsFromProfile } from './common';
 
 interface Sec {
@@ -175,6 +176,8 @@ function livery(team: string): Livery {
     line(gb, [B(-1.0, z), B(1.0, z)], 1.1, LINE_LIGHT);
     line(gs, [S(z, -0.8), S(z, 0.6)], 1.3, LINE_LIGHT);
   }
+  // the gun's door beside the right wing's root
+  line(gt, GUN_DOOR.map(([x, z]) => T(x, z)), 1.5, LINE, true);
   const saw = (g: CanvasRenderingContext2D, M: (x: number, z: number) => [number, number], x0: number, x1: number, z: number) => {
     const pts: [number, number][] = [];
     const n = 6;
@@ -485,6 +488,9 @@ function buildBays(v: AirframeVisual, paint: THREE.Material): void {
     v.addBayCavity(skinPanel(SIDE_BAY[0], SIDE_BAY[1], sideEdge, 0.002, 0, 18, ribs(1)), cavity, bay);
   }
 }
+
+/** the gun door's outline from above, [x, z]: GUESS, off film of the gun tests */
+const GUN_DOOR: P2[] = [[1.41, -1.5], [1.6, -1.5], [1.68, -1.38], [1.68, -0.8], [1.58, -0.68], [1.41, -0.68]];
 
 const liveries = new Map<string, Livery>();
 
@@ -836,8 +842,7 @@ export function buildF22(v: AirframeVisual): void {
   }
   v.buildFlames(6.0);
 
-  // (the M61A2 fires through a door in the right wing root that stays flush
-  // with the skin until it fires: no muzzle shows on the outside)
+
   // --- probes, antennas, lights
   v.addMesh(join([
     probe(new THREE.Vector3(0.3, -0.06, -8.2), 0.2, 0.009, new THREE.Vector3(0.1, 0, -1).normalize()),
@@ -854,6 +859,11 @@ export function buildF22(v: AirframeVisual): void {
     formationStrip(new THREE.Vector3(-2.14, 0.02, 1.2), new THREE.Vector3(-1, 0, 0), new THREE.Vector3(0, 0, 1), 0.6, 0.035),
   ]), pm.formation, v.body, false);
   buildBays(v, paint);
+  // the M61A2 is under a door beside the right wing's root, flush with the skin until it fires
+  buildGunDoor(v, paint, {
+    side: 1, plan: GUN_DOOR, floor: 0.15, open: 104,
+    muzzle: [1.53, 0.245, -1.12], barrels: { n: 6, ring: 0.04, r: 0.014, back: 0.38, drop: 0.03 }, inner: 0x5d6163, edge: 0x9a9b6c, rib: 0xb9bab4,
+  });
 
   v.addNavLight(new THREE.Vector3(-6.72, -0.28, 3.7), 'red');
   v.addNavLight(new THREE.Vector3(6.72, -0.28, 3.7), 'green');

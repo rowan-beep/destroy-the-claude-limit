@@ -14,6 +14,7 @@ import type { HeightGrid } from './heightGrid';
 import { activeMap } from './islands';
 import { MAP_HALF } from '../core/constants';
 import { TERRAIN_LIGHT, TERRAIN_LIGHT_GLSL } from '../render/terrainLight';
+import { FIRES_GLSL, VOLUME } from '../render/volume';
 import { seaMoves, wavesGlsl } from './waves';
 import { ringDisc } from '../render/curvature';
 
@@ -84,6 +85,7 @@ uniform vec3 zenithColor;
 uniform vec3 deepColor;
 uniform sampler2D depthMap;
 ${TERRAIN_LIGHT_GLSL}
+${FIRES_GLSL}
 uniform float mapHalf;
 uniform vec3 shallowColor;
 uniform vec3 midColor;
@@ -128,7 +130,8 @@ void main() {
   vec3 sky = mix( horizonColor, zenithColor, pow( ry, 0.45 ) );
   float sdr = max( dot( R, sunDir ), 0.0 );
   vec3 spec = sunColor * ( pow( sdr, 900.0 ) * 30.0 + pow( sdr, 90.0 ) * 0.6 ) * step( 0.0, sunDir.y );
-  float sunLit = clamp( sunDir.y * 1.5 + 0.2, 0.2, 1.0 );
+  // (in a night without moon or stars nothing lights the water but fires, and lightning)
+  float sunLit = clamp( sunDir.y * 1.5 + 0.2, 0.2, 1.0 ) * min( 1.0, ( sunColor.r + sunColor.g + sunColor.b ) * 3.0 + horizonColor.b );
   // depth: 0 at the shore .. 1 at ~400 m and beyond (off the map = deep)
   vec2 duv = ( vWorldPos.xz + mapHalf ) / ( 2.0 * mapHalf );
   float dep = ( duv.x < 0.0 || duv.y < 0.0 || duv.x > 1.0 || duv.y > 1.0 ) ? 1.0 : texture2D( depthMap, duv ).r;
@@ -156,6 +159,7 @@ void main() {
   vec2 tlv = terrainLight( vWorldPos.xz, 0.0 );
   float shade = tlv.r * ( 1.0 - 0.6 * cloudShadow( vWorldPos.xz, 0.0 ) );
   spec *= shade;
+  vec3 water = body;
   body *= sunLit * ( 0.62 + 0.38 * shade );
 #ifdef TROPIC
   // sunlight dancing on the sand under shallow water (near the camera only)
@@ -187,6 +191,16 @@ void main() {
   float cap = smoothstep( 0.8, 1.15, vWave.x ) * smoothstep( 0.62, 0.86, texture2D( normalMap, uv / 9.0 + vec2( 0.02, 0.01 ) * ft ).b );
   col = mix( col, vec3( 0.85, 0.88, 0.9 ) * sunLit, cap * 0.35 * ( 1.0 - smoothstep( 300.0, 1400.0, dist ) ) );
 #endif
+  // what burns over the water: a pool of light in it, and its glitter reaching towards the eye
+  for ( int i = 0; i < VOL_FIRES; i ++ ) {
+    if ( i >= volFireN ) break;
+    vec3 l = volFire[i].xyz - rel;
+    float d2 = dot( l, l );
+    l /= sqrt( d2 ) + 1e-3;
+    vec3 e = volFireCol[i] / ( d2 + volFire[i].w );
+    float h = max( dot( N, normalize( l + V ) ), 0.0 );
+    col += e * ( ( vec3( 0.04, 0.1, 0.12 ) + water ) * max( dot( N, l ), 0.0 ) + ( pow( h, 420.0 ) * 60.0 + pow( h, 60.0 ) * 8.0 + pow( h, 16.0 ) * 2.4 ) * ( 0.08 + fresnel ) );
+  }
 #ifdef TROPIC
   // crystal clear: the sand and the reef show through
   float alpha = mix( mix( 0.48, 0.97, smoothstep( 0.5, 40.0, dm ) ), 1.0, clamp( fresnel * 1.2 + smoothstep( 6000.0, 40000.0, dist ) * 0.5, 0.0, 1.0 ) );
@@ -251,7 +265,7 @@ export class Ocean {
     // (the tropical sea reads Jade's coastal depth map: without one it keeps the plain look)
     if (jade && fine) this.mat.defines = { TROPIC: 1 };
     this.mat.uniforms.normalMap.value = getWaterNormalTexture();
-    Object.assign(this.mat.uniforms, TERRAIN_LIGHT);
+    Object.assign(this.mat.uniforms, TERRAIN_LIGHT, { volFireN: VOLUME.volFireN, volFire: VOLUME.volFire, volFireCol: VOLUME.volFireCol });
     void u;
     // A disc of concentric rings so vertices stay dense near the camera (and the
     // sea follows the Earth's curve when seen from high up).

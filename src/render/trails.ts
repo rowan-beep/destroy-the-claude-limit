@@ -115,7 +115,9 @@ void main() {
     // how opaque it is across its middle, as a density
     float tau = -log( 1.0 - min( mix( vTanA.w, vTanB.w, k ), 0.97 ) ) * 1.5;
     float tr = exp( -tau * d * dt / r );
-    col += volSmokeLight( o, tau * ( 0.4 + d ), dir, sun ) * T * ( 1.0 - tr );
+    vec3 light = volSmokeLight( o, tau * ( 0.4 + d ), dir, sun );
+    if ( volFireN > 0 ) light += volFireLight( p + vA.xyz, o, r, tau * ( 0.4 + d ), dir );
+    col += light * T * ( 1.0 - tr );
     T *= tr;
   }
   float a = 1.0 - T;
@@ -334,11 +336,16 @@ export class TrailRenderer {
       const st = tr.style;
       const bill = 1.2 / Math.max(0.5, st.width0 + st.width1);
       for (let i = 0; i < n; i++) {
-        const age = now - tr.ts[i];
+        // (the newest point is at the emitter now, whenever it was laid)
+        const age = st.fadeIn && tr.emitting && i === n - 1 ? 0 : now - tr.ts[i];
         const f = Math.min(1, Math.max(0, age / st.life));
-        const r = (st.width0 + (st.width1 - st.width0) * Math.sqrt(f)) * 0.5 * SWELL;
+        let r = (st.width0 + (st.width1 - st.width0) * Math.sqrt(f)) * 0.5 * SWELL;
         let a = st.alpha * (1 - f) * (1 - f);
-        if (st.fadeIn) a *= Math.min(1, age / st.fadeIn);
+        if (st.fadeIn) {
+          // (out of the nozzle in a narrow cone, not a disc)
+          a *= Math.min(1, age / st.fadeIn);
+          r *= 0.25 + 0.75 * Math.min(1, age / (1.5 * st.fadeIn));
+        }
         // soften the head so it grows out of the emitter
         if (i === n - 1) a *= 0.3;
         const i0 = Math.max(0, i - 1), i1 = Math.min(n - 1, i + 1);

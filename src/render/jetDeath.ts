@@ -21,6 +21,7 @@ import * as THREE from 'three';
 import type { ParticleSystem } from './particles';
 import { rand, randGauss } from '../core/rng';
 import { srgb } from '../core/math';
+import { NIGHT } from './night';
 
 const WHITE_HOT = srgb(1.0, 0.97, 0.9);
 const FIRE_HOT = srgb(1.0, 0.82, 0.5);
@@ -63,7 +64,24 @@ interface Shell {
 
 /** a shock shell (sphere) or ring (flat, along the ground); each its own, it fades on its own */
 function shellMaterial(flat: boolean, opacity: number): THREE.MeshBasicMaterial {
-  return new THREE.MeshBasicMaterial({ color: flat ? 0xd8c8b0 : 0xfff2dd, transparent: true, opacity, depthWrite: false, blending: flat ? THREE.NormalBlending : THREE.AdditiveBlending, side: THREE.DoubleSide, fog: true });
+  const m = new THREE.MeshBasicMaterial({ color: flat ? 0xd8c8b0 : 0xfff2dd, transparent: true, opacity, depthWrite: false, blending: flat ? THREE.NormalBlending : THREE.AdditiveBlending, side: THREE.DoubleSide, fog: true });
+  if (flat) return m;
+  // the shell is squeezed air: it gives no light of its own and is clear to look through. It shows only as a thin rim,
+  // where you look along it
+  m.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vShellN, vShellV;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\nvShellN = normalMatrix * position; vShellV = mvPosition.xyz;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vShellN, vShellV;')
+      .replace('#include <opaque_fragment>', `{
+        float c = abs( dot( normalize( vShellN ), normalize( vShellV ) ) );
+        diffuseColor.a *= pow( 1.0 - c, 7.0 ) * smoothstep( 0.0, 0.16, c );
+      }
+      #include <opaque_fragment>`);
+  };
+  m.customProgramCacheKey = () => 'shock-rim';
+  return m;
 }
 
 let _samples: THREE.Group | null = null;
@@ -91,7 +109,7 @@ export class JetDeathFx {
   private pending: Pending[] = [];
   private embers: Ember[] = [];
   private shells: Shell[] = [];
-  private sphere = new THREE.SphereGeometry(1, 28, 16);
+  private sphere = new THREE.SphereGeometry(1, 72, 40);
   /** where the camera was last frame: kills far out of sight get a lighter effect */
   private cam = new THREE.Vector3();
   private ring = new THREE.RingGeometry(0.82, 1, 64, 1);
@@ -143,6 +161,8 @@ export class JetDeathFx {
   /** A shock shell (sphere) or ring (flat, along the ground) racing out. */
   private shock(p: THREE.Vector3, r1: number, life: number, flat: boolean, a0: number): void {
     if (this.shells.length > 8) return;
+    // (nothing lights it on a black night)
+    if (!flat) a0 *= NIGHT.dark ? 0.05 : 1;
     const mat = shellMaterial(flat, a0);
     const mesh = new THREE.Mesh(flat ? this.ring : this.sphere, mat);
     mesh.position.copy(p);

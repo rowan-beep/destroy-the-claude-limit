@@ -122,15 +122,18 @@ void main() {
   // (only steps in the cloud count against the budget, not the hops through clear air; fewer steps are longer)
   int n = 0;
   float stride = clamp( 60.0 / float( uSteps ), 1.0, 1.7 );
+  // (seen from above, the cloud may reach a little into the skin, so no gap shows beside the body. Seen from below it
+  // starts clear of the skin: a wing is thinner than that, and the cloud would show on its underside)
+  float sill = mix( -0.3, 0.1, smoothstep( -0.12, 0.02, dir.y ) );
   for ( int i = 0; i < 96; i ++ ) {
     if ( n >= uSteps || t >= t1 || T < 0.02 ) break;
     vec3 p = uEye + dir * t;
     vec4 m = mapAt( p );
     float top = topAt( m ), h = p.y - m.r;
     // clear air over the cloud, or the inside of the jet: on by as much as is surely empty
-    float gap = h > top * 1.25 ? h - top * 1.25 : h < -0.3 ? -0.3 - h : top < 0.012 ? 0.12 : -1.0;
+    float gap = h > top * 1.25 ? h - top * 1.25 : h < sill ? sill - h : top < 0.012 ? 0.12 : -1.0;
     if ( gap >= 0.0 ) {
-      t += max( gap / ( abs( dir.y ) + 0.75 ), 0.05 + least * 0.5 );
+      t += max( gap / ( abs( dir.y ) + 0.75 ), 0.025 + least * 0.4 );
       inside = false;
       continue;
     }
@@ -138,12 +141,20 @@ void main() {
     float dt = max( clamp( top * 0.2, 0.035, 0.2 ), least ) * stride * ( 1.0 + 0.05 * stride * max( float( n ) - 8.0, 0.0 ) );
     // (each ray meets the cloud at its own depth in the first step, or the steps would show as rings)
     n ++;
+    // (a step stands for the cloud from half a step before it to half a step after, the first from where the cloud
+    // begins and the last to where it ends: or its thin parts would be stippled)
+    // (and they shorten towards the skin, so that no ray goes through a thin veil in one step)
+    dt = min( dt, max( ( t1 - t ) * 0.45, 0.02 ) );
+    float len = dt;
     if ( ! inside ) {
       inside = true;
-      t += dt * dither;
-      continue;
+      t += dt * dither * 0.6;
+      len = dt * ( dither * 0.6 + 0.5 );
     }
-    dt = min( dt, 2.0 * ( t1 - t ) );
+    if ( t + dt >= t1 ) {
+      len += t1 - t - 0.5 * dt;
+      dt = t1 - t;
+    }
     float lod = max( 0.0, log2( max( uPixel * t, 1e-4 ) * 0.36 * 64.0 ) );
     float d = densityAt( p, m, lod, true );
     if ( d > 0.004 ) {
@@ -155,12 +166,13 @@ void main() {
       float sun = ( exp( - od ) * 0.5 + exp( - od * 0.22 ) * 0.5 ) * lit;
       float up = clamp( h / max( top, 0.05 ), 0.0, 1.0 );
       vec3 L = uSunCol * ( sun * phase * 1.18 + 0.07 * lit * ( 1.0 - up ) ) + uAmbCol * mix( 1.15, 1.7, up );
-      float tr = exp( - uSigma * d * dt );
+      if ( volFireN > 0 ) L += volFireLight( dirW * t, vec3( 0.0, up * 2.0 - 1.0, 0.0 ), max( top, 0.1 ), uSigma * top * 0.7, dirW );
+      float tr = exp( - uSigma * d * max( len, 0.0 ) );
       col += T * ( 1.0 - tr ) * L;
       mean += T * ( 1.0 - tr ) * t;
       T *= tr;
     }
-    t += dt;
+    t += max( dt, 0.002 );
   }
   float alpha = 1.0 - T;
   if ( alpha < 0.004 ) discard;

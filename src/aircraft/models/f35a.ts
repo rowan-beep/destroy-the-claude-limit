@@ -15,6 +15,7 @@ import { livery35, FIN_SHEET } from './f35aPaint';
 import { buildDetails35 } from './f35aDetails';
 import { buildCockpit35 } from './f35aCockpit';
 import { buildBays35 } from './f35aBays';
+import { buildGunDoor } from './gunDoor';
 import { buildGear35, PINS, WHEELS } from './f35aGear';
 import { SPECS } from '../specs';
 import { hull, sheet, endTeeth, tailEnd, tongue, wingAt, stretch, creased, wingFixed, wingFlap, stabPoint, finPoint, finDepth, depthOf, foilAt, wing, flapHinge, outline, glassFoot, glassTop, FLAP_IN, ROOT, TIP, STAB_X, RUDDER, NOSE_Z, END_Z, P3line } from './f35aShape';
@@ -154,4 +155,9 @@ export function buildF35A(v: AirframeVisual): void {
   });
   buildGear35(v, paint);
   buildBays35(v, paint);
+  // (the door lies inside the taped panel on the left shoulder: f35aLines.ts)
+  buildGunDoor(v, paint, {
+    side: -1, plan: [[1.3, -2.93], [1.46, -2.945], [1.575, -2.84], [1.6, -2.44], [1.5, -2.385], [1.29, -2.41]], floor: 0.06, open: 104,
+    muzzle: [-1.45, 0.265, -2.56], barrels: { n: 4, ring: 0.034, r: 0.02, back: 0.16, drop: 0.012 }, foot: 1.41, inner: 0x24272a, edge: 0x2c2f32, rib: 0xa9aca8,
+  });
 }

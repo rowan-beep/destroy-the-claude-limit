@@ -3,7 +3,7 @@
 // countermeasures, damage state and pilot physiology.
 
 import * as THREE from 'three';
-import { AircraftSpec, AircraftType, getSpec, StationDef, StoreType, TANK_FUEL, LoadoutPreset, STORES, WeaponBay } from './specs';
+import { AircraftSpec, AircraftType, getSpec, StationDef, StoreType, TANK_FUEL, LoadoutPreset, STORES, WeaponBay, GUN_DOOR_CLOSE_S } from './specs';
 import { findLoadout } from './loadoutBuilder';
 import { FlightModel, FlightControls, neutralControls } from './flightModel';
 import { PilotPhysiology } from './pilot';
@@ -43,6 +43,8 @@ const BAY_OPEN_S = 0.55;
 const BAY_SIDE_OPEN_S = 0.8;
 const BAY_CLOSE_S = 0.9;
 const BAY_HOLD = 2.5;
+/** seconds the door over a gun stays up after the last round (so a second burst does not wait for it). GUESS */
+const GUN_DOOR_HOLD = 0.6;
 const _q = new THREE.Quaternion();
 
 export class Aircraft {
@@ -72,6 +74,12 @@ export class Aircraft {
   private gunAccum = 0;
   /** how far a rotary cannon's barrels have spun up (0 still .. 1 full rate) */
   private gunSpin = 0;
+  /** the door over the gun (F-35A, F-22), 0 shut .. 1 open */
+  gunDoor = 0;
+  /** seconds it is still wanted open */
+  gunDoorHold = 0;
+  /** seconds the trigger was held before the door was open: a quick tap still fires that long */
+  private gunOwed = 0;
   private roundCounter = 0;
   private cmQueue: { kind: 'flare' | 'chaff'; t: number }[] = [];
   private cmTimer = 0;
@@ -421,6 +429,7 @@ export class Aircraft {
     this.deaths++;
     this.trigger = false;
     this.gunFiring = false;
+    this.gunDoor = this.gunDoorHold = this.gunOwed = 0;
     this.fm.gunRecoil = 0;
     this.radar.lock = null;
     if (this.irst) this.irst.lock = null;
@@ -492,7 +501,23 @@ export class Aircraft {
   // -------------------------------------------------------------------------
 
   private updateGun(dt: number, sim: Sim): void {
-    const firing = this.trigger && this.selectedWeapon === 'GUN' && this.gunAmmo > 0 && !this.fm.onGround && !RULES.holdFire;
+    const wanted = this.trigger && this.selectedWeapon === 'GUN' && this.gunAmmo > 0 && !this.fm.onGround && !RULES.holdFire;
+    let firing = wanted;
+    const doorS = this.spec.gun.doorS;
+    if (doorS) {
+      if (this.selectedWeapon !== 'GUN' || this.gunAmmo <= 0 || this.fm.onGround || RULES.holdFire) this.gunOwed = 0;
+      if (wanted || this.gunOwed > 0) this.gunDoorHold = GUN_DOOR_HOLD;
+      else this.gunDoorHold = Math.max(0, this.gunDoorHold - dt);
+      if (this.gunDoor < 1) {
+        if (wanted) this.gunOwed += dt;
+        firing = false;
+      } else if (wanted) this.gunOwed = 0;
+      else if (this.gunOwed > 0) {
+        this.gunOwed -= dt;
+        firing = true;
+      }
+      this.gunDoor = this.gunDoorHold > 0 ? Math.min(1, this.gunDoor + dt / doorS) : Math.max(0, this.gunDoor - dt / GUN_DOOR_CLOSE_S);
+    }
     if (firing !== this.gunFiring) {
       this.gunFiring = firing;
       sim.events.emit('gunfire', { shooter: this, firing });
@@ -500,7 +525,8 @@ export class Aircraft {
     // a rotary cannon's barrels take a moment to spin up to full rate (and coast down once the trigger
     // is let go, so a quick second burst starts fast); a revolver cannon fires at once
     const spinUp = gunSpinUp(this.spec.gun.name);
-    this.gunSpin = firing ? Math.min(1, this.gunSpin + dt / spinUp) : Math.max(0, this.gunSpin - dt / 0.8);
+    // (behind a door they start turning as it opens)
+    this.gunSpin = firing || wanted ? Math.min(1, this.gunSpin + dt / spinUp) : Math.max(0, this.gunSpin - dt / 0.8);
     const rate = ((this.spec.gun.rpm * (this.gunRateLow ? 0.66 : 1)) / 60) * (firing ? Math.max(0.15, this.gunSpin) : 1);
     // recoil: the momentum of the rounds (plus the propellant gas) shoved
     // back through the airframe, a few percent of the engines' thrust

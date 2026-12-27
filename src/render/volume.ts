@@ -15,6 +15,9 @@ const blank = (v: number[]): THREE.DataTexture => {
 export const NO_CLOUD = blank([0, 0, 0, 0]);
 const NO_DEPTH = blank([0, 0, 0, 0]);
 
+/** how many fires (flares, motors, blasts) can light smoke, cloud and sea at once */
+export const VOL_FIRES = 6;
+
 /** shared by reference: every volumetric material holds these very objects */
 export const VOLUME = {
   volDepth: { value: NO_DEPTH as THREE.Texture },
@@ -30,12 +33,24 @@ export const VOLUME = {
   /** the clouds: light (premultiplied) and cover; and how far away they are (mean, front; km) */
   volCloud: { value: NO_CLOUD as THREE.Texture },
   volCloudDist: { value: NO_CLOUD as THREE.Texture },
+  /** what burns nearby (fireLights.ts): how many fires, where each is (from the camera, m; w: its own size squared) and its light */
+  volFireN: { value: 0 },
+  volFire: { value: Array.from({ length: VOL_FIRES }, () => new THREE.Vector4(0, 0, 0, 1)) },
+  volFireCol: { value: Array.from({ length: VOL_FIRES }, () => new THREE.Color(0, 0, 0)) },
 };
 export type VolumeUniforms = typeof VOLUME;
 export function volumeUniforms(): VolumeUniforms {
   VOLUME.volNoise.value ??= vaporNoiseTexture();
   return VOLUME;
 }
+
+/** GLSL: the fires nearby */
+export const FIRES_GLSL = /* glsl */ `
+#define VOL_FIRES ${VOL_FIRES}
+uniform int volFireN;
+uniform vec4 volFire[VOL_FIRES];
+uniform vec3 volFireCol[VOL_FIRES];
+`;
 
 /** GLSL: how far away the scene is behind this pixel, and how much of a thing at a distance the clouds hide */
 export const VOLUME_GLSL = /* glsl */ `
@@ -49,6 +64,7 @@ uniform vec3 volSunCol;
 uniform vec3 volAmbCol;
 uniform sampler2D volCloud;
 uniform sampler2D volCloudDist;
+${FIRES_GLSL}
 // a depth-buffer value as metres along the camera's axis
 float volViewZ( float d ) {
   if ( volDepthInfo.z < 0.5 ) return 1e9;
@@ -80,6 +96,22 @@ vec3 volSmokeLight( vec3 o, float tau, vec3 dir, vec3 sun ) {
   float od = tau * 0.5 * d;
   float ph = 0.52 + 0.1 * min( volHG( dot( dir, volSunDir ), 0.6 ), 5.0 );
   return volSunCol * ( exp( -od ) * ph + exp( -od * 0.22 ) * 0.3 ) + volAmbCol * ( 0.74 + 0.26 * o.y );
+}
+// The light of the fires nearby in smoke at p (m from the eye), o (as above) in a ball or column of radius r:
+// dimmed by the smoke in between, and the redder the more of it there is; brightest looking towards the fire.
+vec3 volFireLight( vec3 p, vec3 o, float r, float tau, vec3 dir ) {
+  vec3 sum = vec3( 0.0 );
+  for ( int i = 0; i < VOL_FIRES; i ++ ) {
+    if ( i >= volFireN ) break;
+    vec3 l = volFire[i].xyz - p;
+    float d2 = dot( l, l ), d = sqrt( d2 ) + 1e-3;
+    l /= d;
+    float b = dot( o, l ), s = min( sqrt( max( b * b + 1.0 - dot( o, o ), 0.0 ) ) - b, d / r ), od = tau * 0.5 * max( s, 0.0 );
+    float ph = 0.42 + 0.12 * min( volHG( dot( dir, l ), 0.6 ), 5.0 );
+    sum += volFireCol[i] / ( d2 + volFire[i].w ) * ( exp( -od * vec3( 1.0, 1.25, 1.6 ) ) * ph + exp( -od * vec3( 0.2, 0.34, 0.62 ) ) * 0.3 );
+  }
+  // (however close the fire, smoke is only ever so bright: it must not outshine it)
+  return sum / ( 1.0 + 0.45 * max( sum.r, max( sum.g, sum.b ) ) );
 }
 // noise that differs from pixel to pixel and evens out over its neighbours
 float volDither( vec2 px ) { return fract( 52.9829189 * fract( dot( px, vec2( 0.06711056, 0.00583715 ) ) ) ); }

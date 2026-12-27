@@ -9,6 +9,7 @@ import { NIGHT, keepLightsVisible } from '../../render/night';
 import { getSoftDotTexture } from '../../render/textures';
 import type { Aircraft } from '../aircraft';
 import type { WeaponBay, StoreType } from '../specs';
+import { GUN_DOOR_CLOSE_S } from '../specs';
 import { airframeMaterials, Section } from './builder';
 import type { WingStation } from './kit';
 import { storeGeometry, pylonGeometry, shoulderGeometry, storeCenterY, storeCenterX, storeRoll, onShoulder, storeRadius, PYLON_DROP } from './stores';
@@ -311,6 +312,14 @@ export interface MagicRig {
   dispose(): void;
 }
 
+/** a lamp's light on the jet round it: how far it reaches (m), and how bright. GUESS (by eye) */
+const LAMPS: Record<'red' | 'green' | 'strobe' | 'formation', readonly [number, readonly [number, number, number]]> = {
+  red: [0.85, [1.5, 0.1, 0.05]],
+  green: [0.85, [0.06, 1.2, 0.3]],
+  strobe: [5, [1.9, 1.9, 2.1]],
+  formation: [0.8, [0.35, 0.6, 0.2]],
+};
+
 export class AirframeVisual {
   /** per-frame animation and effects of an airframe that is not a jet (Santa's sleigh) */
   magic: MagicRig | null = null;
@@ -342,9 +351,11 @@ export class AirframeVisual {
   /** how fast each is swinging (nozzles with a `servo`) */
   private nozzleVel: number[] = [];
   /** weapons-bay doors (F-22): hinged panels that follow the aircraft's bay door positions */
-  bayDoors: { pivot: THREE.Object3D; axis: THREE.Vector3; bay: WeaponBay; maxDeg: number }[] = [];
+  bayDoors: { pivot: THREE.Object3D; axis: THREE.Vector3; bay: WeaponBay | 'gun'; maxDeg: number }[] = [];
   /** the dark bay interiors, shown only while their doors are open */
-  bayCavities: { mesh: THREE.Object3D; bay: WeaponBay }[] = [];
+  bayCavities: { mesh: THREE.Object3D; bay: WeaponBay | 'gun' }[] = [];
+  /** how far the gun's door is up (it follows the aircraft's, and swings even where that one jumps: replays, other players' jets) */
+  private gunDoor = 0;
   /** stores in the bays: hidden when shut, lowered on their launchers as the doors open */
   private bayStores: { id: number; g: THREE.Object3D; bay: WeaponBay; from: THREE.Vector3; to: THREE.Vector3 }[] = [];
   private firedStations = new Set<number>();
@@ -448,7 +459,7 @@ export class AirframeVisual {
   }
 
   /** A weapons-bay door: geometry built in body frame (shut), hinge line given. */
-  addBayDoor(geo: THREE.BufferGeometry, mat: THREE.Material, hinge: THREE.Vector3, axis: THREE.Vector3, bay: WeaponBay, maxDeg: number): void {
+  addBayDoor(geo: THREE.BufferGeometry, mat: THREE.Material, hinge: THREE.Vector3, axis: THREE.Vector3, bay: WeaponBay | 'gun', maxDeg: number): void {
     const pivot = new THREE.Group();
     pivot.position.copy(hinge);
     this.body.add(pivot);
@@ -461,7 +472,7 @@ export class AirframeVisual {
   }
 
   /** A weapons bay's interior (drawn over the skin, only while the bay is open). */
-  addBayCavity(geo: THREE.BufferGeometry, mat: THREE.Material, bay: WeaponBay): void {
+  addBayCavity(geo: THREE.BufferGeometry, mat: THREE.Material, bay: WeaponBay | 'gun'): void {
     const m = new THREE.Mesh(geo, mat);
     m.castShadow = false;
     m.receiveShadow = true;
@@ -512,10 +523,23 @@ export class AirframeVisual {
     this.body.add(m);
   }
 
+  /** its afterburner burns blue (the Russian engines and the J-20's) */
+  bluePlume = false;
+
+  /** The lamps that are lit now: where each is in the world, how far its light reaches (m), and its light on the skin. */
+  lamps(add: (p: THREE.Vector3, reach: number, light: readonly [number, number, number]) => void): void {
+    for (const l of this.navLights) {
+      if (!l.mesh.visible) continue;
+      l.mesh.updateWorldMatrix(true, false);
+      const [reach, light] = LAMPS[l.kind];
+      add(_mB.setFromMatrixPosition(l.mesh.matrixWorld), reach, light);
+    }
+  }
+
   /** Afterburner plumes at each nozzle. */
   buildFlames(length: number, style: 'std' | 'blue' = 'std'): void {
     // the AL-41F1S burns with a blue-violet plume; the western engines yellow-orange
-    const blue = style === 'blue';
+    const blue = (this.bluePlume = style === 'blue');
     const col = (r: number, g: number, b: number) => ({ value: new THREE.Color(r, g, b) });
     const colors = () => ({
       cHot: blue ? col(0.78, 0.88, 1.0) : col(1.0, 0.76, 0.4),
@@ -1084,6 +1108,7 @@ export class AirframeVisual {
     v.paintMat = this.paintMat;
     v.navLights = this.navLights.map((l) => ({ mesh: M(l.mesh), kind: l.kind }));
     v.insignia = this.insignia.map(M);
+    v.bluePlume = this.bluePlume;
     v.flames = this.flames.map((f) => {
       const layers = f.layers.map((l) => {
         const mesh = M(l.mesh);
@@ -1362,9 +1387,11 @@ export class AirframeVisual {
     // weapons bays: doors swing on their hinges, the interior shows, and the
     // stores come down on their launchers (eased like the hydraulics)
     if (this.bayDoors.length) {
-      const bd = ac.bayDoor;
-      for (const d of this.bayDoors) d.pivot.quaternion.setFromAxisAngle(d.axis, smoothstep(0, 1, bd[d.bay]) * d.maxDeg * DEG);
-      for (const c of this.bayCavities) c.mesh.visible = bd[c.bay] > 0.01;
+      const bd = ac.bayDoor, up = ac.spec.gun.doorS;
+      if (up) this.gunDoor += clamp(ac.gunDoor - this.gunDoor, -dt / GUN_DOOR_CLOSE_S, dt / up);
+      const at = (bay: WeaponBay | 'gun') => (bay === 'gun' ? this.gunDoor : bd[bay]);
+      for (const d of this.bayDoors) d.pivot.quaternion.setFromAxisAngle(d.axis, smoothstep(0, 1, at(d.bay)) * d.maxDeg * DEG);
+      for (const c of this.bayCavities) c.mesh.visible = at(c.bay) > 0.01;
       for (const b of this.bayStores) {
         const k = bd[b.bay];
         b.g.visible = k > 0.02 && !this.firedStations.has(b.id);
@@ -1483,8 +1510,9 @@ export class AirframeVisual {
       this.root.add(pts);
       return pts;
     };
-    this.navGlow = mk(['red', 'green', 'formation'], 1.6);
-    this.strobeGlow = mk(['strobe'], 4);
+    // (small: a lamp is a bright point. What it lights up shows round it: see lamps)
+    this.navGlow = mk(['red', 'green', 'formation'], 0.3);
+    this.strobeGlow = mk(['strobe'], 0.45);
   }
 
   /** Parts seen only while something is open (the speedbrake's strut and well, the hook's bay). */

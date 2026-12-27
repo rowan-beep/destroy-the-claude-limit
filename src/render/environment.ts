@@ -367,6 +367,7 @@ export class Environment {
     if (this.inCloud > 0) this.fog.color.lerp(new THREE.Color().setRGB(0.78, 0.8, 0.84, SRGB).multiplyScalar(1 - 0.4 * wx.gloom), this.inCloud);
 
     if (NIGHT.dark) this.goDark();
+    this.scene.environmentIntensity = this.skyGloss();
     this.sky.position.copy(camPos);
     this.sun.target.position.copy(focus);
     this.sun.position.copy(focus).addScaledVector(this.sunDir, 1500);
@@ -378,10 +379,16 @@ export class Environment {
    * left (enough for night-vision goggles to amplify); the naked eye sees
    * nothing but light sources (the night pass crushes the rest).
    */
+  /** how much of the sky paint and glass mirror (set each frame: the night can turn black, or goggles go on, in flight) */
+  private skyGloss(): number {
+    return NIGHT.dark ? (NIGHT.nvg ? 0.02 : 0.003) : 0.55;
+  }
+
   private goDark(): void {
     const flash = this.weather.flash;
     this.sun.intensity = 0;
-    this.hemi.intensity = 0.06 + flash * 2.5;
+    // (the goggles pick up this last trace of light; to the naked eye there is next to none)
+    this.hemi.intensity = (NIGHT.nvg ? 0.06 : 0.008) + flash * 2.5;
     const sky = new THREE.Color().setRGB(0.004, 0.005, 0.009, SRGB).addScalar(flash * 0.4);
     this.zenithColor.copy(sky);
     this.horizonColor.copy(sky);
@@ -424,7 +431,7 @@ export class Environment {
     const top = new THREE.Color().setRGB(...p.zenith, THREE.SRGBColorSpace).lerp(cloud.clone().multiplyScalar(0.85), grey);
     const mid = new THREE.Color().setRGB(...p.horizon, THREE.SRGBColorSpace).lerp(cloud, grey);
     const sunCol = new THREE.Color().setRGB(...p.sunColor, THREE.SRGBColorSpace).multiplyScalar(1 - 0.95 * wx.deckSolid);
-    this.scene.environmentIntensity = NIGHT.dark ? 0.02 : 0.55;
+    this.scene.environmentIntensity = this.skyGloss();
     const d = this.sunDir;
     const key = [top.getHexString(), mid.getHexString(), sunCol.getHexString(), d.x.toFixed(3), d.y.toFixed(3), d.z.toFixed(3)].join();
     if (key === this.envKey && this.envTarget) {

@@ -49,7 +49,7 @@ uniform vec3 uSun;
 uniform vec3 uShade;
 uniform vec3 uSky;
 uniform float uScatter;
-uniform float uFrame;
+uniform float uShift;        // how far this frame's samples are shifted, in steps
 uniform vec2 uCell;          // the scene's pixels in one of this picture's
 
 const float SIGMA = 0.05;    // how much of the light a metre of dense cloud takes
@@ -134,7 +134,7 @@ void main() {
   t1 = min( t1, scene );
   if ( t1 <= t0 || hi <= 0.0 ) return;
 
-  float jit = fract( volDither( gl_FragCoord.xy ) + uFrame * 0.61803399 );
+  float jit = fract( volDither( gl_FragCoord.xy ) + uShift );
   float mu = dot( dir, uSun );
   // straight through, scattered a few times, scattered many times: each reaches deeper and points less
   float ph0 = mix( 0.62, volHG( mu, 0.72 ) * 0.5 + 0.55, uScatter ), ph1 = mix( 1.0, 0.82 + volHG( mu, 0.35 ) * 0.2, uScatter );
@@ -202,6 +202,13 @@ void main() {
     vec3 amb = mix( uShade, uSky, smoothstep( 0.0, 0.9, h ) ) * ( 0.5 + 0.5 * smoothstep( 0.0, 0.5, h ) );
     amb *= 0.72 + 0.28 * ( 1.0 - d );
     vec3 L = uSun0( light ) + amb;
+    // blasts, flares and motors in it or close by light it from within
+    for ( int k = 0; k < VOL_FIRES; k ++ ) {
+      if ( k >= volFireN ) break;
+      vec3 l = volFire[k].xyz - dir * tt;
+      float d2 = dot( l, l );
+      L += volFireCol[k] * vec3( 0.75, 0.68, 0.6 ) * exp( -sqrt( d2 ) * SIGMA * 0.3 ) / ( d2 + max( volFire[k].w, ds * ds * 0.3 ) );
+    }
     float tr = exp( -SIGMA * d * ds * ( 0.75 + 0.5 * h ) ), w = T * ( 1.0 - tr );
     col += L * w;
     sumD += tt * w;
@@ -232,9 +239,6 @@ uniform float uKeep;
 void main() {
   vec4 c = textureLod( uNew, vUv, 0.0 );
   vec4 dist = textureLod( uNewDist, vUv, 0.0 );
-  gl_FragColor = c;
-  outDist = dist;
-  if ( uKeep <= 0.0 ) return;
   // what the neighbours look like: the old picture may not stray far from that
   vec4 m1 = c, m2 = c * c;
   float best = c.a > 0.02 ? dist.x : 1e9, seen = c.a > 0.02 ? 1.0 : 0.0, sum = c.a > 0.02 ? dist.x : 0.0;
@@ -248,6 +252,11 @@ void main() {
   m1 /= 9.0;
   vec4 dev = sqrt( max( m2 / 9.0 - m1 * m1, 0.0 ) ) * 1.6 + 0.006;
   float far = seen > 0.0 ? sum / seen : 40.0;
+  // nothing remembered here (a new view, or a side of the picture just come into sight): one frame alone shows
+  // its steps as ripples, so it takes the mean of its neighbours. outDist.z counts the frames that went in
+  gl_FragColor = m1;
+  outDist = vec4( dist.xy, 1.0, 1.0 );
+  if ( uKeep <= 0.0 ) return;
   vec4 q = uPrev * vec4( normalize( vDir ) * far * 1000.0, 1.0 );
   if ( q.w <= 0.0 ) return;
   vec2 uv = q.xy / q.w * 0.5 + 0.5;
@@ -257,9 +266,16 @@ void main() {
   // (a picture moved by a part of a pixel is blurred a little: fast motion keeps less of it)
   float moved = length( ( uv - vUv ) / uTexel );
   float keep = uKeep * ( 1.0 - 0.25 * smoothstep( 2.0, 40.0, moved ) );
-  gl_FragColor = mix( c, old, keep );
+  // (the first frames count alike, or the very first would show through for a quarter of a second)
+  float n = min( oldDist.z, 32.0 );
+  keep = min( keep, n / ( n + 1.0 ) );
+  // (when the view turns, the shifts of several frames no longer even out in one place, so there too the mean of the
+  // neighbours counts: from about one pixel a frame on)
+  float sharp = smoothstep( 1.0, 8.0, n ) * ( 1.0 - smoothstep( 0.1, 0.9, moved ) );
+  gl_FragColor = mix( mix( m1, c, sharp ), old, keep );
   if ( c.a > 0.02 && textureLod( uOld, uv, 0.0 ).a > 0.02 ) outDist = mix( dist, oldDist, keep * 0.8 );
   else if ( c.a <= 0.02 ) outDist = oldDist;
+  outDist.z = n + 1.0;
 }
 `;
 
@@ -329,7 +345,7 @@ export class CloudVolume {
     uShade: { value: new THREE.Color(0.5, 0.55, 0.62) },
     uSky: { value: new THREE.Color(0.6, 0.7, 0.85) },
     uScatter: { value: 1 },
-    uFrame: { value: 0 },
+    uShift: { value: 0 },
     uCell: { value: new THREE.Vector2(2, 2) },
   };
   private blend = {
@@ -355,6 +371,7 @@ export class CloudVolume {
   /** last frame's projection * view without the camera's place (that is added in double precision) */
   private lastView = new THREE.Matrix4();
   private started = false;
+  private frame = 0;
 
   constructor() {
     this.mapTex = new THREE.DataTexture(new Uint16Array(MAP_RES * MAP_RES * 4), MAP_RES, MAP_RES, THREE.RGBAFormat, THREE.HalfFloatType);
@@ -443,7 +460,8 @@ export class CloudVolume {
     u.uUnproject.value.copy(turn).multiply(rayMatrix(cam));
     const pos = u.uCam.value.setFromMatrixPosition(cam.matrixWorld);
     u.uCell.value.set(scene.width / w, scene.height / h);
-    u.uFrame.value = (u.uFrame.value + 1) % 64;
+    this.frame = (this.frame + 1) % 64;
+    u.uShift.value = stepShift(this.frame);
     const jump = pos.distanceTo(this.lastPos);
     const b = this.blend;
     b.uKeep.value = this.started && jump < 400 ? 0.87 : 0;
@@ -475,6 +493,17 @@ export class CloudVolume {
     VOLUME.volCloud.value = NO_CLOUD;
     VOLUME.volCloudDist.value = NO_CLOUD;
   }
+}
+
+/**
+ * How far frame n's samples are shifted (0..1, in steps): the bits of n in reverse, so a few frames in a row fill
+ * the step evenly, half a step apart from one to the next. (A constant stride of 0.618 was cancelled out by a view
+ * that turned by two thirds of a pixel a frame; this one only by nearly a whole, where the neighbours take over.)
+ */
+export function stepShift(n: number): number {
+  let v = 0;
+  for (let b = 0.5, k = n; k > 0; k >>= 1, b /= 2) if (k & 1) v += b;
+  return v;
 }
 
 /** from the screen (-1..1) to a ray in the camera's own axes; free of near and far, and so of how depth is stored */

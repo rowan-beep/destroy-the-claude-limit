@@ -19,6 +19,6 @@ export function trailStyle(k: number, seeker: 'ARH' | 'IR', color: THREE.Color):
   // a reduced-smoke motor leaves a thin trail that soon thins out; a classic aluminised motor a
   // thick white one that hangs (radar missiles' bigger motors leave longer trails) -- GUESS
   return seeker === 'ARH'
-    ? { width0: 0.6 + 0.5 * k, width1: 4 + 7 * k, life: 8 + 12 * k, color, alpha: 0.62 + 0.3 * k, spacing: 12 }
-    : { width0: 0.5 + 0.4 * k, width1: 3 + 5 * k, life: 6 + 9 * k, color, alpha: 0.62 + 0.3 * k, spacing: 10 };
+    ? { fadeIn: 0.03, width0: 0.35 + 0.45 * k, width1: 4 + 7 * k, life: 8 + 12 * k, color, alpha: 0.62 + 0.3 * k, spacing: 12 }
+    : { fadeIn: 0.03, width0: 0.3 + 0.35 * k, width1: 3 + 5 * k, life: 6 + 9 * k, color, alpha: 0.62 + 0.3 * k, spacing: 10 };
 }

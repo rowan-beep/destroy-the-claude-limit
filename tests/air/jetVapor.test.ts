@@ -113,3 +113,17 @@ test('a dry day shows much less than a wet one, and the cloud flickers without e
   assert.ok(most > 0.5 && least < -0.5 && turns > 30, `${least}..${most}, ${turns} turns in 10 s`);
   assert.ok(apart > 0.5, 'left and right flicker by themselves');
 });
+
+test('from below no cloud shows on the wing: a ray going up meets it only clear of the skin', async () => {
+  const { VaporCloud } = await import('../../src/render/vaporCloud');
+  const map = { data: new Float32Array(16).fill(0.4), nx: 2, nz: 2, x0: 0, z0: 0, cell: 0.5, mirror: false, y0: 0, y1: 0.4, most: 0.4 };
+  const { mapTexture } = await import('../../src/render/vaporCloud');
+  const frag = (new VaporCloud(map, mapTexture(map), 0.3, 18).mesh.material as THREE.ShaderMaterial).fragmentShader;
+  // (the shader cannot run here: read where it lets the cloud begin, for a ray that goes down and one that goes up)
+  const m = /float sill = mix\( (-?[\d.]+), (-?[\d.]+), smoothstep\( (-?[\d.]+), (-?[\d.]+), dir\.y \) \);/.exec(frag);
+  assert.ok(m, 'the cloud has a sill');
+  assert.ok(Number(m[1]) <= -0.2, 'from above it reaches into the skin, so no gap shows');
+  assert.ok(Number(m[2]) >= 0.05, 'from below it starts above the skin');
+  assert.ok(Number(m[4]) <= 0.05, 'and that holds for every ray that climbs');
+  assert.ok(/h < sill \?/.test(frag));
+});

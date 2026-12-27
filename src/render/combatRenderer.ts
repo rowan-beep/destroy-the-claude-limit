@@ -32,12 +32,21 @@ import { EjectionEffects, ejectionSamples } from './ejection';
 import { JetDeathFx, jetDeathSamples } from './jetDeath';
 import { addImpact, seaHeight } from '../world/seaWaves';
 import { xraySamples } from '../aircraft/models/xray';
+import { FIRE_COLOR, FireLights } from './fireLights';
+import { Flames } from './flames';
+import { SkinGlow } from './skinGlow';
+import { flareBurn, flareWind, gunShot, motorFlame } from './fireShapes';
+import { NIGHT } from './night';
 
 interface MissileVis {
   mesh: THREE.Mesh;
   trail: Trail | null;
   /** its motor is laying smoke */
   smoking: boolean;
+  /** seconds its motor has burned */
+  lit: number;
+  /** its flame's own pattern */
+  seed: number;
 }
 
 interface DecoyVis {
@@ -62,7 +71,9 @@ const DARK_SMOKE = srgb(0.12, 0.12, 0.13);
 const FIRE_HOT = srgb(1.0, 0.85, 0.55);
 const FIRE_ORANGE = srgb(1.0, 0.45, 0.1);
 const FIRE_RED = srgb(0.5, 0.08, 0.02);
-const FLARE_COL = srgb(1.0, 0.95, 0.8);
+const SPARK_HOT = srgb(1.0, 0.82, 0.55);
+const _dir = new THREE.Vector3();
+const _at = new THREE.Vector3();
 const DUST = srgb(0.55, 0.45, 0.38);
 
 export class CombatRenderer {
@@ -88,9 +99,13 @@ export class CombatRenderer {
 
   /** graphics tier (sets how finely the vapour is ray-marched) */
   vaporQuality: 'low' | 'medium' | 'high' = 'high';
-  private flash: THREE.PointLight;
-  private flashT = 0;
-  private flashDecay = 14;
+  /** what burns lights up what is round it */
+  readonly lights: FireLights;
+  private flames = new Flames();
+  private skin = new SkinGlow();
+  /** ground guns that fired since the last frame */
+  private muzzles: { p: THREE.Vector3; dir: THREE.Vector3; size: number }[] = [];
+
   private death: JetDeathFx;
   private time = 0;
   /** hot exhaust columns this frame (for the heat haze) */
@@ -111,6 +126,8 @@ export class CombatRenderer {
     this.smoke = new ParticleSystem(9000, null, false, 14);
     this.fire = new ParticleSystem(6000, getSoftDotTexture(), true, 16);
     scene.add(this.smoke.mesh, this.fire.mesh, this.trails.mesh, this.ropes.mesh);
+    scene.add(this.flames.mesh, this.skin.mesh);
+    this.lights = new FireLights(scene);
     this.eject = new EjectionEffects(scene, this.smoke, this.fire, this.trails);
 
     const MAXT = 3000;
@@ -131,19 +148,13 @@ export class CombatRenderer {
     this.tracerMesh.renderOrder = 17;
     scene.add(this.tracerMesh);
 
-    this.flash = new THREE.PointLight(0xffaa55, 0, 1500, 1.6);
-    scene.add(this.flash);
     this.death = new JetDeathFx(
       scene,
       this.fire,
       this.smoke,
       (pos, size, life) => this.addFire(pos, size, life),
-      (pos, intensity, dur) => {
-        this.flash.position.copy(pos);
-        this.flash.intensity = Math.max(this.flash.intensity, intensity);
-        this.flashT = Math.max(this.flashT, dur);
-        this.flashDecay = 4 / dur;
-      },
+      // (a jet's fuel going up: 1.2e7 lights things a hundred metres off as the sun does, for an instant)
+      (pos, intensity, dur) => this.lights.flash(pos, intensity * 0.0035, 14, dur * 3.6),
       (x, z) => terrainHeight(x, z),
     );
 
@@ -170,7 +181,10 @@ export class CombatRenderer {
     for (const m of [...this.missileVis.keys()]) this.removeMissile(m);
     this.eject.clear();
     this.death.clear();
-    this.scene.remove(this.smoke.mesh, this.fire.mesh, this.trails.mesh, this.tracerMesh, this.flash);
+    this.scene.remove(this.smoke.mesh, this.fire.mesh, this.trails.mesh, this.tracerMesh, this.flames.mesh, this.skin.mesh);
+    this.lights.clear();
+    this.flames.dispose();
+    this.skin.dispose();
   }
 
   /** Show or hide everything this renderer draws (the replay borrows the scene). */
@@ -181,6 +195,9 @@ export class CombatRenderer {
     this.fire.mesh.visible = v;
     this.trails.mesh.visible = v;
     this.tracerMesh.visible = v;
+    this.flames.mesh.visible = v;
+    this.skin.mesh.visible = v;
+    if (!v) this.lights.clear();
     this.ropes.mesh.visible = v;
     if (!v) for (const vf of this.vapors.values()) vf.setHidden(true);
     this.eject.setVisible(v);
@@ -197,6 +214,8 @@ export class CombatRenderer {
     this.fire.clear();
     this.trails.clear();
     this.burns.length = 0;
+    this.muzzles.length = 0;
+    this.lights.clear();
     this.contrails.clear();
     this.ropes.clear();
     for (const vf of this.vapors.values()) vf.dispose();
@@ -242,9 +261,7 @@ export class CombatRenderer {
     mesh.castShadow = true;
     this.scene.add(mesh);
     // (its smoke starts at motor ignition: see missileSmoke)
-    this.missileVis.set(m, { mesh, trail: null, smoking: false });
-    // rail launch flash
-    this.fire.spawn({ x: m.pos.x, y: m.pos.y, z: m.pos.z, life: 0.25, size0: 3, size1: 8, c0: FIRE_HOT, c1: FIRE_ORANGE, a0: 1, a1: 0 });
+    this.missileVis.set(m, { mesh, trail: null, smoking: false, lit: 0, seed: Math.random() });
   }
 
   /**
@@ -266,7 +283,7 @@ export class CombatRenderer {
 
   private onDecoy(d: Decoy): void {
     if (d.kind === 'flare') {
-      const trail = this.trails.create({ width0: 0.4, width1: 3.5, life: 5, color: WHITE_SMOKE, alpha: 0.5, spacing: 5 });
+      const trail = this.trails.create({ width0: 0.35, width1: 3.8, life: 6.5, color: WHITE_SMOKE, alpha: 0.62, spacing: 3, fadeIn: 0.05 });
       this.decoyVis.set(d, { trail });
     } else {
       // chaff: a glittering cloud
@@ -347,10 +364,7 @@ export class CombatRenderer {
         this.smoke.spawn({ x: pos.x + randGauss() * 6, y: 1, z: pos.z + randGauss() * 6, vx: randGauss() * 10, vy: rand(20, 60), vz: randGauss() * 10, life: rand(2, 4), size0: 4, size1: 16, c0: WHITE_SMOKE, a0: 0.8, a1: 0, gravity: -9.8, drag: 0.4 });
       }
     }
-    this.flash.position.copy(pos);
-    this.flash.intensity = 4e6 * s;
-    this.flashT = 0.25;
-    this.flashDecay = 14;
+    this.lights.flash(pos, 2.5e4 * s, 10 * s, 1.1);
     this.onExplosion?.(pos, s);
   }
 
@@ -370,9 +384,15 @@ export class CombatRenderer {
     }
   }
 
-  /** A gun muzzle flash (ground guns). */
-  muzzleFlash(pos: THREE.Vector3, size = 1): void {
-    this.fire.spawn({ x: pos.x, y: pos.y, z: pos.z, life: 0.06, size0: 1.6 * size, size1: 2.4 * size, c0: FIRE_HOT, c1: FIRE_ORANGE, a0: 1, a1: 0 });
+  /** A gun muzzle flash (ground guns): the muzzle, and which way the barrel points. */
+  muzzleFlash(pos: THREE.Vector3, dir: THREE.Vector3, size = 1): void {
+    if (this.muzzles.length < 40) this.muzzles.push({ p: pos.clone(), dir: dir.clone(), size });
+  }
+
+  /** the lamps of a jet close by on its own skin, in the dark */
+  private lamps(v: AirframeVisual, dist: number): void {
+    if (!NIGHT.dark || dist > 400) return;
+    v.lamps((p, reach, c) => this.skin.add(p, reach, c[0], c[1], c[2]));
   }
 
   /** Dust thrown up around a ground blast. */
@@ -466,8 +486,12 @@ export class CombatRenderer {
     this.haze.length = 0;
     sampleVaporLight(this.scene, this.vaporLight, this.sim.sunDir);
     this.vaporLight.humidity = this.sim.humidity;
+    this.lights.begin();
+    this.flames.begin(cam);
+    this.skin.begin(cam);
     for (const [a, v] of this.aircraftVis) {
       v.update(dt);
+      if (v.root.visible && !v.wreck) this.lamps(v, a.fm.pos.distanceTo(cam));
       if (!v.wreck && v.root.visible) v.hazeSources(this.haze);
       v.updateLod(v.root.position.distanceTo(cam), tanHalf);
       if (a.fm.crashed) {
@@ -491,22 +515,20 @@ export class CombatRenderer {
       const sus = !m.boosting;
       const phase: MotorPhase = sus ? (m.spec.sustain?.ramjet ? 'ramjet' : 'sustain') : 'boost';
       const k = m.motorOn ? smokeDensity(m.spec.smoke, phase) : 0;
-      const back = vl > 1 ? m.vel.clone().multiplyScalar(-m.spec.length * 0.55 / vl) : new THREE.Vector3();
+      // (the nozzle: the rear end of its model)
+      const geo = mv.mesh.geometry;
+      if (!geo.boundingBox) geo.computeBoundingBox();
+      const back = vl > 1 ? m.vel.clone().multiplyScalar((0.03 - geo.boundingBox!.max.z) / vl) : new THREE.Vector3();
       _nozzle.copy(m.pos).add(back);
       if (m.motorOn) {
-        // motor plume (a ramjet sustainer burns on with a small clean flame; a rocket sustainer smaller)
-        const fl = sus ? 0.55 : 1;
-        // (one long flame that flies along with the nozzle, thinner and redder toward its end)
-        const s = vl > 1 ? 1 / vl : 0;
-        for (let i = 0; i < 11; i++) {
-          // (back by the way it still goes this frame, before it is drawn)
-          const b = (0.5 + i * 0.42) * fl + vl * dt, w = 1 - i * 0.065;
-          this.fire.spawn({
-            x: _nozzle.x - m.vel.x * s * b, y: _nozzle.y - m.vel.y * s * b, z: _nozzle.z - m.vel.z * s * b,
-            vx: m.vel.x, vy: m.vel.y, vz: m.vel.z, drag: 0,
-            life: Math.max(0.03, dt * 1.6), size0: 1.7 * fl * w, size1: 1.3 * fl * w, c0: i < 5 ? FIRE_HOT : FIRE_ORANGE, c1: FIRE_ORANGE, a0: 0.45 * w, a1: 0.2 * w,
-          });
-        }
+        // its flame, and the light of it on the jet that fired it, on the ground and in its own smoke
+        const f = motorFlame(m.spec.smoke, m.spec.diameter, phase, mv.lit, m.pos.y);
+        mv.lit += dt;
+        _dir.copy(m.vel).multiplyScalar(vl > 1 ? -1 / vl : 0);
+        const flick = 0.92 + 0.08 * Math.sin(this.time * 47 + m.spec.length * 9);
+        this.flames.add('motor', _nozzle, _dir, f.len, f.r, f.heat, mv.seed, this.time * f.stream, f.clean);
+        _at.copy(_nozzle).addScaledVector(_dir, f.len * 0.3);
+        this.lights.add(_at.x, _at.y, _at.z, FIRE_COLOR.motor, f.power * flick, f.r * 1.5);
       }
       if (k > 0) this.missileSmoke(m, mv, k);
       else if (mv.smoking) {
@@ -522,9 +544,20 @@ export class CombatRenderer {
     for (const d of this.sim.cms.decoys) {
       const dv = this.decoyVis.get(d);
       if (d.kind === 'flare') {
-        const k = Math.max(0, 1 - d.age / d.life);
-        this.fire.spawn({ x: d.pos.x, y: d.pos.y, z: d.pos.z, life: 0.06, size0: 4 * k + 1, size1: 3 * k + 1, c0: FLARE_COL, c1: FIRE_ORANGE, a0: 1, a1: 0.5 });
-        dv?.trail?.add(d.pos, this.time);
+        const k = flareBurn(d.age, d.life, d.id), wind = flareWind(d.vel, _dir), far = d.pos.distanceToSquared(cam);
+        this.flames.add('flare', d.pos, _dir, wind.len, wind.r, k, (d.id * 0.618) % 1, this.time * 2.6);
+        this.lights.add(d.pos.x, d.pos.y, d.pos.z, FIRE_COLOR.flare, 18 * k, 0.5);
+        // burning drops fall off it
+        if (dt > 0 && far < 2.5e6 && Math.random() < dt * 26 * k) {
+          this.fire.spawn({
+            x: d.pos.x, y: d.pos.y, z: d.pos.z, vx: d.vel.x * 0.75 + randGauss() * 3.5, vy: d.vel.y * 0.75 + randGauss() * 3.5, vz: d.vel.z * 0.75 + randGauss() * 3.5,
+            life: rand(0.25, 0.8), size0: rand(0.1, 0.2), size1: 0.05, c0: SPARK_HOT, c1: FIRE_ORANGE, a0: 1, a1: 0.3, drag: 2.4, gravity: -9.8,
+          });
+        }
+        // (the lump tumbles as it burns, so its smoke is crinkled, not drawn with a ruler)
+        const w = this.time * 17 + d.id * 2.4;
+        _at.set(Math.sin(w) + 0.6 * Math.sin(w * 2.3), Math.cos(w * 1.2) + 0.6 * Math.sin(w * 1.9 + 1), Math.sin(w * 0.9 + 2)).multiplyScalar(0.17 * Math.min(1, d.age * 5));
+        dv?.trail?.add(_at.add(d.pos), this.time);
       }
     }
     for (const [d, dv] of this.decoyVis) {
@@ -544,6 +577,7 @@ export class CombatRenderer {
       }
       const k = 1 - b.t / b.life;
       const z = b.size;
+      this.lights.add(b.pos.x, b.pos.y + 3 * z, b.pos.z, FIRE_COLOR.fuel, 45 * z * z * k * (0.85 + 0.15 * Math.sin(this.time * 13 + b.pos.x) * Math.sin(this.time * 7.7)), 3 * z);
       // far off (3 km+) the flames are a few pixels: fewer of them, the smoke column is what shows
       const far = b.pos.distanceToSquared(cam) > 9e6;
       if (Math.random() < (far ? 0.2 : 0.6)) this.fire.spawn({ x: b.pos.x + randGauss() * 3 * z, y: b.pos.y, z: b.pos.z + randGauss() * 3 * z, vy: rand(3, 8) * Math.sqrt(z), life: rand(0.5, 1.2), size0: (5 * k + 1) * z, size1: 3 * z, c0: FIRE_HOT, c1: FIRE_RED, a0: 0.9 * k, a1: 0 });
@@ -558,11 +592,14 @@ export class CombatRenderer {
     this.fire.update(dt, cam);
     this.trails.update(this.time, cam);
 
-    if (this.flashT > 0) {
-      this.flashT -= dt;
-      this.flash.intensity *= Math.exp(-dt * this.flashDecay);
-      if (this.flashT <= 0) this.flash.intensity = 0;
+    for (const m of this.muzzles) {
+      this.flames.add('gun', m.p, m.dir, 1.7 * m.size * rand(0.75, 1.2), 0.3 * m.size, rand(0.8, 1.1), Math.random(), 0);
+      this.lights.add(m.p.x + m.dir.x, m.p.y + m.dir.y + 0.4, m.p.z + m.dir.z, FIRE_COLOR.gun, 5 * m.size, 0.6);
     }
+    this.muzzles.length = 0;
+    this.flames.finish();
+    this.skin.finish();
+    this.lights.finish(dt, cam, this.playerAircraft?.fm.pos ?? null);
   }
 
   /** the vapour on the wings and tail in a hard pull, the vortex threads, and the cone near Mach 1 (low, damp air) */
@@ -616,8 +653,17 @@ export class CombatRenderer {
     // damage smoke / fire
     const burning = a.damage.fire > 0 || !a.alive;
     const hurt = a.damage.frac('engineL') < 0.6 || a.damage.frac('engineR') < 0.6 || a.damage.integrity < 0.55;
+    // the afterburner's light on the tail, on the wingman and in the smoke it flies through
+    const ab = fm.afterburner;
+    if (ab > 0.05 && a.alive && v.nozzles.length) {
+      const n = v.nozzles[0];
+      tmp.set(0, n.pos.y, n.pos.z + 2.6).applyQuaternion(q).add(fm.pos);
+      this.lights.add(tmp.x, tmp.y, tmp.z, v.bluePlume ? FIRE_COLOR.burnerBlue : FIRE_COLOR.burner, 2.2 * ab * v.nozzles.length * (0.95 + 0.05 * Math.sin(this.time * 61)), 1.2);
+    }
+
     if (burning || hurt) {
       tmp.set(0, 0, a.spec.length * 0.45).applyQuaternion(q).add(fm.pos);
+      if (burning) this.lights.add(tmp.x, tmp.y + 1.5, tmp.z, FIRE_COLOR.fuel, 28 * (0.8 + 0.2 * Math.sin(this.time * 17) * Math.sin(this.time * 9.3)), 2);
       if (burning && Math.random() < 0.9) {
         this.fire.spawn({ x: tmp.x, y: tmp.y, z: tmp.z, vx: fm.vel.x * 0.3, vy: fm.vel.y * 0.3, vz: fm.vel.z * 0.3, life: rand(0.25, 0.5), size0: 4, size1: 7, c0: FIRE_HOT, c1: FIRE_RED, a0: 1, a1: 0, drag: 3 });
       }
@@ -628,9 +674,18 @@ export class CombatRenderer {
 
     // gun: muzzle flash
     if (a.gunFiring) {
-      const g = a.spec.gun.port;
-      tmp.set(g[0], g[1], g[2] - 0.5).applyQuaternion(q).add(fm.pos);
-      this.fire.spawn({ x: tmp.x, y: tmp.y, z: tmp.z, vx: fm.vel.x, vy: fm.vel.y, vz: fm.vel.z, life: 0.04, size0: 1.6, size1: 0.8, c0: FIRE_HOT, a0: 1, a1: 0 });
+      const g = a.spec.gun.port, cal = a.spec.gun.caliberMm / 20;
+      const s = gunShot(this.time, a.spec.gun.rpm);
+
+      tmp.set(g[0], g[1], g[2]).applyQuaternion(q).add(fm.pos);
+      _dir.set(0, 0, -1).applyQuaternion(q);
+      if (s.k > 0) {
+        this.flames.add('gun', tmp, _dir, 1.7 * Math.sqrt(cal) * s.long, 0.3 * Math.sqrt(cal), s.k, s.seed, 0);
+        // (the light stands a little off the skin, or it would only reach the rim of the port)
+        const out = Math.sign(g[0]) * 0.45;
+        tmp.set(g[0] + out, g[1] + (out ? 0.15 : 0.4), g[2] - 0.6 * cal).applyQuaternion(q).add(fm.pos);
+        this.lights.add(tmp.x, tmp.y, tmp.z, FIRE_COLOR.gun, 1.2 * cal * s.k, 0.45);
+      }
     }
     // gun: puffs of smoke from the gun port, one every GUN_SMOKE_INTERVAL of firing, each gone in GUN_SMOKE_LIFE
     if (a.gunFiring && a.alive && a.spec.gun.rounds > 0 && dt > 0) {

@@ -152,3 +152,12 @@ test('rays go where the camera looks, whatever way depth is stored', () => {
   const back = new THREE.Vector3(v.x, v.y, v.z).multiplyScalar(500).applyMatrix4(cam.projectionMatrix);
   assert.ok(Math.abs(back.x - 0.4) < 1e-6 && Math.abs(back.y + 0.7) < 1e-6);
 });
+
+test('the samples of a few frames in a row fill the step evenly, so no ripples stay in the clouds', async () => {
+  const { stepShift } = await import('../../src/render/cloudVolume');
+  for (const n of [4, 8, 16]) for (let from = 0; from + n <= 64; from += n) {
+    const s = Array.from({ length: n }, (_, i) => stepShift(from + i)).sort((a, b) => a - b);
+    assert.ok(s[0] >= 0 && s[n - 1] < 1);
+    for (let i = 0; i < n; i++) assert.ok(Math.abs((s[(i + 1) % n] - s[i] + 1) % 1 - 1 / n) < 1e-9, `${n} frames from ${from}`);
+  }
+});

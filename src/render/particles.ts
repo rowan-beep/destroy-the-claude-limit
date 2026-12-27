@@ -13,11 +13,13 @@ attribute vec4 iColor;   // rgb, alpha
 attribute vec3 iSizeRot; // size, rotation
 varying vec2 vUv;
 varying vec4 vColor;
+varying vec3 vBall; // its own pattern, how far it has turned, how much it is a ball of fire (and no spark)
 #include <common>
 #include <fog_pars_vertex>
 #include <logdepthbuf_pars_vertex>
 void main() {
   vUv = uv;
+  vBall = vec3( iSizeRot.z, iSizeRot.y, smoothstep( 1.5, 5.0, iSizeRot.x ) );
   vColor = iColor;
   vec4 mvPosition = modelViewMatrix * vec4( iPos, 1.0 );
   float c = cos( iSizeRot.y ), s = sin( iSizeRot.y );
@@ -31,18 +33,32 @@ void main() {
 
 const FRAG = /* glsl */ `
 uniform sampler2D map;
+uniform highp sampler3D volNoise;
 varying vec2 vUv;
 varying vec4 vColor;
+varying vec3 vBall;
 #include <common>
 #include <fog_pars_fragment>
 #include <logdepthbuf_pars_fragment>
 void main() {
   #include <logdepthbuf_fragment>
   vec4 t = texture2D( map, vUv );
+  vec3 col = vColor.rgb * t.rgb;
+  float hot = 0.0;
+  if ( vBall.z > 0.0 ) {
+    // a ball of fire is not a round glow: it billows, white-yellow in its folds and dark orange between them
+    vec2 q = vUv - 0.5;
+    vec4 n = textureLod( volNoise, vec3( q * 0.42 + vBall.x * vec2( 7.3, 3.1 ), vBall.x * 5.7 + vBall.y * 0.05 ), 0.0 );
+    float f = textureLod( volNoise, vec3( q * 1.15 + n.gb * 0.12, vBall.x * 2.9 + vBall.y * 0.08 ), 0.0 ).g;
+    float b = clamp( ( 1.0 - length( q ) * 2.35 + ( n.r - 0.55 ) * 1.5 - ( 1.0 - f ) * 0.5 ) * 1.9, 0.0, 1.0 ) * smoothstep( 0.5, 0.42, length( q ) );
+    t.a = mix( t.a, b, vBall.z );
+    col *= mix( vec3( 1.0 ), mix( vec3( 0.75, 0.42, 0.22 ), vec3( 1.25, 1.12, 0.9 ), smoothstep( 0.15, 0.95, b * ( 0.45 + 0.75 * f ) ) ), vBall.z );
+    hot = smoothstep( 0.12, 0.6, vColor.g ) * vBall.z;
+    col *= 1.0 + 1.9 * hot * b;
+  }
   float a = t.a * vColor.a;
   if ( a < 0.004 ) discard;
-  vec3 col = vColor.rgb * t.rgb;
-  gl_FragColor = vec4( col * a, 1.0 );
+  gl_FragColor = vec4( col * a, min( a * ( 1.3 - 0.85 * hot ), 0.92 ) * vBall.z );
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
   #include <fog_fragment>
@@ -116,7 +132,9 @@ void main() {
     float d = clamp( ( 0.9 - length( o ) * 1.15 + ( n.g * 0.6 + n.r * 0.4 - 0.55 ) * 0.95 - ( 1.0 - f ) * 0.42 ) * 3.2, 0.0, 1.0 ) * smoothstep( 1.0, 0.86, length( o ) );
     if ( d <= 0.0 ) continue;
     float tr = exp( -tau * d * dt / r );
-    col += volSmokeLight( o, tau * ( 0.4 + d ), dir, volSunDir ) * T * ( 1.0 - tr );
+    vec3 light = volSmokeLight( o, tau * ( 0.4 + d ), dir, volSunDir );
+    if ( volFireN > 0 ) light += volFireLight( o * r + vBall.xyz, o, r, tau * ( 0.4 + d ), dir );
+    col += light * T * ( 1.0 - tr );
     T *= tr;
   }
   float a = 1.0 - T;
@@ -219,9 +237,16 @@ export class ParticleSystem {
           vertexShader: VERT,
           fragmentShader: FRAG,
           uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { map: { value: null } }]),
+          // (the noise is shared, not copied: see below)
           transparent: true,
           depthWrite: false,
-          blending: THREE.AdditiveBlending,
+          // light on light adds up, but a ball of burning fuel also hides what is behind it (alpha says how much):
+          // only added to a blue sky, orange fire turns pink
+          blending: THREE.CustomBlending,
+          blendSrc: THREE.OneFactor,
+          blendDst: THREE.OneMinusSrcAlphaFactor,
+          blendSrcAlpha: THREE.ZeroFactor,
+          blendDstAlpha: THREE.OneFactor,
           fog: true,
         })
       : new THREE.ShaderMaterial({
@@ -241,7 +266,10 @@ export class ParticleSystem {
           blendSrcAlpha: THREE.OneFactor,
           blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
         });
-    if (additive) mat.uniforms.map.value = texture;
+    if (additive) {
+      mat.uniforms.map.value = texture;
+      mat.uniforms.volNoise = volumeUniforms().volNoise;
+    }
     this.body = new THREE.Mesh(this.geo, mat);
     this.body.frustumCulled = false;
     this.mesh = additive ? this.body : smokeLayer(this.body, () => this.count);
@@ -271,7 +299,7 @@ export class ParticleSystem {
   }
 
   spawn(p: ParticleSpawn): void {
-    if (this.smoky) startVaporNoise();
+    if (this.smoky || p.size1 > 1.5) startVaporNoise();
     let i: number;
     if (this.count < this.max) i = this.count++;
     else {

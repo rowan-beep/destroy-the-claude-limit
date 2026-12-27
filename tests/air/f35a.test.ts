@@ -87,7 +87,7 @@ test('F-35A: the model is the real size, one round nozzle, two bays of two doors
   near(size.z, spec.length, 0.06, 'model length');
   near(size.x, spec.span, 0.06, 'model span');
   assert.equal(v.nozzles.length, 1);
-  assert.equal(v.bayDoors.length, 4);
+  assert.equal(v.bayDoors.filter((d) => d.bay !== 'gun').length, 4);
   for (const bay of ['left', 'right']) assert.equal(v.bayDoors.filter((d) => d.bay === bay).length, 2, `${bay} bay doors`);
   assert.equal(COCKPIT_LAYOUTS.F35A.hud.style, 'hmd');
   assert.ok(v.canopy, 'canopy');

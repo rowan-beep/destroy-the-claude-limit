@@ -45,7 +45,12 @@ export interface GunSpec {
   dispersionMil: number;
   /** gun port position in body frame (x right, y up, z forward negative) */
   port: [number, number, number];
+  /** seconds the door over the gun takes to open: no round leaves before it is open (left out: no door) */
+  doorS?: number;
 }
+
+/** seconds the door over a gun takes to shut (GUESS) */
+export const GUN_DOOR_CLOSE_S = 0.35;
 
 export interface StationDef {
   id: number;
@@ -1002,7 +1007,9 @@ const F22: AircraftSpec = {
     muzzleVelocity: 1050,
     damage: 7,
     dispersionMil: 4.5,
-    port: [1.35, 0.35, -2.05],
+    // under its door beside the right wing's root (the muzzle is just below the skin, the fire stands on it)
+    port: [1.53, 0.32, -1.15],
+    doorS: 0.2, // GUESS (on film: open within a frame or three)
   },
   stations: [
     { id: 1, label: 'L SIDE BAY', pos: [-1.2, -0.3, -0.45], allowed: [AIM9], mount: 'internal', bay: 'left', bayOut: [-2.0, -0.62, -0.45] },
@@ -1118,7 +1125,7 @@ const MIG31: AircraftSpec = {
     damage: 14,
     dispersionMil: 6,
     // in a fairing under the right intake trunk, just ahead of the right main gear
-    port: [1.55, -1.08, -0.7],
+    port: [1.9, -1.0, -1.02],
   },
   stations: [
     { id: 1, label: 'LW OB', pos: [-5.05, -0.5, 2.85], allowed: [R74], mount: 'pylon' },
@@ -1559,7 +1566,7 @@ const SU57: AircraftSpec = {
     muzzleVelocity: 860,
     damage: 19,
     dispersionMil: 4,
-    port: [0.98, 0.12, -3.3],
+    port: [1.17, 0.22, -3.5],
   },
   stations: [
     { id: 1, label: 'LW OB', pos: [-5.1, -0.36, 3.1], allowed: [R74, R77], mount: 'pylon', hang: -0.32, attach: -0.1 },
@@ -1683,7 +1690,8 @@ const GRIPEN: AircraftSpec = {
     muzzleVelocity: 1025,
     damage: 17,
     dispersionMil: 3.5,
-    port: [-0.55, -0.42, -1.6],
+    // the barrel's end under the left side, below the intake (its mouth is above and behind)
+    port: [-0.5, -0.55, -1.92],
   },
   stations: [
     { id: 1, label: 'LWT', pos: [-4.3, -0.57, 3.5], allowed: [IRIS], mount: 'rail' },
@@ -2002,7 +2010,8 @@ const F35A: AircraftSpec = {
     muzzleVelocity: 1036,
     damage: 12,
     dispersionMil: 4,
-    port: [-1.48, 0.37, -2.48],
+    port: [-1.45, 0.3, -2.58],
+    doorS: 0.25, // GUESS (on film: under 0.3 s)
   },
   stations: [
     // (the wing stations: 121 and 167.5 inches from the middle in the programme office's stores drawing, where the covers sit under the

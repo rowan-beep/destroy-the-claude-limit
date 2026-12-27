@@ -8,6 +8,8 @@ import type { Environment } from './environment';
 import type { Cockpit } from '../aircraft/models/cockpit';
 import type { Aircraft } from '../aircraft/aircraft';
 import { loadSettings } from '../core/settings';
+import { cockpitFire, FIRE_DECAY } from './fireLights';
+import { NIGHT } from './night';
 import { DasMirror, dasMask } from './dasView';
 import { REVERSED_Z } from './renderer';
 
@@ -44,6 +46,8 @@ function sunGlare(): THREE.Mesh {
   return m;
 }
 
+const _up = new THREE.Vector3();
+
 export class CockpitView {
   readonly scene = new THREE.Scene();
   readonly camera = new THREE.PerspectiveCamera(70, 1, 0.02, 40);
@@ -58,11 +62,14 @@ export class CockpitView {
   private glareAmt = 0;
   /** panel floodlights, warm, for dawn, dusk and night */
   private flood = new THREE.PointLight(0xffd9b0, 0, 1.6, 2);
+  /** the strongest fire outside: a flare, a missile leaving, the gun, a blast (its light flickers over panel and canopy frame) */
+  private fire = new THREE.PointLight(0xffffff, 0, 0, FIRE_DECAY);
   /** the F-35A's see-through view: the mask (made on first use) and the jet's outside model drawn in this pass */
   private dasMaskMesh: THREE.Mesh | null = null;
   private dasMirror: DasMirror | null = null;
 
   constructor() {
+    this.scene.add(this.fire); // (first, before the floodlight: see tameFireLight)
     this.scene.add(this.anchor);
     this.scene.add(this.glare);
     this.anchor.add(this.flood);
@@ -162,8 +169,10 @@ export class CockpitView {
     this.scene.environment = worldScene.environment;
     this.scene.environmentIntensity = worldScene.environmentIntensity * 1.05;
     // low sun: the panel floodlights come on
-    const dark = Math.min(1, Math.max(0, (0.22 - env.sunDir.y) / 0.3));
+    const dark = NIGHT.dark ? 1 : Math.min(1, Math.max(0, (0.22 - env.sunDir.y) / 0.3));
     this.flood.intensity = dark * 0.5;
+    cockpitFire(worldScene, ac.fm.pos, _up.set(0, 1, 0).applyQuaternion(ac.fm.quat), this.fire);
+    this.fire.position.sub(mainCam.position);
     // sun glare, blocked by the frames (and fading out below the horizon / behind terrain)
     const up = Math.min(1, Math.max(0, (env.sunDir.y + 0.02) / 0.08));
     const target = up * this.sunVisible;

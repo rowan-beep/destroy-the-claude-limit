@@ -109,7 +109,10 @@ export const NightShader = {
       } else if ( dark > 0.5 ) {
         // the naked eye in a moonless night: only light sources show
         // (the lit scene is near black already; anything brighter than that is a light)
-        c.rgb = c.rgb * 0.03 + max( c.rgb - 0.22, 0.0 ) * 1.3;
+        // (by its brightest colour: cut one by one, a warm glow would end in a yellow and then a red ring;
+        // and it comes in softly, or a light's edge on what it lights would look cut out)
+        float top = max( c.r, max( c.g, c.b ) ), lit = max( top - 0.022, 0.0 );
+        c.rgb *= 0.03 + 1.1 * lit * lit / ( ( lit + 0.07 ) * max( top, 0.001 ) );
       }
       gl_FragColor = c;
     }
