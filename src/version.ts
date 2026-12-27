@@ -39,6 +39,17 @@ const note = (h: string, ...d: string[]): Note => ({ h, d });
 
 export const RELEASES: Release[] = [
   {
+    version: '7.38.0',
+    date: '2026-12-27',
+    air: {
+      title: 'Vapor for every jet',
+      notes: [
+        improved('Vapor for every jet', 'Pull hard and each jet wraps itself in its own 3-D cloud: sheets on the F-15EX, rolls off the F/A-18E, torn plumes on the Rafale, a sheer dome over the Su-57. It flickers with the air, and shows most on cloudy and wet days.'),
+        improved('Vortex trails', 'Wingtips, strakes and canards now leave round, twisting threads of cloud behind them.'),
+      ],
+    },
+  },
+  {
     version: '7.37.0',
     date: '2026-12-27',
     air: {

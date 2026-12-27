@@ -4,7 +4,8 @@
 
 import type { HazeSource } from './heatHaze';
 import * as THREE from 'three';
-import { VaporFx, prepareVaporFit, vaporSamples, wingFit } from './vapor';
+import { VaporFx, prepareVaporFit, vaporSamples } from './vapor';
+import { VAPOR_PROFILES } from './vaporProfiles';
 import { VortexRopes } from './vaporRopes';
 import { newVaporLight, sampleVaporLight } from './vaporLight';
 import { startVaporNoise } from './vaporNoise';
@@ -474,10 +475,10 @@ export class CombatRenderer {
         continue;
       }
       this.aircraftEffects(a, v, dt);
-      this.vapor(a, v, dt, camera);
+      this.vapor(a, v, dt);
     }
     // the vortex threads, after every jet has laid its newest point this frame
-    this.ropes.update(this.time, pc, this.vaporLight, (typeof window !== 'undefined' ? window.innerHeight * (window.devicePixelRatio || 1) : 1080) || 1080);
+    this.ropes.update(this.time, pc.position);
 
     // missiles
 
@@ -565,25 +566,25 @@ export class CombatRenderer {
   }
 
   /** the vapour on the wings and tail in a hard pull, the vortex threads, and the cone near Mach 1 (low, damp air) */
-  private vapor(a: Aircraft, v: AirframeVisual, dt: number, camera: THREE.Camera): void {
+  private vapor(a: Aircraft, v: AirframeVisual, dt: number): void {
     // (Santa's sleigh flies on magic: no wings to wet; its own sparkle trail instead, see santaSleigh.ts)
     if (a.type === 'SLEIGH') return;
     const fm = a.fm;
     let vf = this.vapors.get(a);
     if (!vf) {
       // (the noise it is made of takes a moment to build: start it as a jet starts to pull)
-      if (fm.nz > 2.2 || fm.mach > 0.85 || fm.alpha > 0.15) startVaporNoise();
+      if (fm.nz > 1.7 || fm.mach > 0.85 || fm.alpha > 0.15) startVaporNoise();
       // (only made once a jet gets anywhere near: most never do)
-      const near = fm.mach > 0.9 || fm.nz > 3.6 || fm.alpha > 0.22;
+      const near = fm.mach > 0.9 || fm.nz > VAPOR_PROFILES[a.type].g[0] || fm.alpha > 0.22;
       // (the barrier's cloud also shows high up, as a thinner veil, so the limit is the ceiling of where it forms)
       if (!near || fm.onGround || fm.pos.y > 14500) return;
       // (the vapour is fitted to the jet's own airframe, once per model: see prepareVaporFit in addAircraft)
-      vf = new VaporFx(a, v, this.ropes, wingFit(a, v), this.vaporQuality);
+      vf = new VaporFx(a, v, this.ropes, this.vaporQuality);
       this.vapors.set(a, vf);
       this.scene.add(vf.group);
     }
     vf.setHidden(!v.root.visible || v.wreck);
-    vf.update(dt, camera, this.vaporLight, this.time);
+    vf.update(dt, this.vaporLight, this.time);
   }
 
   /** each firing jet's firing time banked towards its next gun smoke puff (see gunSmokePuffs) */

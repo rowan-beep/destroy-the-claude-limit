@@ -97,6 +97,11 @@ void main() {
     float r = mix( vA.w, vB.w, k );
     vec3 o = ( p - axis * s ) / r;
     float along = mix( vAlong.x, vAlong.y, k );
+    #ifdef TWIST
+      // a vortex: the farther from its core, the less it has turned
+      float turn = along * 2.1 - 1.6 * length( o ), ct = cos( turn ), st = sin( turn );
+      o = o * ct + cross( axis, o ) * st;
+    #endif
     // the smoke's own shape: it grows as the smoke spreads, and never slides along it
     vec3 q = o * 0.17 + vec3( 0.71, 0.53, 0.47 ) * along * 0.17 + vColor.a;
     vec4 n = textureLod( volNoise, q, 0.0 );
@@ -189,22 +194,23 @@ export class Trail {
 
 const FLOATS = 22; // a piece of a trail: iA iB iTanA iTanB iColor iAlong
 
-export class TrailRenderer {
+/** The pieces of tube that trails and vortex threads are drawn with: laid out anew every frame. */
+export class Tubes {
   readonly mesh: THREE.Mesh;
   private geo = new THREE.InstancedBufferGeometry();
-  private arr: Float32Array;
+  private D: Float32Array;
   private buf: THREE.InstancedInterleavedBuffer;
   private eye = { value: new THREE.Vector3() };
   private pixel = { value: 0.0005 };
-  trails: Trail[] = [];
   private origin = new THREE.Vector3();
+  private count = 0;
 
-  constructor(private readonly maxPieces = 24000) {
+  constructor(readonly maxPieces: number, name: string, order: number, defines: Record<string, number>) {
     const box = new THREE.BoxGeometry(1, 1, 1);
     this.geo.index = box.index;
     this.geo.setAttribute('position', box.attributes.position);
-    this.arr = new Float32Array(maxPieces * FLOATS);
-    this.buf = new THREE.InstancedInterleavedBuffer(this.arr, FLOATS);
+    this.D = new Float32Array(maxPieces * FLOATS);
+    this.buf = new THREE.InstancedInterleavedBuffer(this.D, FLOATS);
     this.buf.setUsage(THREE.DynamicDrawUsage);
     let at = 0;
     for (const [name, size] of [['iA', 4], ['iB', 4], ['iTanA', 4], ['iTanB', 4], ['iColor', 4], ['iAlong', 2]] as const) {
@@ -216,7 +222,7 @@ export class TrailRenderer {
     const mat = new THREE.ShaderMaterial({
       vertexShader: VERT,
       fragmentShader: FRAG,
-      defines: { STEPS: 6 },
+      defines,
       uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), ...volumeUniforms(), uEye: this.eye, uPixel: this.pixel },
       transparent: true,
       // (the far sides of the box, whatever stands before them: the ray itself stops at solid things)
@@ -227,14 +233,82 @@ export class TrailRenderer {
     });
     this.mesh = new THREE.Mesh(this.geo, mat);
     this.mesh.frustumCulled = false;
-    this.mesh.renderOrder = 12;
-    this.mesh.name = 'smoke-trails';
+    this.mesh.renderOrder = order;
+    this.mesh.name = name;
     this.mesh.onBeforeRender = (r, _s, cam) => {
       takeDepth(r, cam);
       this.eye.value.setFromMatrixPosition(cam.matrixWorld).sub(this.mesh.position);
       const rows = r.getRenderTarget()?.height ?? r.domElement.height;
       this.pixel.value = 0.75 / (cam.projectionMatrix.elements[5] * 0.5 * rows);
     };
+  }
+
+  begin(cam: THREE.Vector3): void {
+    this.origin.set(Math.round(cam.x / 500) * 500, Math.round(cam.y / 500) * 500, Math.round(cam.z / 500) * 500);
+    this.count = 0;
+  }
+
+  /** is there room for a tube of this many points? */
+  room(points: number): boolean {
+    return this.count + points - 1 <= this.maxPieces;
+  }
+
+  /**
+   * One point of a tube (they come in order; `first` and `last` are its ends): where it is, which way the
+   * tube runs there (any length), its radius, how opaque it is, and how far along the tube it lies (in billows).
+   */
+  point(first: boolean, last: boolean, x: number, y: number, z: number, tx: number, ty: number, tz: number, r: number, a: number, along: number, c: THREE.Color, seed: number): void {
+    const D = this.D, tl = Math.sqrt(tx * tx + ty * ty + tz * tz) || 1;
+    // this point ends the piece before it and begins the next (both end in the plane across the tube here)
+    for (let s = 0; s < 2; s++) {
+      if (s === 0 ? first : last) continue;
+      const o = (this.count - (s === 0 ? 1 : 0)) * FLOATS + (s === 0 ? 4 : 0);
+      D[o] = x - this.origin.x;
+      D[o + 1] = y - this.origin.y;
+      D[o + 2] = z - this.origin.z;
+      D[o + 3] = r;
+      D[o + 8] = tx / tl;
+      D[o + 9] = ty / tl;
+      D[o + 10] = tz / tl;
+      D[o + 11] = a;
+      if (s === 0) D[o + 17] = along;
+      else {
+        D[o + 16] = c.r;
+        D[o + 17] = c.g;
+        D[o + 18] = c.b;
+        D[o + 19] = seed;
+        D[o + 20] = along;
+        this.count++;
+      }
+    }
+  }
+
+  end(): void {
+    this.geo.instanceCount = this.count;
+    this.geo.setDrawRange(0, this.count ? 36 : 0);
+    this.mesh.position.copy(this.origin);
+    this.buf.clearUpdateRanges();
+    if (this.count) {
+      this.buf.addUpdateRange(0, this.count * FLOATS);
+      this.buf.needsUpdate = true;
+    }
+  }
+
+  dispose(): void {
+    this.mesh.removeFromParent();
+    this.geo.dispose();
+    (this.mesh.material as THREE.Material).dispose();
+  }
+}
+
+export class TrailRenderer {
+  readonly mesh: THREE.Mesh;
+  private tubes: Tubes;
+  trails: Trail[] = [];
+
+  constructor(maxPieces = 24000) {
+    this.tubes = new Tubes(maxPieces, 'smoke-trails', 12, { STEPS: 6 });
+    this.mesh = this.tubes.mesh;
   }
 
   create(style: TrailStyle): Trail {
@@ -245,9 +319,8 @@ export class TrailRenderer {
   }
 
   update(now: number, cam: THREE.Vector3): void {
-    this.origin.set(Math.round(cam.x / 500) * 500, Math.round(cam.y / 500) * 500, Math.round(cam.z / 500) * 500);
-    const D = this.arr, ox = this.origin.x, oy = this.origin.y, oz = this.origin.z;
-    let count = 0;
+    const T = this.tubes;
+    T.begin(cam);
     for (let k = this.trails.length - 1; k >= 0; k--) {
       const tr = this.trails[k];
       tr.prune(now);
@@ -257,10 +330,9 @@ export class TrailRenderer {
       }
       const n = tr.xs.length;
       if (n < 2) continue;
-      if (count + n - 1 > this.maxPieces) break;
-      const st = tr.style, c = st.color;
+      if (!T.room(n)) break;
+      const st = tr.style;
       const bill = 1.2 / Math.max(0.5, st.width0 + st.width1);
-      const seed = tr.seed / 97;
       for (let i = 0; i < n; i++) {
         const age = now - tr.ts[i];
         const f = Math.min(1, Math.max(0, age / st.life));
@@ -269,46 +341,11 @@ export class TrailRenderer {
         if (st.fadeIn) a *= Math.min(1, age / st.fadeIn);
         // soften the head so it grows out of the emitter
         if (i === n - 1) a *= 0.3;
-        // which way the trail runs here (the pieces on both sides end in this plane)
         const i0 = Math.max(0, i - 1), i1 = Math.min(n - 1, i + 1);
-        let tx = tr.xs[i1] - tr.xs[i0], ty = tr.ys[i1] - tr.ys[i0], tz = tr.zs[i1] - tr.zs[i0];
-        const tl = Math.sqrt(tx * tx + ty * ty + tz * tz) || 1;
-        tx /= tl;
-        ty /= tl;
-        tz /= tl;
-        const x = tr.xs[i] - ox, y = tr.ys[i] - oy, z = tr.zs[i] - oz, l = tr.ls[i] * bill;
-        // this point ends the piece before it and begins the next
-        for (let s = 0; s < 2; s++) {
-          if (s === 0 ? i === 0 : i === n - 1) continue;
-          const o = (count - (s === 0 ? 1 : 0)) * FLOATS + (s === 0 ? 4 : 0);
-          D[o] = x;
-          D[o + 1] = y;
-          D[o + 2] = z;
-          D[o + 3] = r;
-          D[o + 8] = tx;
-          D[o + 9] = ty;
-          D[o + 10] = tz;
-          D[o + 11] = a;
-          if (s === 0) D[o + 17] = l;
-          else {
-            D[o + 16] = c.r;
-            D[o + 17] = c.g;
-            D[o + 18] = c.b;
-            D[o + 19] = seed;
-            D[o + 20] = l;
-            count++;
-          }
-        }
+        T.point(i === 0, i === n - 1, tr.xs[i], tr.ys[i], tr.zs[i], tr.xs[i1] - tr.xs[i0], tr.ys[i1] - tr.ys[i0], tr.zs[i1] - tr.zs[i0], r, a, tr.ls[i] * bill, st.color, tr.seed / 97);
       }
     }
-    this.geo.instanceCount = count;
-    this.geo.setDrawRange(0, count ? 36 : 0);
-    this.mesh.position.copy(this.origin);
-    this.buf.clearUpdateRanges();
-    if (count) {
-      this.buf.addUpdateRange(0, count * FLOATS);
-      this.buf.needsUpdate = true;
-    }
+    T.end();
   }
 
   clear(): void {

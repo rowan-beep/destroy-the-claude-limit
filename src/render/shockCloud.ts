@@ -370,9 +370,10 @@ export class ShockCloud {
     private L: number,
     private b: number,
     steps: number,
-    bench = false,
+    /** this jet's cone: moved aft by a share of its length, and its size (vaporProfiles.ts) */
+    private cone = { aft: 0, size: 1 },
   ) {
-    this.main = new ShockVolume(steps, bench);
+    this.main = new ShockVolume(steps);
     this.group.add(this.main.root);
     const u = this.main.mat.uniforms;
     (u.uBody.value as THREE.Vector3).set(Math.max(0.9, 0.075 * L), -0.5 * L, 0.5 * L);
@@ -385,7 +386,7 @@ export class ShockCloud {
    * but stays ON the jet (the cone wraps the rear fuselage and never drifts off behind the tail)
    */
   shockZ(mach: number): number {
-    return clamp(this.L * (-0.34 + 5.2 * (mach - 0.93)), -0.42 * this.L, 0.12 * this.L);
+    return this.L * (clamp(-0.34 + 5.2 * (mach - 0.93), -0.42, 0.12) + this.cone.aft);
   }
 
   /** the jet has just crossed Mach 1 (k 1 speeding up, less slowing down): the cone explodes (or collapses) with ripples */
@@ -422,7 +423,7 @@ export class ShockCloud {
     const rip = this.burstK * Math.exp(-age / 0.9) * (age < 4 ? 1 : 0);
     const over = this.burstK * 0.45 * smoothstep(0, 0.08, age) * Math.exp(-age / 0.45);
     const s0 = 0.36 + 0.14 * smoothstep(0.96, 0.995, mach);
-    const sz = (s0 + (1 - s0) * this.expl) * (1 + over);
+    const sz = (s0 + (1 - s0) * this.expl) * (1 + over) * this.cone.size;
     const T = L * 0.95 * (0.45 + 0.55 * Math.min(sz, 1.25));
     const R = L * 0.52 * sz;
     const u = this.main.mat.uniforms;

@@ -20,6 +20,7 @@ export interface VaporLight {
 export function humidityOf(kind: string): number {
   switch (kind) {
     case 'clear': return 0.85;
+    case 'sand': return 0.8;
     case 'cloudy': return 1;
     case 'overcast': return 1.1;
     case 'rain': return 1.25;

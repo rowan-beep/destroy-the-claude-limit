@@ -3,6 +3,15 @@
 Every update gets a version number and notes here. The game shows the same
 notes under **NOTES** in the menu.
 
+## v7.38.0 (2026-12-27)
+
+### Air Combat: Vapor for every jet
+
+- **Improved: Vapor for every jet**
+  - Pull hard and each jet wraps itself in its own 3-D cloud: sheets on the F-15EX, rolls off the F/A-18E, torn plumes on the Rafale, a sheer dome over the Su-57. It flickers with the air, and shows most on cloudy and wet days.
+- **Improved: Vortex trails**
+  - Wingtips, strakes and canards now leave round, twisting threads of cloud behind them.
+
 ## v7.37.0 (2026-12-27)
 
 ### Air Combat: 3-D clouds and smoke

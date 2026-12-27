@@ -18,7 +18,9 @@ const load = async () => {
   const models = await import('../../src/aircraft/models');
   const specs = await import('../../src/aircraft/specs');
   const vapor = await import('../../src/render/vapor');
-  return { models, specs, vapor };
+  const { drawVaporMap } = await import('../../src/render/vaporMap');
+  const { VAPOR_PROFILES } = await import('../../src/render/vaporProfiles');
+  return { models, specs, vapor, drawVaporMap, VAPOR_PROFILES };
 };
 
 /** the probe as it was (7.15.32): a THREE.Raycaster through every triangle of every part */
@@ -42,11 +44,11 @@ function raycasterProbe(parts: { geo: THREE.BufferGeometry }[]): (x: number, z: 
 
 const jet = (type: string) => ({ type, spec: undefined as never, callsign: 'T', stations: [], team: 'blue', fm: { mach: 0.8 } });
 
-/** the vapour prisms' corners on a jet (every hull mesh the effect hung on the airframe) */
-function hullCorners(root: THREE.Object3D): number[] {
-  const out: number[] = [];
+/** the vapour's maps on a jet (of every cloud the effect hung on the airframe), as their textures hold them */
+function maps(root: THREE.Object3D): Uint16Array[] {
+  const out: Uint16Array[] = [];
   root.traverse((o) => {
-    if (o.name === 'vapor-hull') out.push(...((o as THREE.Mesh).geometry.attributes.position.array as Float32Array));
+    if (o.name === 'vapor-cloud') out.push(((o as THREE.Mesh).material as THREE.ShaderMaterial).uniforms.uMap.value.image.data);
   });
   return out;
 }
@@ -76,21 +78,21 @@ test('the probe: the highest face hit from above, back faces and anything above 
   assert.equal(vapor.probeFromParts([])(0, 0), null, 'nothing to probe');
 });
 
-test('every jet: the probe answers as the Raycaster did (wing fit rays, and a grid over each tailplane / canard)', async () => {
-  const { models, specs, vapor } = await load();
+test('every jet: the probe answers as the Raycaster did (the map\'s rays, and a grid over each tailplane / canard)', async () => {
+  const { models, specs, vapor, drawVaporMap, VAPOR_PROFILES } = await load();
   let asked = 0;
   for (const type of specs.JET_TYPES) {
     const ac = { ...jet(type), spec: specs.SPECS[type] } as never;
     const v = models.createAirframe(ac);
     const parts = v.farLod!.parts;
     const fast = vapor.probeFromParts(parts), slow = raycasterProbe(parts);
-    // the rays the wing fit drops (every 10th checked against the Raycaster: it is slow, that is the point)
+    // the rays the map drops (60 of them checked against the Raycaster: it is slow, that is the point)
     const rays: [number, number][] = [];
-    new vapor.VaporFx(ac, v, null, (x, z) => (rays.push([x, z]), fast(x, z))).dispose();
-    assert.ok(rays.length > 300, `${type}: only ${rays.length} rays in the wing fit`);
-    for (let i = 0; i < rays.length; i += 10) {
+    drawVaporMap(VAPOR_PROFILES[type], vapor.wingFit(ac, v)![1], (x, z) => (rays.push([x, z]), fast(x, z)), specs.SPECS[type].span / 2);
+    assert.ok(rays.length > 300, `${type}: only ${rays.length} rays in the map`);
+    for (let i = 0; i < rays.length; i += Math.ceil(rays.length / 60)) {
       const [x, z] = rays[i];
-      assert.equal(fast(x, z), slow(x, z), `${type}: wing ray at (${x.toFixed(3)}, ${z.toFixed(3)})`);
+      assert.equal(fast(x, z), slow(x, z), `${type}: map ray at (${x.toFixed(3)}, ${z.toFixed(3)})`);
       asked++;
     }
     // the tailplanes and canards: a 20 cm grid over each, past its edges
@@ -110,23 +112,6 @@ test('every jet: the probe answers as the Raycaster did (wing fit rays, and a gr
   assert.ok(asked > 2000, `only ${asked} rays compared`);
 });
 
-test('F-16C and Gripen: the vapour prisms are the same as the Raycaster-fitted ones, to the last bit', async () => {
-  const { models, specs, vapor } = await load();
-  for (const type of ['F16C', 'GRIPEN'] as const) {
-    const ac = { ...jet(type), spec: specs.SPECS[type] } as never;
-    const old = models.createAirframe(ac), now = models.createAirframe(ac);
-    const a = new vapor.VaporFx(ac, old, null, raycasterProbe(old.farLod!.parts));
-    vapor.prepareVaporFit(ac, now);
-    const b = new vapor.VaporFx(ac, now, null, vapor.wingFit(ac, now));
-    const ca = hullCorners(old.root), cb = hullCorners(now.root);
-    assert.ok(ca.length > 1000, `${type}: no vapour prisms`);
-    assert.deepEqual(cb, ca, `${type}: the prisms moved`);
-    a.dispose();
-    b.dispose();
-    models.releaseAirframe(old);
-    models.releaseAirframe(now);
-  }
-});
 
 test('every jet: fitted once per model as it is built; the first hard pull then costs next to nothing', async () => {
   const { models, specs, vapor } = await load();
@@ -136,21 +121,23 @@ test('every jet: fitted once per model as it is built; the first hard pull then 
     let t = performance.now();
     vapor.prepareVaporFit(ac, v1);
     const prep = performance.now() - t;
-    // GUESS (a loose bound for slow machines): fitting a model takes 6 to 18 ms here; the old fit took 300 to 1400 ms
+    // GUESS (a loose bound for slow machines): fitting a model takes 10 to 40 ms here; the fit before that took 300 to 1400 ms
     assert.ok(prep < 250, `${type}: fitting took ${prep.toFixed(0)} ms`);
     // a second jet of the same type and team shares the fit, and fitting it again is a lookup
     t = performance.now();
     vapor.prepareVaporFit(ac, v2);
     assert.ok(performance.now() - t < 5, `${type}: the second jet was fitted again`);
     assert.equal(vapor.wingFit(ac, v2), vapor.wingFit(ac, v1), `${type}: two fits for one model`);
-    // the effect itself, on the first hard pull: hulls, materials, the barrier cloud (1 to 3 ms here)
+    // the effect itself, on the first hard pull: clouds, materials, the barrier cloud (1 to 3 ms here)
     t = performance.now();
-    const vf = new vapor.VaporFx(ac, v2, null, vapor.wingFit(ac, v2));
+    const vf = new vapor.VaporFx(ac, v2, null);
     const make = performance.now() - t;
     assert.ok(make < 100, `${type}: making the vapour took ${make.toFixed(0)} ms`);
     // and it is the same vapour as on the first jet
-    const vf1 = new vapor.VaporFx(ac, v1, null, vapor.wingFit(ac, v1));
-    assert.deepEqual(hullCorners(v2.root), hullCorners(v1.root), `${type}: two jets of one model got different vapour`);
+    const vf1 = new vapor.VaporFx(ac, v1, null), m1 = maps(v1.root), m2 = maps(v2.root);
+    assert.ok(m1.length >= 1, `${type}: no vapour`);
+    assert.equal(m2.length, m1.length);
+    m1.forEach((m, i) => assert.equal(m2[i], m, `${type}: two jets of one model got different vapour`));
     vf.dispose();
     vf1.dispose();
     models.releaseAirframe(v1);

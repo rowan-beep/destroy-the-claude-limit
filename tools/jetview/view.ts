@@ -8,7 +8,8 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { Aircraft } from '../../src/aircraft/aircraft';
 import { createAirframe } from '../../src/aircraft/models';
 import type { AircraftType } from '../../src/aircraft/specs';
-import { VaporFx, probeFromParts, vaporBench } from '../../src/render/vapor';
+import { VaporFx } from '../../src/render/vapor';
+import { VOLUME, volumeScene } from '../../src/render/volume';
 import { VortexRopes } from '../../src/render/vaporRopes';
 import { newVaporLight } from '../../src/render/vaporLight';
 import { startVaporNoise, vaporNoiseReady } from '../../src/render/vaporNoise';
@@ -170,17 +171,14 @@ function shot(sc: THREE.Scene, cam: THREE.Camera, w: number, h: number, sil: boo
     steps?: number;
     levelCam?: boolean;
     /** the sun in the jet's own frame (x right, y up, z aft), instead of `sun` in the world */
+    quality?: 'low' | 'medium' | 'high';
     sunLocal?: number[];
-    /** draw the vapour volumes as wireframes */
-    wire?: boolean;
     /** a game-like exponential fog (the game's own shaders see it: the vapour must compile with it) */
     fog?: boolean;
   },
 ) => {
   startVaporNoise();
   while (!vaporNoiseReady()) await new Promise((r) => setTimeout(r, 25));
-  vaporBench.toneMap = true;
-  vaporBench.wire = !!o.wire;
   const prevTm = renderer.toneMapping;
   renderer.toneMapping = THREE.NeutralToneMapping;
   renderer.toneMappingExposure = 1;
@@ -194,9 +192,11 @@ function shot(sc: THREE.Scene, cam: THREE.Camera, w: number, h: number, sil: boo
   light.sunCol.setRGB(1.0, 0.97, 0.92);
   light.ambCol.setRGB(0.24, 0.27, 0.32);
   light.humidity = o.humidity ?? 1;
-  const ropes = new VortexRopes(6000, true);
+  VOLUME.volSunCol.value.copy(light.sunCol);
+  VOLUME.volAmbCol.value.copy(light.ambCol).multiplyScalar(1.5);
+  const ropes = new VortexRopes(6000);
   sc.add(ropes.mesh);
-  const vf = new VaporFx(ac, vis, ropes, vis.farLod ? probeFromParts(vis.farLod.parts) : null, 'high');
+  const vf = new VaporFx(ac, vis, ropes, o.quality ?? 'high');
   const fm = ac.fm;
   const nz = o.nz ?? 7, alpha = o.alpha ?? 0.3, tas = o.tas ?? 220;
   fm.nz = nz;
@@ -215,7 +215,6 @@ function shot(sc: THREE.Scene, cam: THREE.Camera, w: number, h: number, sil: boo
   const dt = 1 / 60, T = o.seconds ?? 6;
   let psi = 0, now = 0;
   fm.pos.set(0, 3000, 0);
-  const dummy = new THREE.PerspectiveCamera(50, o.w / o.h, 0.3, 4000);
   for (let t = 0; t < T; t += dt) {
     psi += omega * dt;
     qY.setFromAxisAngle(new THREE.Vector3(0, 1, 0), psi);
@@ -224,13 +223,18 @@ function shot(sc: THREE.Scene, cam: THREE.Camera, w: number, h: number, sil: boo
     fm.pos.addScaledVector(fwd, tas * dt);
     now += dt;
     vis.update(dt);
-    vf.update(dt, dummy, light, now);
+    vf.update(dt, light, now);
   }
   vis.root.updateMatrixWorld(true);
   if (o.sunLocal) {
     light.sunDir.set(o.sunLocal[0], o.sunLocal[1], o.sunLocal[2]).normalize().applyQuaternion(fm.quat);
-    vf.update(0, dummy, light, now);
+    vf.update(0, light, now);
   }
+  // drawn as the game does: into a picture with depth (the vapour ends at the metal), then tone-mapped to the screen
+  const rt = new THREE.WebGLRenderTarget(o.w, o.h, { type: THREE.HalfFloatType, samples: 4, depthTexture: new THREE.DepthTexture(o.w, o.h, THREE.FloatType) });
+  const show = new THREE.Scene();
+  show.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.MeshBasicMaterial({ map: rt.texture })));
+  const flat = new THREE.OrthographicCamera(-1, 1, 1, -1, -1, 1);
   const len = ac.spec.length;
   const out: Record<string, string> = {};
   const q = fm.quat;
@@ -242,15 +246,20 @@ function shot(sc: THREE.Scene, cam: THREE.Camera, w: number, h: number, sil: boo
     cam.lookAt(new THREE.Vector3(at[0], at[1], at[2]).applyQuaternion(q).add(fm.pos));
     cam.updateMatrixWorld(true);
     cam.updateProjectionMatrix();
-    ropes.update(now, cam, light, o.h);
+    ropes.update(now, cam.position);
+    VOLUME.volSunDir.value.copy(light.sunDir);
     renderer.setSize(o.w, o.h, false);
+    renderer.setRenderTarget(rt);
+    volumeScene(rt);
     renderer.render(sc, cam);
+    volumeScene(null);
+    renderer.setRenderTarget(null);
+    renderer.render(show, flat);
     out[name] = renderer.domElement.toDataURL('image/png');
   }
   renderer.toneMapping = prevTm;
-  vaporBench.toneMap = false;
-  vaporBench.wire = false;
   vf.dispose();
+  rt.dispose();
   ropes.dispose();
   return out;
 };
