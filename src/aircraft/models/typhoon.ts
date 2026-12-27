@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { AirframeVisual } from './visual';
 import { addPilot } from './pilot';
 import { Section } from './builder';
-import { P2, join as joinAll, mirror, stamp, Livery, skinMaterial, colorize, lathe } from './kit';
+import { P2, P3, join as joinAll, strip, mirror, stamp, Livery, skinMaterial, colorize, lathe } from './kit';
 import { partMaterials, acrylic } from './parts';
 import { buildCanopy, buildGearSet, sectionsFromProfile, setMainWing } from './common';
 import { nozzleTyphoon } from './nozzles';
@@ -32,6 +32,20 @@ export const NOZ = { x: ENGINE.x, y: ENGINE.y, z0: END_Z, z1: END_Z + 0.536, r0:
 const spread = (a: number, b: number, n: number) => Array.from({ length: n + 1 }, (_, i) => a + ((b - a) * i) / n);
 const every = (a: number, b: number, d: number) => spread(a, b, Math.max(1, Math.round((b - a) / d)));
 
+/** the engine's face at the end of the duct: the EJ200's pointed nose, its broad fan blades (it has no fixed vanes ahead of them) and the dark behind. GUESS: how many blades */
+function fanFace(f: { x: number; y: number; z: number; r: number }): THREE.BufferGeometry {
+  const hub = 0.125, tone = (g: THREE.BufferGeometry, k: number) => colorize(strip(g), (_p, c) => c.setRGB(k, k, k * 1.02)), g = [
+    tone(lathe([[0.001, -0.33], [0.012, -0.322], [0.045, -0.262], [0.08, -0.19], [0.108, -0.12], [hub, -0.05], [hub, 0.02]], 28), 0.055),
+    tone(new THREE.RingGeometry(0.05, f.r + 0.02, 44).rotateY(Math.PI).translate(0, 0, -0.002), 0.004),
+  ];
+  // each blade turns from flat at its root to steep at its tip
+  for (let i = 0; i < 20; i++) {
+    const blade = sheet(spread(0, 1, 5).map((u) => { const q = hub - 0.01 + (f.r + 0.006 - hub) * u, a = 0.5 + 0.55 * u, half = 0.034 + 0.012 * u; return [-1, 0, 1].map((e): P3 => [q, e * half * Math.sin(a), -0.05 + e * half * Math.cos(a) + (e ? 0 : 0.004)]); }));
+    g.push(tone(blade.rotateZ((i / 20) * Math.PI * 2), 0.045));
+  }
+  return joinAll(g).translate(f.x, f.y, f.z);
+}
+
 export function buildTyphoon(v: AirframeVisual): void {
   const pm = partMaterials();
   const team = v.ac.team;
@@ -51,6 +65,7 @@ export function buildTyphoon(v: AirframeVisual): void {
   v.fuselageSections = sectionsFromProfile((z) => outline(z), NOSE_Z + 0.1, END_Z - 0.05, 40);
   // (pale paint inside the lips, dark within a metre and a half)
   v.addMesh(colorize(body.duct, (p, c) => { const k = 0.11 * Math.exp(-((Math.max(0, p.z + 3.12) / 0.55) ** 1.1)) + 0.004; c.setRGB(k * 0.97, k, k * 1.01); }), pm.duct);
+  { const g = fanFace(body.fan); v.addMesh(joinAll([mirror(g), g]), pm.duct); }
   v.addMesh(body.lining, new THREE.MeshStandardMaterial({ color: 0x1b1b1c, roughness: 0.85, metalness: 0.1, side: THREE.DoubleSide })).userData.detail = true;
 
   // --- the canopy: windscreen and one long clear hood, the bow between them

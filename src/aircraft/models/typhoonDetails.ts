@@ -253,7 +253,7 @@ function belly(body: Geo[], black: Geo[], shade: Geo[], grey: Geo[], steel: Geo[
   // the plate with its holes behind the strut, a grey oval, a dark fairing with a slot
   grey.push(on(range(20, (i): P2 => { const t = (i / 20) * 2 * Math.PI; return [Math.sign(Math.cos(t)) * Math.abs(Math.cos(t)) ** 0.5 * 0.055, -2.83 + Math.sign(Math.sin(t)) * Math.abs(Math.sin(t)) ** 0.4 * 0.19]; }), 0.004, 2));
   for (const z of [-2.98, -2.91, -2.75, -2.68]) black.push(on(oval(0, z, 0.015, 0.015, 12), 0.006, 1));
-  grey.push(strip(new THREE.SphereGeometry(1, 24, 16).scale(0.036, 0.045, 0.088).translate(-0.32, bot(0.32, -2.487) + 0.004, -2.487)));
+  grey.push(strip(new THREE.SphereGeometry(1, 24, 10, 0, Math.PI * 2, Math.PI * 0.45, Math.PI * 0.55).scale(0.036, 0.045, 0.088).translate(-0.32, bot(0.32, -2.487) + 0.004, -2.487)));
   { const y = bot(0.58, -2.37); black.push(box(-0.58, y - 0.002, -2.375, 0.05, 0.012, 0.235, 0.005), prism([[-2.478, y + 0.01], [-2.462, y - 0.235], [-2.448, y - 0.25], [-2.3, y - 0.25], [-2.288, y - 0.238], [-2.272, y + 0.01]], -0.591, -0.569, 0.008)); }
   // the wide outlet behind the nose wheel's bay, with its vanes
   black.push(on([[-0.2, -0.882], [-0.17, -0.9], [0.17, -0.9], [0.2, -0.882], [0.2, -0.79], [0.17, -0.77], [-0.17, -0.77], [-0.2, -0.79]], 0.0035));

@@ -137,6 +137,30 @@ test('Typhoon: no looking through the jet: not at the intakes, the nozzles, the 
   }
 });
 
+test('Typhoon: each intake ends at the engine\'s fan: no daylight round it or at the lip, and nothing pokes into the duct', async () => {
+  const j = await jet(), { hull } = await import('../../src/aircraft/models/typhoonShape');
+  pose(j, { gearPos: 0 });
+  const by = (t: THREE.Vector3[], k: 'x' | 'y' | 'z', lo: number, hi: number) => t.some((p) => p[k] > lo) && t.some((p) => p[k] < hi), here = (t: THREE.Vector3[]) => by(t, 'x', -1, 1) && by(t, 'y', -1.3, 0.4) && by(t, 'z', -3.7, 1);
+  const b = hull(), f = b.fan, all = tris(j.v, solid).filter(here), every = corners(b.duct);
+  for (const s of [-1, 1]) {
+    const mine = (t: THREE.Vector3[]) => t.some((p) => p.x * s > 0), T = all.filter(mine), D = every.filter(mine);
+    // from inside the duct at the whole of its far end
+    for (let i = 0; i < 24; i++) for (const r of [0.02, 0.15, 0.26, 0.34, 0.372]) {
+      const a = (i / 24) * 2 * Math.PI, to = V((f.x + Math.cos(a) * r) * s, f.y + Math.sin(a) * r, f.z), from = V(0.51 * s, -0.12, -0.2);
+      assert.ok(hit(T, from.toArray(), to.toArray()) < from.distanceTo(to) + 0.03, `daylight at the fan, ${i * 15} degrees, ${r} m out`);
+    }
+    // from ahead at the floor just behind the lip
+    for (let x = 0.08; x < 0.76; x += 0.0125) for (const z of [-3.118, -3.11, -3.1, -3.07]) assert.ok(hit(T, [x * s, -0.55, -3.6], [x * s, hitY(D, x * s, z), z]) < 1.1, `a slit behind the lip at ${(x * s).toFixed(3)}`);
+    // straight down in the duct: its own floor comes first
+    for (let z = -2.9; z < 0.2; z += 0.035) for (let x = 0.24; x < 0.72; x += 0.03) {
+      const d = hit(D, [x * s, -0.42, z], [x * s, -3, z]);
+      if (d < 1) assert.ok(hit(T, [x * s, -0.42, z], [x * s, -3, z]) > d - 0.002, `something pokes through the duct's floor at ${(x * s).toFixed(2)}, ${z.toFixed(2)}`);
+    }
+  }
+});
+/** how high the duct's floor is */
+const hitY = (D: THREE.Vector3[][], x: number, z: number): number => { const d = hit(D, [x, -0.55, z], [x, -3, z]); return Number.isFinite(d) ? -0.55 - d : -0.9; };
+
 test('Typhoon: the tail is shut between the engines: from behind, no way into the housing under the fin or past the nozzles', async () => {
   const j = await jet();
   pose(j, { gearPos: 0 });

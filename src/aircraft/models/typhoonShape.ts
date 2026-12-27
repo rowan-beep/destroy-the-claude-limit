@@ -159,7 +159,10 @@ function intake(): Intake {
   parts.push(sheet([hs.map((d): P3 => [0, hy[0], STRUT(hy[0]) + d]), hs.map((d): P3 => [d ? STRUT_W(d) : 0, hy[0], STRUT(hy[0]) + d])], true));
   // the duct: from the lip's inner edge back, its inner wall moving outboard round the wheel bay, to the engine
   const N = 44, first = inn.filter((p) => p[0] > 0.09), yb = through(inn.map((p) => p[0]).slice(0, 8), inn.map((p) => p[1]).slice(0, 8))(0.058);
-  const loopAt = (z: number): P2[] => { const s = 0.058, e = last(first), d: P2[] = [[s, yb], ...first]; for (let i = 1; i <= 12; i++) { const x = mix(e[0], s, i / 12); d.push([x, rampUnder(x, Math.min(z, -2.95)) + 0.002]); } d.push([s, yb]); return along(d, N); };
+  // (the strut is slimmer here than the wall the duct starts with: its sides run out to meet that)
+  const flare = [yb - 0.004, ...hy.slice(1)].map((y): P3[] => [-0.06, 0, 0.012].map((d, i): P3 => [i ? 0.0585 : STRUT_W(Math.max(0.004, LIP_Z + d - STRUT(y))) - 0.0015, y, LIP_Z + d]));
+  parts.push(sheet(flare, true), sheet([flare[0].map(([, y, z]): P3 => [0, y, z]), flare[0]], true));
+  const rimAt = (z: number): P2[] => { const s = 0.058, e = last(first), d: P2[] = [[s, yb], ...first]; for (let i = 1; i <= 12; i++) { const x = mix(e[0], s, i / 12); d.push([x, rampUnder(x, Math.min(z, -2.95)) + 0.002]); } d.push([s, yb]); return d; }, loopAt = (z: number) => along(rimAt(z), N);
   const start = loopAt(LIP_Z), TOP = start.reduce((k, p, i) => (i > N / 2 && p[0] + p[1] * -0.35 < start[k][0] + start[k][1] * -0.35 ? i : k), Math.round(N / 2)), FAN = { x: 0.51, y: -0.05, z: 0.9, r: 0.38 };
   // (the round section is taken up in the same order as the lip's: from the inner lower corner outward)
   const c: P2 = [0.46, -0.6], th = start.map(([x, y]) => Math.atan2(y - c[1], x - c[0])), dz = [LIP_Z, -3.05, -2.9, -2.7, -2.5, -2.25, -2, -1.7, -1.4, -1.1, -0.7, -0.3, 0.2, FAN.z];
@@ -176,7 +179,13 @@ function intake(): Intake {
     const wall: P2[] = [last(a), ...p.slice(TOP + 1, N).filter((q) => q[0] > s + 1e-3), a[0]];
     return put([...along(a, TOP), ...along(wall, N - TOP).slice(1)], z);
   });
-  return { skin: join(parts), duct: creased(sheet(rows, true)), fan: FAN };
+  // (evenly spaced points cut the lip's corners: what is left between its own line and the duct's first ring is filled)
+  const rim = creased(zip(put(rimAt(LIP_Z), LIP_Z), rows[0]));
+  // (the lip's own line carried on a little way behind the duct's first edge, whose points stand elsewhere on it: no slit between them)
+  const collar = creased(sheet([put(inn, LIP_Z), put(inset(inn, -0.002), LIP_Z + 0.06)], true));
+  // (and the ramp's underside likewise, over the duct's roof)
+  const brow = creased(sheet([0, 0.1].map((d) => range(13, (i): P3 => { const x = (i / 12) * (last(out)[0] - WALL); return [x, rampUnder(x, LIP_Z + d) + d * 0.04, LIP_Z + d]; })), true));
+  return { skin: join(parts), duct: join([creased(sheet(rows, true)), rim, collar, brow]), fan: FAN };
 }
 
 // --- the body -------------------------------------------------------------------------------------------------------------------------

@@ -39,6 +39,16 @@ const note = (h: string, ...d: string[]): Note => ({ h, d });
 
 export const RELEASES: Release[] = [
   {
+    version: '7.36.1',
+    date: '2026-12-27',
+    air: {
+      title: 'Typhoon intakes',
+      notes: [
+        fixed('No more see-through Typhoon intakes', 'Each intake now ends at the engine fan instead of showing the sky through the jet, and the thin gaps around the intake lip are closed.'),
+      ],
+    },
+  },
+  {
     version: '7.36.0',
     date: '2026-12-27',
     air: {

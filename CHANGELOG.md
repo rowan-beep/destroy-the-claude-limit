@@ -3,6 +3,13 @@
 Every update gets a version number and notes here. The game shows the same
 notes under **NOTES** in the menu.
 
+## v7.36.1 (2026-12-27)
+
+### Air Combat: Typhoon intakes
+
+- **Fixed: No more see-through Typhoon intakes**
+  - Each intake now ends at the engine fan instead of showing the sky through the jet, and the thin gaps around the intake lip are closed.
+
 ## v7.36.0 (2026-12-27)
 
 ### Air Combat: Typhoon and Su-35, rebuilt
