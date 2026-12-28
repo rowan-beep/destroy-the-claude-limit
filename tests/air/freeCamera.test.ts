@@ -267,3 +267,140 @@ test('mouse-aim: dragged upside down with the look, upright in place after 1 s',
   idleChecked(rig, ac, 4, start, 'mouse-aim drag');
   assert.ok(view(rig, ac).up.y > 0.2, 'not upright');
 });
+
+// --- looking around stays level with the ground ---
+
+/** the mouse-aim point at a heading and a climb angle (past 90: over the top), with its up, as the game keeps them */
+function aimAt(rig: CameraRig, hdg: number, climb: number) {
+  const q = orbitTurn(hdg * DEG, -climb * DEG);
+  (rig.aimDir ??= new THREE.Vector3()).set(0, 0, -1).applyQuaternion(q);
+  (rig.aimUp ??= new THREE.Vector3()).set(0, 1, 0).applyQuaternion(q);
+}
+/** how far the horizon leans on the screen (degrees) */
+function lean(rig: CameraRig) {
+  return Math.asin(THREE.MathUtils.clamp(new THREE.Vector3(1, 0, 0).applyQuaternion(rig.camera.quaternion).y, -1, 1)) / DEG;
+}
+function mouseAimRig(hdg: number, climb: number) {
+  const rig = new CameraRig(new THREE.PerspectiveCamera(70, 1.5, 0.1, 1e5));
+  rig.setMode('chase');
+  aimAt(rig, hdg, climb);
+  return rig;
+}
+
+test('mouse-aim: looking all the way round, the horizon stays level at any climb or dive', () => {
+  for (const climb of [-70, -30, 0, 25, 45, 80])
+    for (const up of [0, 0.3, -0.4]) {
+      const rig = mouseAimRig(35, climb), ac = jet();
+      rig.lookHeld = true;
+      rig.addLook(0, up);
+      for (let i = 0; i < 180; i++) {
+        rig.addLook(4 * DEG, 0);
+        rig.update(1 / 60, ac as never, null);
+        assert.ok(Math.abs(lean(rig)) < 0.01, `climb ${climb}: leans ${lean(rig).toFixed(1)} degrees`);
+      }
+    }
+});
+
+test('mouse-aim: to the sides and behind, the view looks along the ground whatever the climb', () => {
+  for (const climb of [-55, -20, 0, 40, 55]) {
+    const rig = mouseAimRig(0, climb), ac = jet();
+    rig.lookHeld = true;
+    for (let round = 60; round <= 300; round += 10) {
+      rig.addLook((round === 60 ? 60 : 10) * DEG, 0);
+      for (let i = 0; i < 90; i++) rig.update(1 / 60, ac as never, null);
+      // (only the raised view's couple of degrees down)
+      assert.ok(Math.abs(Math.asin(view(rig, ac).fwd.y)) < 3 * DEG, `climb ${climb}, ${round} round: ${(Math.asin(view(rig, ac).fwd.y) / DEG).toFixed(1)}`);
+    }
+  }
+});
+
+test('mouse-aim: no jump as the aim loops while the view is off to one side', () => {
+  for (const side of [0.5, 1.4, 3]) {
+    const rig = mouseAimRig(0, 0), ac = jet();
+    rig.addLook(side, 0);
+    for (let i = 0; i < 90; i++) rig.update(1 / 60, ac as never, null);
+    let prev = rig.camera.quaternion.clone();
+    for (let c = 1; c <= 720; c++) {
+      aimAt(rig, 0, c);
+      rig.update(1 / 60, ac as never, null);
+      assert.ok(Math.abs(rig.camera.quaternion.dot(prev)) > Math.cos((5 * DEG) / 2), `side ${side}: jumped at ${c}`);
+      prev = rig.camera.quaternion.clone();
+    }
+  }
+});
+
+test('mouse-aim: a climbing aim, dragged over the top and round to a side: upright in place after 1 s', () => {
+  let turned = 0;
+  for (const [climb, up, side] of [[40, 110, 0.5], [40, 110, 2], [-30, -100, 1], [130, 10, 0.6], [75, 60, 1.2]]) {
+    const rig = mouseAimRig(0, climb), ac = jet();
+    rig.lookHeld = true;
+    rig.addLook(side, -up * DEG);
+    for (let k = 0; k < 120; k++) rig.update(1 / 60, ac as never, null);
+    const start = view(rig, ac);
+    if (start.up.y >= 0) continue;
+    turned++;
+    idleChecked(rig, ac, 4, start, `climb ${climb}`);
+    assert.ok(view(rig, ac).up.y > 0, `climb ${climb}: not upright`);
+    assert.ok(Math.abs(lean(rig)) < 0.01, `climb ${climb}: leans`);
+  }
+  assert.ok(turned >= 4, `only ${turned} were upside down`);
+});
+
+test('mouse-aim: with no look the view is along the aim, as it was', () => {
+  for (const [h, c] of [[0, 0], [70, 40], [-120, -65], [10, 130]]) {
+    const rig = mouseAimRig(h, c), ac = jet();
+    for (let i = 0; i < 90; i++) rig.update(1 / 60, ac as never, null);
+    // (the raised view: a little down from the aim)
+    assert.ok(view(rig, ac).fwd.dot(rig.aimDir!) > Math.cos(3 * DEG), `heading ${h} climb ${c}`);
+    assert.equal(rig.camera.up.y > 0, c < 90);
+  }
+});
+
+test('mouse-aim: looking around holds still over the ground while the jet turns and loops under it', () => {
+  const rig = mouseAimRig(0, 5), ac = jet();
+  rig.lookHeld = true;
+  rig.addLook(0.9, 0.3);
+  for (let i = 0; i < 90; i++) rig.update(1 / 60, ac as never, null);
+  const f0 = view(rig, ac).fwd;
+  for (let i = 0; i <= 400; i++) {
+    aimAt(rig, i * 0.3, 5 + i);
+    rig.update(1 / 60, ac as never, null);
+    assert.ok(Math.abs(lean(rig)) < 0.01, `leans at ${i}`);
+    assert.ok(view(rig, ac).up.y > 0, `upside down at ${i}`);
+    assert.ok(view(rig, ac).fwd.dot(f0) > Math.cos(13 * DEG), `view swung at ${i}`);
+  }
+});
+
+test('mouse-aim: dragging right turns the view right on the screen, also upside down', () => {
+  for (const climb of [30, 150]) {
+    const rig = mouseAimRig(0, climb), ac = jet();
+    for (let i = 0; i < 90; i++) rig.update(1 / 60, ac as never, null);
+    const right = new THREE.Vector3(1, 0, 0).applyQuaternion(rig.camera.quaternion);
+    rig.lookHeld = true;
+    rig.addLook(0.2, 0);
+    for (let i = 0; i < 90; i++) rig.update(1 / 60, ac as never, null);
+    assert.ok(view(rig, ac).fwd.dot(right) > 0.05, `climb ${climb}`);
+  }
+});
+
+test('camera-roll setting: level while looking around, rolls with the jet again afterwards', () => {
+  const rig = new CameraRig(new THREE.PerspectiveCamera(70, 1.5, 0.1, 1e5));
+  rig.setMode('chase');
+  rig.followRoll = true;
+  const ac = jet();
+  ac.fm.up.set(Math.sin(40 * DEG), Math.cos(40 * DEG), 0);
+  ac.fm.right.set(Math.cos(40 * DEG), -Math.sin(40 * DEG), 0);
+  idle(rig, ac, 1);
+  assert.ok(Math.abs(lean(rig)) > 35, 'does not roll with the jet');
+  rig.lookHeld = true;
+  rig.addLook(1.2, 0);
+  let prev = lean(rig);
+  for (let i = 0; i < 120; i++) {
+    rig.update(1 / 60, ac as never, null);
+    assert.ok(Math.abs(lean(rig) - prev) < 6, 'the horizon jumped');
+    prev = lean(rig);
+  }
+  assert.ok(Math.abs(lean(rig)) < 0.1, `leans ${lean(rig).toFixed(1)} while looking`);
+  idle(rig, ac, 8);
+  assert.ok(Math.abs(lean(rig)) > 35, 'does not roll with the jet again');
+});

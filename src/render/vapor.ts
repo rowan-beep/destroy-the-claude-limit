@@ -10,7 +10,9 @@ import * as THREE from 'three';
 import type { Aircraft } from '../aircraft/aircraft';
 import type { AirframeVisual } from '../aircraft/models/visual';
 import { vaporNoiseReady, startVaporNoise } from './vaporNoise';
-import { VortexRopes, type Rope, type RopeStyle } from './vaporRopes';
+import { VortexRopes, type Rope, type RopeAir, type RopeStyle } from './vaporRopes';
+import { wakePair } from './wake';
+import { atmosphere } from '../core/atmosphere';
 import { newVaporLight, type VaporLight } from './vaporLight';
 import { ShockCloud, shockSamples } from './shockCloud';
 import { VAPOR_PROFILES, type VaporProfile } from './vaporProfiles';
@@ -415,6 +417,9 @@ export class VaporFx {
   loadK = 0;
   transK = 0;
   private hidden = false;
+  /** the load the wing's wake is made by, without the shivers of the ride (G) */
+  private lift = 1;
+  private flown = 0;
 
   constructor(
     readonly ac: Aircraft,
@@ -450,7 +455,7 @@ export class VaporFx {
       this.emitters.push({
         // (it leaves near the back of the tip)
         rope: null, at: new THREE.Vector3(tip.x, skinAt(tip, 0.7) + 0.04, tip.le + 0.8 * (tip.te - tip.le)), pivot: null, head: [], onset: p.tip.onset, gain: p.tip.strength,
-        style: { w0: 0.12, w1: 0.95, life: p.tip.life, alpha: 0.9, wander: 1.4 },
+        style: { w0: 0.12, w1: 0.95, life: p.tip.life, alpha: 0.9, wander: 0.5, tip: { side, out: Math.abs(tip.x), seed: seed * 50 } },
       });
     }
     // ---- tailplanes and canards, each on its own pivot so the vapour moves with it
@@ -520,10 +525,10 @@ export class VaporFx {
     const on = (this.loadK > 0.015 || this.transK > 0.015) && vaporNoiseReady() && !this.hidden;
     // the flicker: strongest while the cloud is only just forming, calmer when the jet is well wrapped
     const amp = 0.42 * smoothstep(0, 0.25, this.loadK) * (1 - 0.6 * this.loadK);
-    const left = amp * flicker(this.t, 0), right = amp * flicker(this.t, 37.7);
+    const flickL = amp * flicker(this.t, 0), flickR = amp * flicker(this.t, 37.7);
     for (const c of this.clouds) {
       c.mesh.visible = on;
-      if (on) c.update(this.loadK, this.transK * 0.8, this.shock.shockZ(m), light, now, left, right);
+      if (on) c.update(this.loadK, this.transK * 0.8, this.shock.shockZ(m), light, now, flickL, flickR);
     }
 
     // ---- the sound barrier
@@ -543,8 +548,12 @@ export class VaporFx {
     // ---- the vortex ropes
     if (this.ropes) {
       const spacing = Math.max(3, fm.tas * 0.035);
+      // (the wing leaves its lift in the air as a pair of vortices: they carry the threads along)
+      const right = new THREE.Vector3(1, 0, 0).applyQuaternion(fm.quat), lift = new THREE.Vector3().crossVectors(right, fm.vel).normalize();
+      this.lift += (Math.max(0, g) - this.lift) * (1 - Math.exp(-dt * 4));
+      const air: RopeAir = { right, lift, pair: wakePair(this.ac.spec.span, this.ac.spec.wingArea, fm.mass * 9.81 * this.lift, atmosphere(alt).rho, fm.tas), flown: (this.flown += fm.vel.length() * dt) };
       for (const e of this.emitters) {
-        const str = e.gain * smoothstep(e.onset, e.onset + 0.35, this.loadK + 0.6 * (e.at.x < 0 ? left : right));
+        const str = e.gain * smoothstep(e.onset, e.onset + 0.35, this.loadK + 0.6 * (e.at.x < 0 ? flickL : flickR));
         if (str < 0.03 || this.hidden) {
           if (e.rope) {
             e.rope.emitting = false;
@@ -553,7 +562,7 @@ export class VaporFx {
           continue;
         }
         if (!e.rope) e.rope = this.ropes.create(e.style);
-        e.rope.add(this.toWorld(e.at, e.pivot), now, str, spacing);
+        e.rope.add(this.toWorld(e.at, e.pivot), now, str, spacing, air);
         e.rope.head = e.head.map((h) => this.toWorld(h, e.pivot));
         e.rope.headStrength = str;
       }

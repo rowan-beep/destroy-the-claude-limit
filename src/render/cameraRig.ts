@@ -26,7 +26,6 @@ const _v2 = new THREE.Vector3();
 const _v3 = new THREE.Vector3();
 const _q = new THREE.Quaternion();
 const _q2 = new THREE.Quaternion();
-const _q2b = new THREE.Quaternion();
 /** how long the roll upright takes (s) */
 const ROLL_TIME = 0.7;
 const _up = new THREE.Vector3();
@@ -43,6 +42,21 @@ export function orbitTurn(heading: number, pitch: number, out = new THREE.Quater
   out.setFromAxisAngle(_Y, heading);
   return out.multiply(_q2.setFromAxisAngle(_X, -pitch));
 }
+
+const wrapPi = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
+/**
+ * Mouse-aim: how far up the view looks with no up/down drag, from the aim's climb and how far round the look is.
+ * Straight ahead it is the aim's own climb; by LEVEL_BY to either side it is level with the ground, so looking round
+ * from a climbing jet shows the horizon and not the sky. (An aim within 30 degrees of straight up or down keeps more
+ * and more of its climb: level is ahead on one side of the vertical and behind on the other, and nothing may jump.)
+ */
+function viewClimb(climb: number, yaw: number): number {
+  const c = climb - Math.round(climb / Math.PI) * Math.PI;
+  const level = Math.sign(c) * Math.min(Math.abs(c), 2 * (Math.PI / 2 - Math.abs(c)));
+  return climb - level * smoothstep(0, LEVEL_BY, Math.abs(wrapPi(yaw)));
+}
+/** GUESS: 60 degrees to the side, picked by eye */
+const LEVEL_BY = 60 * DEG;
 const _e = new THREE.Euler(0, 0, 0, 'YXZ');
 const _m = new THREE.Matrix4();
 
@@ -72,6 +86,14 @@ export class CameraRig {
   /** the roll still to unwind after turning upright (radians, eased to 0 over ROLL_TIME) */
   private rollLeft = 0;
   private rollT = 0;
+  /** mouse-aim: the aim's heading and climb last frame (the whole view is held still over the ground while you look around) */
+  private aimHdg = 0;
+  private aimClimb = 0;
+  private aimSeen = false;
+  /** -1 while the mouse-aim view is upside down: dragging right still turns the view right on the screen */
+  private yawSide = 1;
+  /** the camera-roll setting's share (1: rolls with the jet, 0: level with the ground, while looking around) */
+  private rollShare = 1;
   /** the mouse-aim view's raised lift, eased (so turning upright does not jump it) */
   private liftSm = -1;
   chaseDist = 1;
@@ -139,7 +161,7 @@ export class CameraRig {
       this.stillTime = 0;
       this.stayPut = false;
     }
-    this.lookYaw -= dx;
+    this.lookYaw -= dx * this.yawSide;
     // (a free camera: no limit up, down or round, in the chase view (see orbitTurn) and in the cockpit alike;
     // past straight up the view carries on over the top, and whole turns come off in update())
     this.lookPitch -= dy;
@@ -207,6 +229,10 @@ export class CameraRig {
     if (this.autoCenter && this.mode === 'chase') this.recenter(dt);
     this.autoCenter = false;
     if (this.mode !== 'chase') this.rollLeft = 0;
+    if (this.mode !== 'chase' || !this.aimDir) {
+      this.aimSeen = false;
+      this.yawSide = 1;
+    }
     this.lookYawSm = damp(this.lookYawSm, this.lookYaw, 14, dt);
     this.lookPitchSm = damp(this.lookPitchSm, this.lookPitch, 14, dt);
     // a whole turn over the top comes off both the drag and its smoothed copy, so nothing jumps
@@ -313,32 +339,56 @@ export class CameraRig {
       // the jet, drag down to look from above). The orbit is measured from
       // the aim's own heading, so it works the same flying any direction
       const a = this.aimDir;
-      // the aim's own frame (looking along the aim, its up the game's aimUp: upside down past the top), then the
-      // free look turned in it (no limit either way, see orbitTurn)
-      const au = this.aimUp ?? _Y;
-      const aimFrame = (): THREE.Quaternion => {
-        const ar = _v3.crossVectors(a, au).normalize();
-        _m.makeBasis(ar, _up.crossVectors(ar, a).normalize(), _v.copy(a).negate());
-        return _q.setFromRotationMatrix(_m).multiply(orbitTurn(this.lookYawSm, -this.lookPitchSm, _q2b));
-      };
-      let q = aimFrame();
-      // upside down and left alone for UPSIDE_DOWN_IDLE: turn upright right where it is. The aim's up turned over and
-      // the free look mirrored give the same line of sight from the same spot, the right way up (the jet keeps its
-      // course: the aim itself does not move); the roll then unwinds on screen
-      if (this.mayRight && this.aimUp && _up.set(0, 1, 0).applyQuaternion(q).y < 0) {
-        this.aimUp.negate();
-        this.lookYaw = -this.lookYaw;
-        this.lookYawSm = -this.lookYawSm;
-        this.lookPitch = -this.lookPitch;
-        this.lookPitchSm = -this.lookPitchSm;
-        this.startRoll();
-        q = aimFrame();
+      // The aim as a heading and a climb angle (past 90 degrees: over the top, its up the game's aimUp), and the free
+      // look added to those two. So the look always turns about the ground's vertical and the horizon stays level
+      // whatever the jet or the aim does: turned in the aim's own frame it leaned as far as the aim was climbing.
+      const au = _up.copy(this.aimUp ?? _Y).addScaledVector(a, -a.dot(this.aimUp ?? _Y)).normalize();
+      const ar = _v3.crossVectors(a, au);
+      let hdg = Math.atan2(-ar.z, ar.x);
+      let climb = Math.atan2(a.y, au.y);
+      const auY = au.y;
+      // looking around while the aim follows the jet's nose (flying by keys, auto-fly): the view holds its direction
+      // over the ground instead of pitching and turning with the jet
+      if (this.aimSeen && this.lookHeld) {
+        const dh = wrapPi(hdg - this.aimHdg);
+        const was = viewClimb(this.aimClimb, this.lookYawSm);
+        this.lookYaw -= dh;
+        this.lookYawSm -= dh;
+        const dc = wrapPi(viewClimb(climb, this.lookYawSm) - was);
+        this.lookPitch -= dc;
+        this.lookPitchSm -= dc;
       }
+      // upside down and left alone for UPSIDE_DOWN_IDLE: turn upright right where it is (the jet keeps its course: the
+      // aim itself does not move); the roll then unwinds on screen. Half a turn round with the climb mirrored about
+      // straight up is the same line of sight from the same spot, the right way up
+      const pitchNow = viewClimb(climb, this.lookYawSm) + this.lookPitchSm;
+      if (this.mayRight && Math.cos(pitchNow) < 0) {
+        if (this.aimUp && auY < 0) {
+          // (the aim itself is over the top: its up turns over, which is that half turn)
+          this.aimUp.negate();
+          hdg += Math.PI;
+          climb = Math.PI - climb;
+        } else {
+          // (only the look is: it turns over, and the aim stays the right way up)
+          this.lookYaw += Math.PI;
+          this.lookYawSm += Math.PI;
+        }
+        const drag = this.lookPitch - this.lookPitchSm;
+        this.lookPitchSm = wrapPi(Math.PI - pitchNow - viewClimb(climb, this.lookYawSm));
+        this.lookPitch = this.lookPitchSm - drag;
+        this.startRoll();
+      }
+      this.aimHdg = hdg;
+      this.aimClimb = climb;
+      this.aimSeen = true;
+      const pitch = viewClimb(climb, this.lookYawSm) + this.lookPitchSm;
+      this.yawSide = Math.cos(pitch) < 0 ? -1 : 1;
+      const q = orbitTurn(hdg + this.lookYawSm, -pitch, _q);
       const dir = _v3.set(0, 0, -1).applyQuaternion(q);
       // the usual raised view fades out as the camera swings underneath
       // (and out again past straight below, so it is gone where the look angle wraps round at 180 degrees: within
       // the old +-85 degrees it is the lift it always was)
-      const liftTo = dist * 0.18 * clamp(1 - this.lookPitchSm / (20 * DEG), 0, 1) * clamp((Math.PI - Math.abs(this.lookPitchSm)) / (20 * DEG), 0, 1) * Math.max(0, au.y);
+      const liftTo = dist * 0.18 * clamp(1 - this.lookPitchSm / (20 * DEG), 0, 1) * clamp((Math.PI - Math.abs(this.lookPitchSm)) / (20 * DEG), 0, 1) * Math.max(0, auY);
       // (held where it was while a view just turned upright is left alone, so it stays put; back as soon as the player moves)
       const held = this.stayPut && this.stillTime >= UPSIDE_DOWN_IDLE;
       if (this.liftSm < 0) this.liftSm = liftTo;
@@ -395,7 +445,13 @@ export class CameraRig {
       const lookAt = _v.copy(fm.pos).add(new THREE.Vector3(0, ac.spec.height * 0.25, 0));
       // rolling with the jet (the camera-roll setting): the orbit's up turned by the jet's bank round the line of
       // sight (from behind, as the jet's own up was; and it stays smooth over the top, where that went vertical)
-      if (this.followRoll) orbitUp.applyAxisAngle(_v3.subVectors(lookAt, cam.position).normalize(), Math.atan2(-fm.right.y, fm.up.y));
+      // While you look around it is level with the ground instead, and rolls with the jet again once the view is back home
+      const looking = this.lookHeld || Math.abs(this.lookYaw) > 0.02 || Math.abs(this.lookPitch) > 0.02;
+      this.rollShare = damp(this.rollShare, looking ? 0 : 1, 6, dt);
+      if (this.followRoll) {
+        const bank = Math.atan2(-fm.right.y, fm.up.y);
+        orbitUp.applyAxisAngle(_v3.subVectors(lookAt, cam.position).normalize(), bank * this.rollShare);
+      }
       cam.up.copy(orbitUp);
       this.applyRoll(cam.up, _v3.subVectors(lookAt, cam.position), dt);
       cam.lookAt(lookAt);

@@ -39,6 +39,18 @@ const note = (h: string, ...d: string[]): Note => ({ h, d });
 
 export const RELEASES: Release[] = [
   {
+    version: '7.40.0',
+    date: '2026-12-28',
+    air: {
+      title: 'Real contrails and a level free look',
+      notes: [
+        improved('Contrails', 'Contrails now behave like real ones: the exhaust winds up behind the wings, sinks, weaves and breaks apart into ragged arcs. Each jet leaves its own, and a hard turn tears it up sooner.'),
+        improved('Wingtip trails', 'The threads off the wingtips are finer and uneven, draw together behind the jet, and stay with the air instead of stretching along behind you.'),
+        improved('Level free look', 'Looking around your jet from outside now stays level with the ground, however the jet is climbing or banking.'),
+      ],
+    },
+  },
+  {
     version: '7.39.0',
     date: '2026-12-27',
     air: {

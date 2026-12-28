@@ -18,6 +18,10 @@ attribute vec4 iTanA;    // which way the trail runs there, and how thick the sm
 attribute vec4 iTanB;
 attribute vec4 iColor;   // colour, and the trail's own pattern
 attribute vec2 iAlong;   // distance along the trail (in billows)
+#ifdef SPIN
+attribute vec2 iAge;     // seconds since it was laid (below nought: it turns the other way)
+flat varying vec2 vAge;
+#endif
 uniform vec3 uEye;
 uniform float uPixel;
 flat varying vec4 vA;
@@ -41,6 +45,9 @@ void main() {
   vTanB = vec4( iTanB.xyz, iTanB.w * iB.w / rb );
   vColor = iColor;
   vAlong = iAlong;
+  #ifdef SPIN
+    vAge = iAge;
+  #endif
   float R = max( ra, rb );
   vec3 u = normalize( abs( axis.y ) < 0.9 ? cross( axis, vec3( 0.0, 1.0, 0.0 ) ) : cross( axis, vec3( 1.0, 0.0, 0.0 ) ) ), v = cross( axis, u );
   // (at a bend the shared plane is slanted: the box reaches as far as the tube does)
@@ -63,6 +70,9 @@ flat varying vec4 vTanA;
 flat varying vec4 vTanB;
 flat varying vec4 vColor;
 flat varying vec2 vAlong;
+#ifdef SPIN
+flat varying vec2 vAge;
+#endif
 varying vec3 vRel;
 void main() {
   vec3 dir = normalize( vRel ), axis = vB.xyz - vA.xyz;
@@ -89,6 +99,10 @@ void main() {
   if ( t1 <= t0 ) discard;
 
   vec3 sun = volSunDir - axis * dot( volSunDir, axis );
+  #ifdef WAKE
+    // (a contrail is always white: its colour carries the wing's right side)
+    vec3 ea = normalize( vColor.rgb - axis * dot( vColor.rgb, axis ) + 1e-5 ), eb = cross( axis, ea );
+  #endif
   float dt = ( t1 - t0 ) / float( STEPS ), T = 1.0;
   vec3 col = vec3( 0.0 );
   for ( int i = 0; i < STEPS; i ++ ) {
@@ -99,9 +113,36 @@ void main() {
     float along = mix( vAlong.x, vAlong.y, k );
     #ifdef TWIST
       // a vortex: the farther from its core, the less it has turned
-      float turn = along * 2.1 - 1.6 * length( o ), ct = cos( turn ), st = sin( turn );
+      float turn = along * 1.7 + mix( vAge.x, vAge.y, k ) * 2.6 - 1.6 * length( o ), ct = cos( turn ), st = sin( turn );
+      float l1 = length( o );
       o = o * ct + cross( axis, o ) * st;
+      // a hair-thin core, and thin wisps wound round it that come and go along the thread
+      float wisp = textureLod( volNoise, o * 0.21 + vec3( 0.71, 0.53, 0.47 ) * along * 0.11 + vColor.a * 2.0, 0.0 ).r;
+      float thread = exp( - l1 * l1 * 9.0 ) * ( 0.45 + 0.75 * smoothstep( 0.35, 0.75, wisp ) ) + 0.5 * smoothstep( 0.55, 0.85, wisp ) * ( 1.0 - smoothstep( 0.35, 0.95, l1 ) );
     #endif
+    #ifdef WAKE
+      // exhaust caught in a vortex: it spins, fast at the core and slower outside, and is wound up ever tighter
+      float age = mix( vAge.x, vAge.y, k ), old = abs( age ), l0 = length( o );
+      // (the difference stops growing as the vortex tires, or it would end in hair-thin rings)
+      float wound = 5.0 * ( 1.0 - exp( - old / 5.0 ) );
+      float turn = sign( age ) * ( old * 0.9 + wound * 0.5 / ( 0.4 + l0 ) ) + along * 0.5, ct = cos( turn ), st = sin( turn );
+      vec3 c = o * ct + cross( axis, o ) * st;
+      // (its pattern lies in the trail's own frame, the wing's right and lift: in the world's it would be combed one way)
+      // (and as the rope widens its grain stays as coarse, instead of being stretched into bristles)
+      c = vec3( dot( c, ea ), dot( c, eb ), 0.0 ) * max( 1.0, r / 4.0 );
+      // (and it churns on: no two moments look the same)
+      vec3 drift = vec3( 0.011, -0.017, 0.013 ) * old + vColor.a;
+      vec4 n = textureLod( volNoise, vec3( c.xy * 0.15, along * 0.16 ) + drift, 0.0 );
+      float f = textureLod( volNoise, vec3( c.xy * 0.36, along * 0.34 ) + ( n.gba - 0.5 ) * 0.2 + drift, 0.0 ).g;
+      // tufts thrown off at the edge, here and there along it and on one side or the other
+      float tuft = textureLod( volNoise, vec3( c.xy * 0.09, along * 0.06 ) + vColor.a * 3.0, 0.0 ).r;
+      float rag = smoothstep( 0.3, 6.0, old ), soft = smoothstep( 5.0, 24.0, old );
+      float edge = l0 * ( 1.5 + ( 0.55 - tuft ) * 1.5 * ( 0.35 + 0.65 * rag ) );
+      float core = exp( - l0 * l0 * 14.0 ) * ( 1.0 - smoothstep( 9.0, 22.0, old ) );
+      // (the old smoke is spread thin and soft: no crumbs)
+      float d = clamp( ( 1.0 - edge + ( n.r - 0.6 ) * ( 0.9 + 0.2 * rag ) - ( 1.0 - f ) * ( 0.35 + 0.15 * rag - 0.35 * soft ) + 0.13 ) * mix( 1.7, 0.9, soft ), 0.0, 1.0 );
+      d = max( d * ( 0.55 + 0.45 * smoothstep( 0.0, 0.5, l0 ) ), core * 0.9 ) * smoothstep( 1.0, 0.7, l0 );
+    #else
     // the smoke's own shape: it grows as the smoke spreads, and never slides along it
     vec3 q = o * 0.17 + vec3( 0.71, 0.53, 0.47 ) * along * 0.17 + vColor.a;
     vec4 n = textureLod( volNoise, q, 0.0 );
@@ -111,6 +152,10 @@ void main() {
     float body = 1.0 - length( c ) * ( 1.18 + 0.5 * ( 0.5 - w.r ) );
     float f = textureLod( volNoise, q * 3.1 + ( n.gba - 0.5 ) * 0.12, 0.0 ).g;
     float d = clamp( ( body + ( n.r - 0.62 ) * 0.95 - ( 1.0 - f ) * 0.34 + 0.12 ) * 2.6, 0.0, 1.0 ) * smoothstep( 1.0, 0.8, length( o ) );
+    #ifdef TWIST
+      d = min( 1.0, thread ) * mix( 0.45, 1.0, d );
+    #endif
+    #endif
     if ( d <= 0.0 ) continue;
     // how opaque it is across its middle, as a density
     float tau = -log( 1.0 - min( mix( vTanA.w, vTanB.w, k ), 0.97 ) ) * 1.5;
@@ -123,7 +168,11 @@ void main() {
   float a = 1.0 - T;
   if ( a < 0.003 ) discard;
   float mid = 0.5 * ( t0 + t1 );
-  col = vColor.rgb * col / a;
+  #ifdef WAKE
+    col *= vec3( 0.97, 0.98, 1.0 ) / a;
+  #else
+    col = vColor.rgb * col / a;
+  #endif
   #ifdef USE_FOG
     col = mix( col, hazeColor( dir * mid ), altitudeFogFactor( dir * mid ) );
   #endif
@@ -194,7 +243,7 @@ export class Trail {
   }
 }
 
-const FLOATS = 22; // a piece of a trail: iA iB iTanA iTanB iColor iAlong
+const FLOATS = 24; // a piece of a trail: iA iB iTanA iTanB iColor iAlong iAge
 
 /** The pieces of tube that trails and vortex threads are drawn with: laid out anew every frame. */
 export class Tubes {
@@ -215,7 +264,7 @@ export class Tubes {
     this.buf = new THREE.InstancedInterleavedBuffer(this.D, FLOATS);
     this.buf.setUsage(THREE.DynamicDrawUsage);
     let at = 0;
-    for (const [name, size] of [['iA', 4], ['iB', 4], ['iTanA', 4], ['iTanB', 4], ['iColor', 4], ['iAlong', 2]] as const) {
+    for (const [name, size] of [['iA', 4], ['iB', 4], ['iTanA', 4], ['iTanB', 4], ['iColor', 4], ['iAlong', 2], ['iAge', 2]] as const) {
       this.geo.setAttribute(name, new THREE.InterleavedBufferAttribute(this.buf, size, at));
       at += size;
     }
@@ -257,9 +306,11 @@ export class Tubes {
 
   /**
    * One point of a tube (they come in order; `first` and `last` are its ends): where it is, which way the
-   * tube runs there (any length), its radius, how opaque it is, and how far along the tube it lies (in billows).
+   * tube runs there (any length), its radius, how opaque it is, how far along the tube it lies (in billows), and
+   * for a contrail how old it is (s; below nought for the one that turns the other way). A contrail's `c` is not
+   * its colour but the direction of the wing's right side.
    */
-  point(first: boolean, last: boolean, x: number, y: number, z: number, tx: number, ty: number, tz: number, r: number, a: number, along: number, c: THREE.Color, seed: number): void {
+  point(first: boolean, last: boolean, x: number, y: number, z: number, tx: number, ty: number, tz: number, r: number, a: number, along: number, c: THREE.Color, seed: number, age = 0): void {
     const D = this.D, tl = Math.sqrt(tx * tx + ty * ty + tz * tz) || 1;
     // this point ends the piece before it and begins the next (both end in the plane across the tube here)
     for (let s = 0; s < 2; s++) {
@@ -273,13 +324,16 @@ export class Tubes {
       D[o + 9] = ty / tl;
       D[o + 10] = tz / tl;
       D[o + 11] = a;
-      if (s === 0) D[o + 17] = along;
-      else {
+      if (s === 0) {
+        D[o + 17] = along;
+        D[o + 19] = age;
+      } else {
         D[o + 16] = c.r;
         D[o + 17] = c.g;
         D[o + 18] = c.b;
         D[o + 19] = seed;
         D[o + 20] = along;
+        D[o + 22] = age;
         this.count++;
       }
     }

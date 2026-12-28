@@ -21,6 +21,8 @@ import { shinyStores } from '../aircraft/models/missiles';
 import { cloneMaterial } from '../aircraft/models/kit';
 import { ParticleSystem } from './particles';
 import { TrailRenderer, Trail } from './trails';
+import { ContrailRenderer, contrailSample, wakePair, type Contrail } from './wake';
+import { atmosphere } from '../core/atmosphere';
 import { MotorPhase, smokeDensity, trailStyle } from './missileSmoke';
 import { getSoftDotTexture } from './textures';
 import { rand, randGauss } from '../core/rng';
@@ -65,6 +67,9 @@ const MAX_BURNS = 40;
 const WHITE_SMOKE = srgb(0.92, 0.92, 0.94);
 const GREY_SMOKE = srgb(0.55, 0.55, 0.57);
 const _nozzle = new THREE.Vector3();
+const _right = new THREE.Vector3();
+const _lift = new THREE.Vector3();
+const _air = { T: 0, p: 0, rho: 0, a: 0, sigma: 0, delta: 0 };
 /** a motor's smoke: white with a touch of tan (GUESS, from photos of Sparrows and Sidewinders) */
 const MOTOR_SMOKE = srgb(0.93, 0.915, 0.89);
 const DARK_SMOKE = srgb(0.12, 0.12, 0.13);
@@ -90,7 +95,9 @@ export class CombatRenderer {
   private tracerEnd: Float32Array;
   private tracerCol: Float32Array;
   private burns: Burn[] = [];
-  private contrails = new Map<Aircraft, Trail[]>();
+  private contrails = new Map<Aircraft, { trail: Contrail; load: number }>();
+  /** the exhaust of jets up high, wound up by the wake of their wings */
+  readonly wakes = new ContrailRenderer();
   /** the vapour on the wings and tail and the cone, made the first time a jet needs them */
   private vapors = new Map<Aircraft, VaporFx>();
   /** the vortex threads the jets leave in the air (all jets share one mesh) */
@@ -125,7 +132,7 @@ export class CombatRenderer {
   ) {
     this.smoke = new ParticleSystem(9000, null, false, 14);
     this.fire = new ParticleSystem(6000, getSoftDotTexture(), true, 16);
-    scene.add(this.smoke.mesh, this.fire.mesh, this.trails.mesh, this.ropes.mesh);
+    scene.add(this.smoke.mesh, this.fire.mesh, this.trails.mesh, this.ropes.mesh, this.wakes.mesh);
     scene.add(this.flames.mesh, this.skin.mesh);
     this.lights = new FireLights(scene);
     this.eject = new EjectionEffects(scene, this.smoke, this.fire, this.trails);
@@ -185,6 +192,7 @@ export class CombatRenderer {
     this.lights.clear();
     this.flames.dispose();
     this.skin.dispose();
+    this.wakes.dispose();
   }
 
   /** Show or hide everything this renderer draws (the replay borrows the scene). */
@@ -199,6 +207,7 @@ export class CombatRenderer {
     this.skin.mesh.visible = v;
     if (!v) this.lights.clear();
     this.ropes.mesh.visible = v;
+    this.wakes.mesh.visible = v;
     if (!v) for (const vf of this.vapors.values()) vf.setHidden(true);
     this.eject.setVisible(v);
   }
@@ -206,7 +215,7 @@ export class CombatRenderer {
   /** what a kill draws (wreck, ejection, blast), for the loading screen to draw once (see Game.warmView) */
   effectSamples(): THREE.Object3D[] {
     // (the x-ray's shell and parts: compiled at load, not on the first press of `)
-    return [ejectionSamples(), jetDeathSamples(), xraySamples(), ...vaporSamples()];
+    return [ejectionSamples(), jetDeathSamples(), xraySamples(), contrailSample(), ...vaporSamples()];
   }
 
   clearEffects(): void {
@@ -217,6 +226,7 @@ export class CombatRenderer {
     this.muzzles.length = 0;
     this.lights.clear();
     this.contrails.clear();
+    this.wakes.clear();
     this.ropes.clear();
     for (const vf of this.vapors.values()) vf.dispose();
     this.vapors.clear();
@@ -244,7 +254,7 @@ export class CombatRenderer {
     releaseAirframe(v);
     this.aircraftVis.delete(a);
     this.gunSmokeAcc.delete(a);
-    this.contrails.delete(a);
+    this.endContrail(a);
     this.vapors.get(a)?.dispose();
     this.vapors.delete(a);
   }
@@ -591,6 +601,7 @@ export class CombatRenderer {
     this.smoke.update(dt, cam);
     this.fire.update(dt, cam);
     this.trails.update(this.time, cam);
+    this.wakes.update(this.time, cam);
 
     for (const m of this.muzzles) {
       this.flames.add('gun', m.p, m.dir, 1.7 * m.size * rand(0.75, 1.2), 0.3 * m.size, rand(0.8, 1.1), Math.random(), 0);
@@ -624,6 +635,14 @@ export class CombatRenderer {
     vf.update(dt, this.vaporLight, this.time);
   }
 
+  /** the jet lays no more of its contrail; what hangs in the sky lives on */
+  private endContrail(a: Aircraft): void {
+    const ct = this.contrails.get(a);
+    if (!ct) return;
+    ct.trail.emitting = false;
+    this.contrails.delete(a);
+  }
+
   /** each firing jet's firing time banked towards its next gun smoke puff (see gunSmokePuffs) */
   private gunSmokeAcc = new Map<Aircraft, number>();
 
@@ -635,20 +654,21 @@ export class CombatRenderer {
     // contrails at altitude
     // (only in the band where they really form: none in the thin air near space)
     const wantContrail = alt > 8200 && alt < 17000 && !fm.onGround;
-    let cts = this.contrails.get(a);
-    if (wantContrail) {
-      if (!cts) {
-        cts = v.nozzles.map(() => this.trails.create({ width0: 3, width1: 26, life: 40, color: WHITE_SMOKE, alpha: 0.45 * Math.min(1, (alt - 8200) / 1500), spacing: 30, fadeIn: 1.2 }));
-        this.contrails.set(a, cts);
-      }
-      v.nozzles.forEach((n, i) => {
-        tmp.copy(n.pos).setZ(n.pos.z + 18).applyQuaternion(q).add(fm.pos);
-        cts![i].add(tmp, this.time);
-      });
-    } else if (cts) {
-      for (const t of cts) t.emitting = false;
-      this.contrails.delete(a);
-    }
+    if (wantContrail && v.nozzles.length) {
+      const n = v.nozzles[0].pos;
+      let ct = this.contrails.get(a);
+      if (!ct) this.contrails.set(a, (ct = { trail: this.wakes.create(Math.abs(n.x)), load: fm.nz }));
+      // (the wing's load, without the shivers of the ride)
+      ct.load += (fm.nz - ct.load) * Math.min(1, dt * 2.5);
+      const speed = fm.vel.length();
+      _right.set(1, 0, 0).applyQuaternion(q);
+      _lift.crossVectors(_right, fm.vel).normalize().multiplyScalar(ct.load < 0 ? -1 : 1);
+      if (ct.load < 0) _right.negate();
+      tmp.set(0, n.y, n.z).applyQuaternion(q).add(fm.pos);
+      // (it comes and goes at the edges of the band instead of being switched on)
+      const air = smoothstep(8200, 9700, alt) * (1 - smoothstep(15200, 17000, alt));
+      ct.trail.add(tmp, this.time, _right, _lift, wakePair(a.spec.span, a.spec.wingArea, fm.mass * 9.81 * Math.abs(ct.load), atmosphere(alt, _air).rho, speed), air);
+    } else this.endContrail(a);
 
     // damage smoke / fire
     const burning = a.damage.fire > 0 || !a.alive;

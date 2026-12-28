@@ -3,6 +3,17 @@
 Every update gets a version number and notes here. The game shows the same
 notes under **NOTES** in the menu.
 
+## v7.40.0 (2026-12-28)
+
+### Air Combat: Real contrails and a level free look
+
+- **Improved: Contrails**
+  - Contrails now behave like real ones: the exhaust winds up behind the wings, sinks, weaves and breaks apart into ragged arcs. Each jet leaves its own, and a hard turn tears it up sooner.
+- **Improved: Wingtip trails**
+  - The threads off the wingtips are finer and uneven, draw together behind the jet, and stay with the air instead of stretching along behind you.
+- **Improved: Level free look**
+  - Looking around your jet from outside now stays level with the ground, however the jet is climbing or banking.
+
 ## v7.39.0 (2026-12-27)
 
 ### Air Combat: Fire that lights things up, and gun doors
