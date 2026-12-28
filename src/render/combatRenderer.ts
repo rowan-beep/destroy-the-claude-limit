@@ -34,9 +34,10 @@ import { EjectionEffects, ejectionSamples } from './ejection';
 import { JetDeathFx, jetDeathSamples } from './jetDeath';
 import { addImpact, seaHeight } from '../world/seaWaves';
 import { xraySamples } from '../aircraft/models/xray';
-import { FIRE_COLOR, FireLights } from './fireLights';
+import { darkness, FIRE_COLOR, FireLights } from './fireLights';
 import { Flames } from './flames';
 import { SkinGlow } from './skinGlow';
+import { LandingLights } from './landingLights';
 import { flareBurn, flareWind, gunShot, motorFlame } from './fireShapes';
 import { NIGHT } from './night';
 
@@ -110,6 +111,8 @@ export class CombatRenderer {
   readonly lights: FireLights;
   private flames = new Flames();
   private skin = new SkinGlow();
+  /** the beams of the lamps on the landing gear */
+  private beams: LandingLights;
   /** ground guns that fired since the last frame */
   private muzzles: { p: THREE.Vector3; dir: THREE.Vector3; size: number }[] = [];
 
@@ -135,6 +138,7 @@ export class CombatRenderer {
     scene.add(this.smoke.mesh, this.fire.mesh, this.trails.mesh, this.ropes.mesh, this.wakes.mesh);
     scene.add(this.flames.mesh, this.skin.mesh);
     this.lights = new FireLights(scene);
+    this.beams = new LandingLights(scene);
     this.eject = new EjectionEffects(scene, this.smoke, this.fire, this.trails);
 
     const MAXT = 3000;
@@ -190,6 +194,7 @@ export class CombatRenderer {
     this.death.clear();
     this.scene.remove(this.smoke.mesh, this.fire.mesh, this.trails.mesh, this.tracerMesh, this.flames.mesh, this.skin.mesh);
     this.lights.clear();
+    this.beams.clear();
     this.flames.dispose();
     this.skin.dispose();
     this.wakes.dispose();
@@ -205,7 +210,10 @@ export class CombatRenderer {
     this.tracerMesh.visible = v;
     this.flames.mesh.visible = v;
     this.skin.mesh.visible = v;
-    if (!v) this.lights.clear();
+    if (!v) {
+      this.lights.clear();
+      this.beams.clear();
+    }
     this.ropes.mesh.visible = v;
     this.wakes.mesh.visible = v;
     if (!v) for (const vf of this.vapors.values()) vf.setHidden(true);
@@ -225,6 +233,7 @@ export class CombatRenderer {
     this.burns.length = 0;
     this.muzzles.length = 0;
     this.lights.clear();
+    this.beams.clear();
     this.contrails.clear();
     this.wakes.clear();
     this.ropes.clear();
@@ -405,6 +414,14 @@ export class CombatRenderer {
     v.lamps((p, reach, c) => this.skin.add(p, reach, c[0], c[1], c[2]));
   }
 
+  /** the landing light: on once the gear is down */
+  private landingLight(a: Aircraft, v: AirframeVisual): void {
+    const on = a.alive ? Math.min(1, Math.max(0, (a.fm.gearPos - 0.9) * 10)) : 0;
+    if (on <= 0) return;
+    const p = new THREE.Vector3(), dir = new THREE.Vector3();
+    if (v.landingLamp(p, dir)) this.beams.add({ who: a, player: a === this.playerAircraft, p, dir, on });
+  }
+
   /** Dust thrown up around a ground blast. */
   dustRing(pos: THREE.Vector3, radius: number): void {
     for (let i = 0; i < 26; i++) {
@@ -497,11 +514,15 @@ export class CombatRenderer {
     sampleVaporLight(this.scene, this.vaporLight, this.sim.sunDir);
     this.vaporLight.humidity = this.sim.humidity;
     this.lights.begin();
+    this.beams.begin();
     this.flames.begin(cam);
     this.skin.begin(cam);
     for (const [a, v] of this.aircraftVis) {
       v.update(dt);
-      if (v.root.visible && !v.wreck) this.lamps(v, a.fm.pos.distanceTo(cam));
+      if (v.root.visible && !v.wreck) {
+        this.lamps(v, a.fm.pos.distanceTo(cam));
+        this.landingLight(a, v);
+      }
       if (!v.wreck && v.root.visible) v.hazeSources(this.haze);
       v.updateLod(v.root.position.distanceTo(cam), tanHalf);
       if (a.fm.crashed) {
@@ -611,6 +632,7 @@ export class CombatRenderer {
     this.flames.finish();
     this.skin.finish();
     this.lights.finish(dt, cam, this.playerAircraft?.fm.pos ?? null);
+    this.beams.finish(dt, cam, darkness());
   }
 
   /** the vapour on the wings and tail in a hard pull, the vortex threads, and the cone near Mach 1 (low, damp air) */

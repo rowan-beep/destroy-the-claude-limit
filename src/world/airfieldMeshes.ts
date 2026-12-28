@@ -5,6 +5,8 @@
 
 import * as THREE from 'three';
 import { keepLightsVisible } from '../render/night';
+import { bakeLamps, FIELD_LAMPS, lampStrength, litByLamps, type GroundLamp } from '../render/lampLight';
+import { darkness } from '../render/fireLights';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { AIRFIELDS, AirfieldDef, activeMap } from './islands';
 import { makePavementTexture, makeTextTexture, getSoftDotTexture } from '../render/textures';
@@ -75,6 +77,7 @@ function mats() {
     struct: new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }),
     glass: new THREE.MeshStandardMaterial({ color: 0x223344, metalness: 0.6, roughness: 0.15 }),
   };
+  for (const m of [sharedMats.asphalt, sharedMats.shoulder, sharedMats.concrete, sharedMats.white, sharedMats.yellow]) litByLamps(m, FIELD_LAMPS);
   // the Dune Sea: runways of packed, dark sand (the paving tinted brown; the markings stay)
   if (activeMap.id === 'dune') {
     sharedMats.asphalt.color.setRGB(1.45, 1.15, 0.82);
@@ -104,6 +107,9 @@ export class AirfieldView {
   private papi: PapiLight[] = [];
   private lights: THREE.Points;
   private beacon: THREE.Mesh;
+  /** the light of its lamps on the ground, worked out when the camera first comes near */
+  private lampLight: ReturnType<typeof bakeLamps> | null = null;
+  private lamps: GroundLamp[] = [];
   private t = Math.random() * 10;
 
   constructor(readonly f: AirfieldDef) {
@@ -212,7 +218,7 @@ export class AirfieldView {
       [farNum, L / 2 - 80, Math.PI],
     ] as [string, number, number][]) {
       const tex = makeTextTexture(txt, 256, 512, { font: 'bold 400px Arial', color: '#ecece8' });
-      const mat = new THREE.MeshLambertMaterial({ map: tex, transparent: true, depthWrite: false });
+      const mat = litByLamps(new THREE.MeshLambertMaterial({ map: tex, transparent: true, depthWrite: false }), FIELD_LAMPS);
       const q = new THREE.Mesh(new THREE.PlaneGeometry(16, 32), mat);
       q.rotation.x = -Math.PI / 2;
       q.rotation.z = rot;
@@ -362,24 +368,27 @@ export class AirfieldView {
     // --- lighting ---------------------------------------------------------
     const pts: number[] = [];
     const cols: number[] = [];
-    const push = (x: number, y: number, z: number, c: [number, number, number]) => {
+    const push = (x: number, y: number, z: number, c: [number, number, number], ground = 1) => {
       pts.push(x, y, z);
       cols.push(...c);
+      this.lamps.push([x, z, [c[0] * ground, c[1] * ground, c[2] * ground]]);
     };
     for (let a = -L / 2; a <= L / 2; a += 60) {
       push(-W / 2 - 1.5, RUNWAY_Y + 0.4, -a, [1, 0.95, 0.8]);
       push(W / 2 + 1.5, RUNWAY_Y + 0.4, -a, [1, 0.95, 0.8]);
     }
     for (let x = -W / 2; x <= W / 2; x += 3) {
-      push(x, RUNWAY_Y + 0.4, L / 2 + 2, [0.2, 1, 0.3]); // threshold green (near end)
-      push(x, RUNWAY_Y + 0.4, -L / 2 - 2, [1, 0.2, 0.15]); // runway end red (far end)
+      push(x, RUNWAY_Y + 0.4, L / 2 + 2, [0.2, 1, 0.3], 0.3); // threshold green (near end)
+      push(x, RUNWAY_Y + 0.4, -L / 2 - 2, [1, 0.2, 0.15], 0.3); // runway end red (far end)
     }
-    // approach lighting (ALSF style) before the near threshold
+    // approach lighting (ALSF style) before the near threshold. (Its lamps point up at the pilot: GUESS, a tenth of
+    // their light spills on the grass)
+    const SPILL = 0.1;
     for (let d = 30; d <= 900; d += 30) {
-      push(0, RUNWAY_Y + 1, L / 2 + d, [1, 1, 0.9]);
-      if (d % 150 === 0) for (let x = -15; x <= 15; x += 3) push(x, RUNWAY_Y + 1, L / 2 + d, [1, 1, 0.9]);
+      push(0, RUNWAY_Y + 1, L / 2 + d, [1, 1, 0.9], SPILL);
+      if (d % 150 === 0) for (let x = -15; x <= 15; x += 3) push(x, RUNWAY_Y + 1, L / 2 + d, [1, 1, 0.9], SPILL);
     }
-    for (let d = 30; d <= 600; d += 30) push(0, RUNWAY_Y + 1, -L / 2 - d, [1, 1, 0.9]);
+    for (let d = 30; d <= 600; d += 30) push(0, RUNWAY_Y + 1, -L / 2 - d, [1, 1, 0.9], SPILL);
     const lg = new THREE.BufferGeometry();
     lg.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
     lg.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
@@ -412,6 +421,15 @@ export class AirfieldView {
     }
     g.updateMatrixWorld(true);
     for (const p of this.papi) p.mesh.getWorldPosition(p.world);
+  }
+
+  /** hand its lamps' light to the ground's materials, as strong as `k` */
+  light(k: number): void {
+    this.lampLight ??= bakeLamps(this.lamps, 0.75, 1.5);
+    FIELD_LAMPS.lampMap.value = this.lampLight.map;
+    FIELD_LAMPS.lampRect.value.copy(this.lampLight.rect);
+    FIELD_LAMPS.lampTo.value.copy(this.group.matrixWorld).invert();
+    FIELD_LAMPS.lampK.value = k;
   }
 
   update(dt: number, cam: THREE.Vector3): void {
@@ -456,11 +474,20 @@ export class AirfieldRenderer {
     const now = performance.now();
     const dt = Math.min(0.1, (now - this.lastT) / 1000);
     this.lastT = now;
+    let near: AirfieldView | null = null, nearD = Infinity;
     for (const v of this.views) {
       const dx = cam.x - v.f.x, dz = cam.z - v.f.z;
       const d = Math.sqrt(dx * dx + dz * dz);
       v.group.visible = d < 90000;
+      if (d < nearD) {
+        nearD = d;
+        near = v;
+      }
       if (v.group.visible) v.update(dt, cam);
     }
+    // (the pools are too small to see from further than this)
+    const fade = Math.min(1, Math.max(0, (9000 - nearD) / 3000));
+    if (near && fade > 0) near.light(lampStrength(darkness()) * fade);
+    else FIELD_LAMPS.lampK.value = 0;
   }
 }

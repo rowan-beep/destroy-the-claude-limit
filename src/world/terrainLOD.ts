@@ -5,6 +5,7 @@
 // stays visible until all of its children are ready.
 
 import * as THREE from 'three';
+import { FIELD_LAMPS, litByLamps } from '../render/lampLight';
 import { activeMap } from './islands';
 import { TERRAIN_LIGHT, TERRAIN_LIGHT_GLSL, applyTerrainLight } from '../render/terrainLight';
 import { MAP_HALF, MAP_SIZE } from '../core/constants';
@@ -652,7 +653,7 @@ export function createTerrainMaterial(): THREE.MeshLambertMaterial {
         }`,
       );
   };
-  return mat;
+  return litByLamps(mat, FIELD_LAMPS);
 }
 
 /**

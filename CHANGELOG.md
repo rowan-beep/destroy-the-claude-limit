@@ -3,6 +3,13 @@
 Every update gets a version number and notes here. The game shows the same
 notes under **NOTES** in the menu.
 
+## v7.41.0 (2026-12-28)
+
+### Air Combat: Landing and runway lights
+
+- **New: Landing and runway lights**
+  - With the gear down your landing lights shine on the runway ahead, and the runway and carrier deck lights glow on the ground around them. They are strongest at night.
+
 ## v7.40.0 (2026-12-28)
 
 ### Air Combat: Real contrails and a level free look

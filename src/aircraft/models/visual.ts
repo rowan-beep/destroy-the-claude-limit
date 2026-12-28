@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { SHADOW_ONLY } from '../../render/layers';
 import { NIGHT, keepLightsVisible } from '../../render/night';
+import { BEAM_DOWN } from '../../render/landingLights';
 import { getSoftDotTexture } from '../../render/textures';
 import type { Aircraft } from '../aircraft';
 import type { WeaponBay, StoreType } from '../specs';
@@ -534,6 +535,35 @@ export class AirframeVisual {
       const [reach, light] = LAMPS[l.kind];
       add(_mB.setFromMatrixPosition(l.mesh.matrixWorld), reach, light);
     }
+  }
+
+  /** the glasses of the lamps on the landing gear, and the middle of each */
+  private gearLamps: { o: THREE.Object3D; at: THREE.Vector3 }[] | null = null;
+
+  /** The landing light: the middle of the lamps on the gear, and which way their beam goes. False: this jet has none. */
+  landingLamp(p: THREE.Vector3, dir: THREE.Vector3): boolean {
+    if (!this.gearLamps) {
+      const glass = partMaterials().lens;
+      this.gearLamps = [];
+      for (const g of this.gear)
+        g.pivot.traverse((o) => {
+          const m = o as THREE.Mesh;
+          if (!m.isMesh || m.material !== glass) return;
+          m.geometry.computeBoundingBox();
+          this.gearLamps!.push({ o: m, at: m.geometry.boundingBox!.getCenter(new THREE.Vector3()) });
+        });
+    }
+    if (!this.gearLamps.length) return false;
+    p.set(0, 0, 0);
+    for (const l of this.gearLamps) {
+      l.o.updateWorldMatrix(true, false);
+      p.add(_mB.copy(l.at).applyMatrix4(l.o.matrixWorld));
+    }
+    p.multiplyScalar(1 / this.gearLamps.length);
+    dir.set(0, -Math.sin(BEAM_DOWN), -Math.cos(BEAM_DOWN)).transformDirection(this.body.matrixWorld);
+    // (just clear of the glass and its can)
+    p.addScaledVector(dir, 0.12);
+    return true;
   }
 
   /** Afterburner plumes at each nozzle. */

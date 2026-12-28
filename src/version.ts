@@ -39,6 +39,16 @@ const note = (h: string, ...d: string[]): Note => ({ h, d });
 
 export const RELEASES: Release[] = [
   {
+    version: '7.41.0',
+    date: '2026-12-28',
+    air: {
+      title: 'Landing and runway lights',
+      notes: [
+        added('Landing and runway lights', 'With the gear down your landing lights shine on the runway ahead, and the runway and carrier deck lights glow on the ground around them. They are strongest at night.'),
+      ],
+    },
+  },
+  {
     version: '7.40.0',
     date: '2026-12-28',
     air: {

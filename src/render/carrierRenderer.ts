@@ -8,6 +8,8 @@
 
 import * as THREE from 'three';
 import { keepLightsVisible } from './night';
+import { bakeLamps, lampStrength, lampUniforms, litByLamps } from './lampLight';
+import { darkness } from './fireLights';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { CARRIERS, Carrier, CarrierLayout } from '../world/carriers';
 import { DECK_HEIGHT, LANDING_AREA } from '../world/islands';
@@ -684,6 +686,8 @@ class CarrierView {
   private waveOff: THREE.Object3D[] = [];
   private lens = new THREE.Group();
   private lights: THREE.Points;
+  /** the deck lamps' light on the deck */
+  private lampLight = lampUniforms();
   private farLights: THREE.Points;
   private jets: AirframeVisual[] | null = null;
   private t = Math.random() * 10;
@@ -712,7 +716,7 @@ class CarrierView {
     hull.receiveShadow = true;
     this.root.add(hull);
     // the flight deck
-    const deckMat = new THREE.MeshStandardMaterial({ map: deckTexture(cls, L, red), roughness: 0.9, metalness: 0.02 });
+    const deckMat = litByLamps(new THREE.MeshStandardMaterial({ map: deckTexture(cls, L, red), roughness: 0.9, metalness: 0.02 }), this.lampLight);
     const deck = new THREE.Mesh(deckTopGeometry(L), deckMat);
     deck.receiveShadow = true;
     this.root.add(deck);
@@ -837,6 +841,9 @@ class CarrierView {
       for (let k = 0; k < n; k++) lights.push([au + ((bu - au) * k) / n, av + ((bv - av) * k) / n, 0.45, [0.35, 0.5, 1]]);
     }
     this.lights = points(lights, lightMaterial(1.3, true));
+    const baked = bakeLamps(lights.filter((l) => l[2] > 0).map(([u, v, , c]) => [v, -u, c] as const), 0.5, 0.5);
+    this.lampLight.lampMap.value = baked.map;
+    this.lampLight.lampRect.value.copy(baked.rect);
     this.root.add(this.lights);
     // lights seen from far away: masthead, side lights, the stern
     const [mu, mv, my] = isl.mast;
@@ -912,6 +919,9 @@ class CarrierView {
       }
     });
     if (this.steam) this.updateSteam(this.steam, dt, cam);
+    this.root.updateMatrixWorld();
+    this.lampLight.lampTo.value.copy(this.root.matrixWorld).invert();
+    this.lampLight.lampK.value = lampStrength(darkness());
     // lights: bright at night, faint by day
     (this.lights.material as THREE.PointsMaterial).opacity = 0.25 + 0.75 * night;
     (this.farLights.material as THREE.PointsMaterial).opacity = (0.15 + 0.85 * night) * (d > 400 ? 1 : d / 400);

@@ -20,6 +20,8 @@ export const SUN_UNIT = 3.3;
  */
 export const FIRE_DECAY = 1.5;
 const EVEN = 6;
+/** how the landing lights' beams fall off (landingLights.ts): slowly, see there */
+export const BEAM_DECAY = 0.5;
 
 export const FIRE_COLOR = {
   /** magnesium: warm white (from a video of a Gripen's flares at night) */
@@ -86,6 +88,12 @@ interface Flash {
 /** (the replay plays into the same scene as the flight: both use the same lights) */
 const POOLS = new WeakMap<THREE.Scene, THREE.PointLight[]>();
 const lum = (c: THREE.Color): number => 0.3 * c.r + 0.59 * c.g + 0.11 * c.b;
+
+/** how dark it is on the ground now: 0 at noon, about 0.7 with the sun just up, 1 on a moonless night */
+export function darkness(): number {
+  const ground = lum(VOLUME.volSunCol.value) * Math.max(0, VOLUME.volSunDir.value.y) + lum(VOLUME.volAmbCol.value);
+  return (1 - Math.min(1, ground)) ** 1.3;
+}
 
 export class FireLights {
   readonly lights: THREE.PointLight[];
@@ -218,6 +226,18 @@ export function tameFireLight(): void {
   const at = '#if ( NUM_SPOT_LIGHTS > 0 ) && defined( RE_Direct )';
   const own = 'fireShoulder';
   if (C.lights_fragment_begin.includes(own) || !C.lights_fragment_begin.includes(at)) return;
+  // (and the same for the landing lights' beams, known by their fall-off: only what they add)
+  const spots = C.lights_fragment_begin.indexOf(at), next = C.lights_fragment_begin.indexOf('#if ( NUM_', spots + at.length + 1);
+  const mine = `#if ( NUM_SPOT_LIGHTS > 0 ) && defined( RE_Direct )`;
+  if (next > 0)
+    C.lights_fragment_begin = `${C.lights_fragment_begin.slice(0, next)}${mine}
+  if ( abs( spotLights[ 0 ].decay - ${BEAM_DECAY.toFixed(1)} ) < 0.01 ) {
+    vec3 bd = reflectedLight.directDiffuse - beam0, bs = reflectedLight.directSpecular - beam1;
+    reflectedLight.directDiffuse = beam0 + bd / ( 1.0 + max( bd.r, max( bd.g, bd.b ) ) * 0.9 );
+    reflectedLight.directSpecular = beam1 + bs / ( 1.0 + max( bs.r, max( bs.g, bs.b ) ) * 1.6 );
+  }
+#endif
+${C.lights_fragment_begin.slice(next)}`;
   C.lights_fragment_begin = C.lights_fragment_begin.replace(
     at,
     `#if ( NUM_POINT_LIGHTS > 0 ) && defined( RE_Direct )
@@ -226,6 +246,9 @@ export function tameFireLight(): void {
     reflectedLight.directDiffuse = fd / ( 1.0 + max( fd.r, max( fd.g, fd.b ) ) * 0.6 );
     reflectedLight.directSpecular = fs / ( 1.0 + max( fs.r, max( fs.g, fs.b ) ) * 1.6 );
   }
+#endif
+${mine}
+  vec3 beam0 = reflectedLight.directDiffuse, beam1 = reflectedLight.directSpecular;
 #endif
 ${at}`,
   );
