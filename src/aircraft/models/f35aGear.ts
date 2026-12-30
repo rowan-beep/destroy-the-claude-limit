@@ -124,7 +124,7 @@ function drape(g: THREE.BufferGeometry, hinge: THREE.Vector3, on: Under, most = 
   return o;
 }
 /** What a door shows inside: its edges, a floor over all of it, a pressed panel with dishes and a bead round it (`panel` and `dishes` as [z, x]; the geometry is in the door's own frame but for its edges, which are moved there too). */
-export function inside(skin: THREE.BufferGeometry, plan: P2[], hinge: THREE.Vector3, face: Face, panel: P2[], dishes: P2[][], on = OWN, bend?: [number, number, number]): THREE.BufferGeometry[] {
+export function inside(skin: THREE.BufferGeometry, plan: P2[], hinge: THREE.Vector3, face: Face, panel: P2[], dishes: P2[][], on = OWN, bend?: [number, number, number], cells?: P2): THREE.BufferGeometry[] {
   // (lit like the skin they follow, not triangle by triangle)
   const even = (g: THREE.BufferGeometry): THREE.BufferGeometry => {
     const p = g.attributes.position, n = g.attributes.normal, q = new THREE.Vector3();
@@ -140,7 +140,7 @@ export function inside(skin: THREE.BufferGeometry, plan: P2[], hinge: THREE.Vect
     }
     return g;
   };
-  return [rim(skin, DOOR_T, inPlan(plan)).translate(-hinge.x, -hinge.y, -hinge.z), ...([[press(face, plan.map(([x, z]): P2 => [z, x]), [], 0.0015, 0, bend), 0.9], [press(face, panel, dishes, 0.018, 0, bend), 1], [press(face, panel, [grow(panel, -0.02)], 0.026, 0, bend), 1.05]] as const).map(([g, t]) => even(drape(tint(g, t), hinge, on))), ...dishes.flatMap((o) => dish(face, o).map((g) => even(drape(g, hinge, on))))];
+  return [rim(skin, DOOR_T, inPlan(plan)).translate(-hinge.x, -hinge.y, -hinge.z), ...([[press(face, plan.map(([x, z]): P2 => [z, x]), [], 0.0015, 0, bend, cells), 0.9], [press(face, panel, dishes, 0.018, 0, bend, cells), 1], [press(face, panel, [grow(panel, -0.02)], 0.026, 0, bend, cells), 1.05]] as const).map(([g, t]) => even(drape(tint(g, t), hinge, on))), ...dishes.flatMap((o) => dish(face, o).map((g) => even(drape(g, hinge, on))))];
 }
 /** steps across a bay's mouth, from its far edge back */
 export const ACROSS = Array.from({ length: 19 }, (_, i) => 1 - (i + 1) / 20);

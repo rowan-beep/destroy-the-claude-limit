@@ -115,6 +115,9 @@ export interface StationDef {
   bay?: WeaponBay;
   /** internal stations: where the store sits once its bay is open (lowered on its launcher) */
   bayOut?: [number, number, number];
+  /** where in the bay the launcher's arms end (x, y on the body): left out, they are of one length and move with the store */
+  armX?: number;
+  armY?: number;
 }
 
 /** F-22 weapons bays: the big main bay under the belly and one each side of the intakes */
@@ -1008,18 +1011,18 @@ const F22: AircraftSpec = {
     damage: 7,
     dispersionMil: 4.5,
     // under its door beside the right wing's root (the muzzle is just below the skin, the fire stands on it)
-    port: [1.53, 0.32, -1.15],
+    port: [1.66, 0.1, -0.48],
     doorS: 0.2, // GUESS (on film: open within a frame or three)
   },
   stations: [
-    { id: 1, label: 'L SIDE BAY', pos: [-1.2, -0.3, -0.45], allowed: [AIM9], mount: 'internal', bay: 'left', bayOut: [-2.0, -0.62, -0.45] },
-    { id: 2, label: 'MAIN BAY 1', pos: [-0.7, -0.62, 0.6], allowed: [AIM120], mount: 'internal', bay: 'main', bayOut: [-0.7, -0.93, 0.6] },
-    { id: 3, label: 'MAIN BAY 2', pos: [-0.42, -0.62, 0.6], allowed: [AIM120, GBU39], mount: 'internal', bay: 'main', bayOut: [-0.42, -0.93, 0.6] },
-    { id: 4, label: 'MAIN BAY 3', pos: [-0.14, -0.62, 0.6], allowed: [AIM120, GBU39], mount: 'internal', bay: 'main', bayOut: [-0.14, -0.93, 0.6] },
-    { id: 5, label: 'MAIN BAY 4', pos: [0.14, -0.62, 0.6], allowed: [AIM120, GBU39], mount: 'internal', bay: 'main', bayOut: [0.14, -0.93, 0.6] },
-    { id: 6, label: 'MAIN BAY 5', pos: [0.42, -0.62, 0.6], allowed: [AIM120, GBU39], mount: 'internal', bay: 'main', bayOut: [0.42, -0.93, 0.6] },
-    { id: 7, label: 'MAIN BAY 6', pos: [0.7, -0.62, 0.6], allowed: [AIM120], mount: 'internal', bay: 'main', bayOut: [0.7, -0.93, 0.6] },
-    { id: 8, label: 'R SIDE BAY', pos: [1.2, -0.3, -0.45], allowed: [AIM9], mount: 'internal', bay: 'right', bayOut: [2.0, -0.62, -0.45] },
+    { id: 1, label: 'L SIDE BAY', pos: [-1.41, -0.53, -0.62], allowed: [AIM9], mount: 'internal', bay: 'left', bayOut: [-1.98, -0.93, -0.62], armX: -1.235, armY: -0.46 },
+    { id: 2, label: 'MAIN BAY 1', pos: [-0.75, -0.72, -0.5], allowed: [AIM120], mount: 'internal', bay: 'main', bayOut: [-0.75, -1.3, -0.5], armX: -0.75, armY: -0.52 },
+    { id: 3, label: 'MAIN BAY 2', pos: [-0.485, -0.72, -0.85], allowed: [AIM120, GBU39], mount: 'internal', bay: 'main', bayOut: [-0.485, -1.3, -0.78], armX: -0.485, armY: -0.52 },
+    { id: 4, label: 'MAIN BAY 3', pos: [-0.22, -0.72, -0.5], allowed: [AIM120, GBU39], mount: 'internal', bay: 'main', bayOut: [-0.22, -1.3, -0.5], armX: -0.22, armY: -0.52 },
+    { id: 5, label: 'MAIN BAY 4', pos: [0.22, -0.72, -0.5], allowed: [AIM120, GBU39], mount: 'internal', bay: 'main', bayOut: [0.22, -1.3, -0.5], armX: 0.22, armY: -0.52 },
+    { id: 6, label: 'MAIN BAY 5', pos: [0.485, -0.72, -0.85], allowed: [AIM120, GBU39], mount: 'internal', bay: 'main', bayOut: [0.485, -1.3, -0.78], armX: 0.485, armY: -0.52 },
+    { id: 7, label: 'MAIN BAY 6', pos: [0.75, -0.72, -0.5], allowed: [AIM120], mount: 'internal', bay: 'main', bayOut: [0.75, -1.3, -0.5], armX: 0.75, armY: -0.52 },
+    { id: 8, label: 'R SIDE BAY', pos: [1.41, -0.53, -0.62], allowed: [AIM9], mount: 'internal', bay: 'right', bayOut: [1.98, -0.93, -0.62], armX: 1.235, armY: -0.46 },
   ],
   loadouts: [
     {
@@ -1048,7 +1051,7 @@ const F22: AircraftSpec = {
   // a conventional signature (no stealth advantage in the game)
   rcs: 8,
   irSignature: 1.05,
-  gear: { nose: -5.5, main: 0.95, track: 1.55, height: 2.05 },
+  gear: { nose: -3.75, main: 2.29, track: 1.615, height: 2.0 },
   hitRadius: 5.8,
   paint: { top: '#8b9196', bottom: '#9ba1a5', accent: '#6b7176' },
 };

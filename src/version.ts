@@ -39,6 +39,17 @@ const note = (h: string, ...d: string[]): Note => ({ h, d });
 
 export const RELEASES: Release[] = [
   {
+    version: '7.44.0',
+    date: '2026-12-30',
+    air: {
+      title: 'The F-22A Raptor, rebuilt',
+      notes: [
+        improved('F-22A Raptor', 'Rebuilt from nose to tail: the real body with its sharp edge and slanted intakes, wings and tails at their true size, the two-grey stealth paint with saw-tooth panel lines, flat nozzles that open and swing, and detailed landing gear.'),
+        improved('F-22A weapon bays', 'Weapon bays you can look into, with missiles that swing out on their launchers, where the real jet has them.'),
+      ],
+    },
+  },
+  {
     version: '7.43.0',
     date: '2026-12-30',
     air: {

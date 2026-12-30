@@ -516,12 +516,13 @@ export function bayLauncher(spec: AircraftSpec, def: StationDef, store: StoreTyp
   // (the main bay's AVEL lowers it on two slanted parallel arms from a beam at the bay roof, like the
   // YF-22's launcher picture; the side bays' trapeze swings it out on two straight ones)
   const lean = side ? 0 : L * 0.4;
-  for (const dz of [-0.45, 0.45]) {
+  // (arms that end on the jet itself are drawn on their own: bayArms)
+  if (def.armX === undefined) for (const dz of [-0.45, 0.45]) {
     const a = v3(0, ytop - 0.012, 0.05 + dz);
     const b = a.clone().addScaledVector(d, L).add(v3(0, 0, lean));
     parts.push(rod(a, b, side ? 0.024 : 0.026, 0.024, 6));
   }
-  if (!side) {
+  if (!side && def.armX === undefined) {
     const beam = rb(0.1, 0.055, 1.35, 0.02);
     beam.translate(d.x * L, ytop - 0.012 + d.y * L + 0.02, 0.05 + lean);
     parts.push(beam);
@@ -529,6 +530,19 @@ export function bayLauncher(spec: AircraftSpec, def: StationDef, store: StoreTyp
   const c = C(spec.type === 'SU57' ? '#9aa3a8' : '#8a8f93');
   for (const g of parts) paint(g, c);
   return join(parts);
+}
+
+/**
+ * The arms of a launcher whose bay is too shallow for arms of one length: each runs from the launcher's back (store's frame) to a fixed place in the
+ * bay (body frame), a sleeve with a ram in it, drawn one metre long and laid out anew as the launcher moves (gear.ts, doorRod).
+ */
+export function bayArms(def: StationDef, store: StoreType): { g: THREE.BufferGeometry; at: [number, number, number]; to: [number, number, number] }[] {
+  if (def.armX === undefined || def.armY === undefined || !def.bay) return [];
+  const y = storeRadius(store) + (def.bay === 'main' ? 0.05 : 0.09), lean = def.bay === 'main' ? 0.24 : 0;
+  return [-0.45, 0.45].map((dz) => ({
+    g: join([paint(rod(v3(0, 0, 0), v3(0, 0.52, 0), 0.017, 0.017, 12), C('#c9cccd')), paint(rod(v3(0, 0.5, 0), v3(0, 1, 0), 0.026, 0.026, 12), C('#aeb2b2'))]),
+    at: [0, y, 0.05 + dz], to: [def.armX as number, def.armY as number, def.pos[2] + 0.05 + dz + lean],
+  }));
 }
 
 /** a pylon standing out at a slant from its foot on the body to the store, with the ejector's arms round the store's back */

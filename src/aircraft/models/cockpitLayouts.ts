@@ -101,6 +101,8 @@ export interface CockpitLayout {
   rafale?: boolean;
   /** the F-35A's own fittings (f35aPanel.ts): the hood, the slanting side panels, the pedestal, the sills, the broad bow; no mirrors */
   lightning?: boolean;
+  /** one piece of glass from end to end (the F-22's): no bow and no mirrors, and the rail follows the glass's foot all the way */
+  oneGlass?: boolean;
   /** the panel's outline: the usual one with the knee notch, or the X-15's arched top */
   panelShape?: 'std' | 'arch';
   /** language of the lit legends (master caution, fire) */
@@ -671,6 +673,8 @@ export const COCKPIT_LAYOUTS: Record<AircraftType, CockpitLayout> = {
     seatKind: 'aces',
     seatRecline: 0.3,
     label: 'F-22A',
+    tubMax: 0.43,
+    oneGlass: true,
     lockShoot: false,
     stick: 'side',
     grip: 'side',

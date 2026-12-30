@@ -845,11 +845,14 @@ export interface SkinParams {
   seamDepth?: number;
   /** upright sides standing over the wing's root, kept out of the coarse occlusion volume's shade: from z to z, above y, how light (0..1) */
   openSide?: [number, number, number, number];
+  /** the skin is coated all over: no rows of fasteners show at the frames and stringers */
+  coated?: boolean;
   /**
    * fins that stand beside the body at the same length and height, so that both would show the same piece of the side sheets: outside x,
-   * behind z and above y the paint is read `dz` along and `dy` up from its place (the livery draws the fins there)
+   * behind z and above y the paint is read `dz` along and `dy` up from its place (the livery draws the fins there);
+   * `inner`: only the faces turned to the middle, which carry other marks than the outer ones
    */
-  finSheet?: { x: number; z: number; y: number; dz: number; dy: number };
+  finSheet?: { x: number; z: number; y: number; dz: number; dy: number; inner?: boolean };
   /** a wall inside an intake, seen past the outer side at the same length and height: inside x, from z0 to z1 and below y it is plain, in the paint found at one place [z, y] of the side sheets */
   plainWall?: { x: number; z0: number; z1: number; y: number; at: [number, number] };
   /** camouflage patches over the factory paint: their colour and strength (0..1) */
@@ -890,10 +893,11 @@ uniform vec3 aoMin;
 uniform vec3 aoSize;
 uniform float aoOn;
 uniform vec4 camo;        // the factory scheme's camouflage patches: colour, strength (0 = none)
-uniform vec3 finFrom;     // the fins' own piece of the side sheets: outside x (0 = off), behind z, above y
+uniform vec3 finFrom;     // the fins' own piece of the side sheets: outside x (0 = off, below 0 = only the faces turned inward), behind z, above y
 uniform vec2 finMove;     // and how far off it lies, along and up
 uniform vec4 plainIn;     // the plain wall inside an intake: inside x (0 = off), from z, to z, below y
 uniform vec2 plainAt;     // where its paint is found on the side sheets
+uniform float fastRows;    // rows of fasteners at the frames and stringers (0 = coated over)
 uniform float camoSpine;  // 1 = the F-16's single patch over the back (spineMask) instead of the mottled ones
 uniform vec4 aoOpen;     // upright sides kept light: z from, z to, y above, how light (0 = off)
 varying vec3 vSkin;
@@ -983,7 +987,7 @@ const SKIN_FRAG = /* glsl */ `
     if ( wB > 0.01 ) { vec4 t = texture2D( skinBot, uB ); m += vec4( t.rgb * t.a, t.a ) * wB; vec4 b = texture2D( skinBot, uB, 3.0 ); mb += vec4( b.rgb * b.a, b.a ) * wB; }
     if ( wS > 0.01 ) {
       vec4 t, b;
-      if ( finFrom.x > 0.0 && abs( vSkin.x ) > finFrom.x && vSkin.z > finFrom.y && vSkin.y > finFrom.z ) {
+      if ( finFrom.x != 0.0 && abs( vSkin.x ) > abs( finFrom.x ) && vSkin.z > finFrom.y && vSkin.y > finFrom.z && ( finFrom.x > 0.0 || sn.x * vSkin.x < 0.0 ) ) {
         // (with the slopes of the unmoved place: the jump at the fin's foot is not one)
         vec2 sx = dFdx( vSkin.zy ) / vec2( skinBox.z, skinH ), sy = dFdy( vSkin.zy ) / vec2( skinBox.z, skinH );
         vec2 uF = uS + finMove / vec2( skinBox.z, skinH );
@@ -1161,7 +1165,7 @@ const SKIN_FRAG = /* glsl */ `
       // screws round the access panels: along the drawn seams, every 6 cm
       float sr = max( 0.003, skinPx * 0.5 );
       float sc = ( 1.0 - smoothstep( sr * 0.8, sr * 1.2, length( vec2( ( fract( vSkin.z / 0.06 + 0.5 ) - 0.5 ) * 0.06, ( fract( sAcross / 0.06 + 0.5 ) - 0.5 ) * 0.06 ) ) ) ) * smoothstep( 0.15, 0.5, dark ) * pow( 0.003 / sr, 0.2 );
-      float fast = max( max( rivA, rivB ) * 0.8 * rk, sc * skinMid ) * step( radomeZ, vSkin.z );
+      float fast = max( max( rivA, rivB ) * fastRows * 0.8 * rk, sc * skinMid ) * step( radomeZ, vSkin.z );
       // heads sit a hair proud of the paint, a little darker and duller where it is thin
       // (with fine seams, flat until they are several pixels across: one or two pixels wide, each was a light and a dark speck)
       skinDepth -= fast * 0.00045 * ( seamDepth > 0.0 ? 1.0 - smoothstep( 0.0004, 0.0011, skinPx ) : skinNear );
@@ -1329,8 +1333,9 @@ export function skinMaterial(p: SkinParams): THREE.MeshStandardMaterial {
     aoMin: { value: new THREE.Vector3() },
     aoSize: { value: new THREE.Vector3(1, 1, 1) },
     aoOn: { value: 0 },
+    fastRows: { value: p.coated ? 0 : 1 },
     aoOpen: { value: new THREE.Vector4(...(p.openSide ?? [0, 0, 0, 0])) },
-    finFrom: { value: p.finSheet ? new THREE.Vector3(p.finSheet.x, p.finSheet.z, p.finSheet.y) : new THREE.Vector3() },
+    finFrom: { value: p.finSheet ? new THREE.Vector3(p.finSheet.inner ? -p.finSheet.x : p.finSheet.x, p.finSheet.z, p.finSheet.y) : new THREE.Vector3() },
     plainIn: { value: p.plainWall ? new THREE.Vector4(p.plainWall.x, p.plainWall.z0, p.plainWall.z1, p.plainWall.y) : new THREE.Vector4() },
     plainAt: { value: new THREE.Vector2(...(p.plainWall?.at ?? [0, 0])) },
     finMove: { value: p.finSheet ? new THREE.Vector2(p.finSheet.dz, p.finSheet.dy) : new THREE.Vector2() },
@@ -1360,7 +1365,7 @@ function applySkin(mat: THREE.MeshStandardMaterial, uniforms: Record<string, THR
       .replace('#include <aomap_fragment>', '#include <aomap_fragment>\n' + SKIN_AO)
       .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + SKIN_BOUNCE);
   };
-  mat.customProgramCacheKey = () => 'skin-v18';
+  mat.customProgramCacheKey = () => 'skin-v19';
   void id;
 }
 

@@ -32,7 +32,7 @@ export const poly = (k: readonly P2[]): Fn => (t) => { let i = 0; while (i < k.l
 
 type StripAt = (z: number) => P2[];
 /** the curves through() would draw for a strip's numbers, all of them read at once; from the lower edge to the upper one, or the other way with `turn` */
-const strip = (o: Strip, turn = false): StripAt => {
+export const strip = (o: Strip, turn = false): StripAt => {
   const zs = o.z.map((z) => z / 1000), n = zs.length, w = o.p[0].length, ys = o.p.map((r) => r.map((q) => q / 10000));
   const slope = ys.map((_, i) => {
     const j = Math.max(1, Math.min(n - 2, i)), h0 = zs[j] - zs[j - 1], h1 = zs[j + 1] - zs[j];
@@ -49,7 +49,7 @@ const strip = (o: Strip, turn = false): StripAt => {
   };
 };
 /** the last few thousand answers of a function of z, kept (they are shared: read them, don't write in them) */
-const lately = <T>(f: (z: number) => T): ((z: number) => T) => { const m = new Map<number, T>(); return (z) => { let r = m.get(z); if (r === undefined) { if (m.size > 6000) m.clear(); m.set(z, (r = f(z))); } return r; }; };
+export const lately = <T>(f: (z: number) => T): ((z: number) => T) => { const m = new Map<number, T>(); return (z) => { let r = m.get(z); if (r === undefined) { if (m.size > 6000) m.clear(); m.set(z, (r = f(z))); } return r; }; };
 const nose = strip(NOSE), side = strip(SIDE), top = strip(TOP), cup = strip(CUP, true), clo = strip(CLO, true), upf = strip(UPF, true), ups = strip(UPS, true), loa = strip(LOA, true), lob = strip(LOB, true), spi = strip(SPI), dor = strip(DOR);
 
 /** the places along the jet where one part of the body ends and the next begins: the nose, the glass (its front tip and its rear edge), the intake's joint with the deck and with the belly, the hump's open end, the wheel bays' bulge, the scoop at the fin's foot, the rudder, the engine's ring */
@@ -233,7 +233,7 @@ function intake(Z: number[]): Intake {
 
 // --- the wings, the foreplanes and the fin --------------------------------------------------------------------------------------------
 
-const plane = (f: Foil, le: Fn, te: Fn): Plane => {
+export const plane = (f: Foil, le: Fn, te: Fn): Plane => {
   const xs = f.x.map((v) => v / 1000), half = (t: number[][]) => { const c = DEPTH.map((_, j) => through(xs, t.map((r) => r[j] / 1000), true)); return (x: number) => c.map((q) => q(x)); };
   return { le, te, lo: half(f.lo), hi: half(f.hi) };
 };

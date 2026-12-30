@@ -3,6 +3,15 @@
 Every update gets a version number and notes here. The game shows the same
 notes under **NOTES** in the menu.
 
+## v7.44.0 (2026-12-30)
+
+### Air Combat: The F-22A Raptor, rebuilt
+
+- **Improved: F-22A Raptor**
+  - Rebuilt from nose to tail: the real body with its sharp edge and slanted intakes, wings and tails at their true size, the two-grey stealth paint with saw-tooth panel lines, flat nozzles that open and swing, and detailed landing gear.
+- **Improved: F-22A weapon bays**
+  - Weapon bays you can look into, with missiles that swing out on their launchers, where the real jet has them.
+
 ## v7.43.0 (2026-12-30)
 
 ### Air Combat: The Gripen E, rebuilt

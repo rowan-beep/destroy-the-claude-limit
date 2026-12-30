@@ -206,11 +206,30 @@ export function hang(v: AirframeVisual, skin: THREE.BufferGeometry, d: Omit<Door
 /** a door's thickness */
 export const DOOR_T = 0.014;
 
+/** a triangle cut along the lines k = 0, d, 2 d ... */
+function sliced(t: THREE.Vector3[], k: 'x' | 'y', d: number): THREE.Vector3[][] {
+  const lo = Math.min(t[0][k], t[1][k], t[2][k]), hi = Math.max(t[0][k], t[1][k], t[2][k]), out: THREE.Vector3[][] = [];
+  let rest = t;
+  for (let i = Math.floor(lo / d + 1e-6) + 1; i * d < hi - 1e-6; i++) {
+    const at = i * d, under: THREE.Vector3[] = [], over: THREE.Vector3[] = [];
+    rest.forEach((a, j) => {
+      const b = rest[(j + 1) % rest.length], u = a[k] - at, w = b[k] - at;
+      if (u <= 1e-9) under.push(a);
+      if (u >= -1e-9) over.push(a);
+      if ((u < -1e-9 && w > 1e-9) || (u > 1e-9 && w < -1e-9)) { const m = a.clone().lerp(b, u / (u - w)); m[k] = at; under.push(m); over.push(m); }
+    });
+    if (under.length > 2) out.push(under);
+    rest = over;
+  }
+  if (rest.length > 2) out.push(rest);
+  return out.flatMap((p) => p.slice(2).map((c, i) => [p[0], p[i + 1], c]));
+}
+
 /** a point of a door's inner face, and which way is in: by how far along the jet (z) and how far down the door from its hinge (a) */
 export type Face = (z: number, a: number) => { p: THREE.Vector3; n: THREE.Vector3 };
 
-/** A flat outline (z, a), with its holes, `h` thick, laid on a door's inner face: how the pressed panel inside is made. Where |a| lies between the first two numbers of `bend` it is cut in steps of the third. */
-export function press(face: Face, outline: P2[], holes: P2[][], h: number, base = 0, bend?: [number, number, number]): THREE.BufferGeometry {
+/** A flat outline (z, a), with its holes, `h` thick, laid on a door's inner face: how the pressed panel inside is made. Where |a| lies between the first two numbers of `bend` it is cut in steps of the third. `cells`: cut along straight lines this far apart (z, a) instead, which takes far fewer triangles on a long panel. */
+export function press(face: Face, outline: P2[], holes: P2[][], h: number, base = 0, bend?: [number, number, number], cells?: P2): THREE.BufferGeometry {
   const s = new THREE.Shape(outline.map(([a, b]) => new THREE.Vector2(a, b)));
   for (const q of holes) s.holes.push(new THREE.Path(q.map(([a, b]) => new THREE.Vector2(a, b))));
   const g = new THREE.ExtrudeGeometry(s, { depth: h, bevelEnabled: false }), q = g.attributes.position;
@@ -218,7 +237,8 @@ export function press(face: Face, outline: P2[], holes: P2[][], h: number, base 
   let tris: THREE.Vector3[][] = [];
   for (let i = 0; i < q.count; i += 3) tris.push([0, 1, 2].map((k) => V(q.getX(i + k), q.getY(i + k), q.getZ(i + k))));
   const step = (a: number, b: number) => (bend && Math.max(Math.abs(a), Math.abs(b)) > bend[0] && Math.min(Math.abs(a), Math.abs(b)) < bend[1] ? bend[2] : 0.075);
-  for (let pass = 0; pass < (bend ? 16 : 9); pass++) {
+  if (cells) for (const [k, d] of [['x', cells[0]], ['y', cells[1]]] as const) tris = tris.flatMap((t) => sliced(t, k, d));
+  else for (let pass = 0; pass < (bend ? 16 : 9); pass++) {
     let more = false;
     tris = tris.flatMap((t) => {
       const long = (p: THREE.Vector3, q: THREE.Vector3) => Math.max(Math.abs(p.y - q.y) / step(p.y, q.y), Math.abs(p.x - q.x) / 0.16), l0 = long(t[0], t[1]), l1 = long(t[1], t[2]), l2 = long(t[2], t[0]), L = Math.max(l0, l1, l2), k = l0 === L ? 0 : l1 === L ? 1 : 2;

@@ -16,7 +16,7 @@ import { airframeMaterials, Section } from './builder';
 import type { WingStation } from './kit';
 import { storeGeometry, pylonGeometry, shoulderGeometry, storeCenterY, storeCenterX, storeRoll, onShoulder, storeRadius, PYLON_DROP } from './stores';
 import { shinyStores } from './missiles';
-import { jetRacks, bayLauncher } from './racks';
+import { jetRacks, bayArms, bayLauncher } from './racks';
 import { WINGTIPS } from './wingtips';
 import { DEG } from '../../core/constants';
 import { clamp, smoothstep } from '../../core/math';
@@ -31,7 +31,7 @@ import { PaintConfig, WRAPS, wrapMask } from './paint';
 import { span, updateGear, type LegRig, type GearMotion } from './gear';
 import type { AoVolume } from './ao';
 import type { HazeSource } from '../../render/heatHaze';
-import { updateSkinDoors } from './gear';
+import { doorRod, updateSkinDoors } from './gear';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 /**
@@ -258,7 +258,7 @@ export class AirframeVisual {
   /** how fast each is swinging (nozzles with a `servo`) */
   private nozzleVel: number[] = [];
   /** weapons-bay doors (F-22): hinged panels that follow the aircraft's bay door positions */
-  bayDoors: { pivot: THREE.Object3D; axis: THREE.Vector3; bay: WeaponBay | 'gun'; maxDeg: number }[] = [];
+  bayDoors: { pivot: THREE.Object3D; axis: THREE.Vector3; bay: WeaponBay | 'gun'; maxDeg: number; /** rods from the bay to this door (gear.ts, doorRod), laid out as it moves */ rods?: THREE.Object3D[] }[] = [];
   /** the dark bay interiors, shown only while their doors are open */
   bayCavities: { mesh: THREE.Object3D; bay: WeaponBay | 'gun' }[] = [];
   /** how far the gun's door is up (it follows the aircraft's, and swings even where that one jumps: replays, other players' jets) */
@@ -977,7 +977,7 @@ export class AirframeVisual {
     v.nozzleMorphs = this.nozzleMorphs.map((n) => ({ mesh: M(n.mesh), i: n.i }));
     v.nozzleOpen = this.nozzles.map(() => -1);
     v.vectoring = this.vectoring.map((g) => ({ pivot: M(g.pivot), side: g.side }));
-    v.bayDoors = this.bayDoors.map((d) => ({ ...d, pivot: M(d.pivot), axis: d.axis.clone() }));
+    v.bayDoors = this.bayDoors.map((d) => ({ ...d, pivot: M(d.pivot), axis: d.axis.clone(), rods: d.rods?.map(M) }));
     v.bayCavities = this.bayCavities.map((c) => ({ mesh: M(c.mesh), bay: c.bay }));
     v.cockpitEye.copy(this.cockpitEye);
     v.canopy = this.canopy ? M(this.canopy) : null;
@@ -1135,6 +1135,13 @@ export class AirframeVisual {
         if (lau) {
           const m = new THREE.Mesh(lau, storeMaterial());
           m.castShadow = true;
+          g.add(m);
+        }
+        for (const a of bayArms(st.def, st.store)) {
+          const m = new THREE.Mesh(a.g, storeMaterial());
+          m.castShadow = true;
+          m.userData.rodAt = a.at;
+          m.userData.rodTo = a.to;
           g.add(m);
         }
         g.visible = false;
@@ -1316,12 +1323,17 @@ export class AirframeVisual {
       const bd = ac.bayDoor, up = ac.spec.gun.doorS;
       if (up) this.gunDoor += clamp(ac.gunDoor - this.gunDoor, -dt / GUN_DOOR_CLOSE_S, dt / up);
       const at = (bay: WeaponBay | 'gun') => (bay === 'gun' ? this.gunDoor : bd[bay]);
-      for (const d of this.bayDoors) d.pivot.quaternion.setFromAxisAngle(d.axis, smoothstep(0, 1, at(d.bay)) * d.maxDeg * DEG);
+      for (const d of this.bayDoors) {
+        d.pivot.quaternion.setFromAxisAngle(d.axis, smoothstep(0, 1, at(d.bay)) * d.maxDeg * DEG);
+        if (d.rods) for (const r of d.rods) { r.visible = at(d.bay) > 0.01; if (r.visible) doorRod(r, d.pivot); }
+      }
       for (const c of this.bayCavities) c.mesh.visible = at(c.bay) > 0.01;
       for (const b of this.bayStores) {
         const k = bd[b.bay];
         b.g.visible = k > 0.02 && !this.firedStations.has(b.id);
-        if (b.g.visible) b.g.position.lerpVectors(b.from, b.to, smoothstep(0.35, 1, k));
+        if (!b.g.visible) continue;
+        b.g.position.lerpVectors(b.from, b.to, smoothstep(0.35, 1, k));
+        for (const o of b.g.children) if (o.userData.rodTo) doorRod(o, b.g);
       }
     }
     this.placeBrakeLinks();

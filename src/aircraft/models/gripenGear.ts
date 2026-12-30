@@ -659,7 +659,7 @@ export function buildGearGripen(v: AirframeVisual, paint: THREE.Material, number
 }
 
 /** the outline pulled tight round some circles [z, y, radius] */
-function hull(c: readonly (readonly number[])[], n = 24): P2[] {
+export function hull(c: readonly (readonly number[])[], n = 24): P2[] {
   const p = c.flatMap(([z, y, r]) => spot(z, y, r, n)).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
   const half = (q: P2[]): P2[] => {
     const o: P2[] = [];
@@ -676,7 +676,7 @@ const spot = (z: number, y: number, q: number, n = 14): P2[] => Array.from({ len
 /** a smooth line through the points */
 const bent = (p: P2[], n = 16): P2[] => new THREE.CatmullRomCurve3(p.map(([z, y]) => V(z, y, 0)), false, 'centripetal').getPoints(n).map((q): P2 => [q.x, q.y]);
 /** a plate cut from [behind, above] points, across the jet from x0 to x1 */
-function cut(pts: P2[], x0: number, x1: number, holes: P2[][] = [], e = 0.003): THREE.BufferGeometry {
+export function cut(pts: P2[], x0: number, x1: number, holes: P2[][] = [], e = 0.003): THREE.BufferGeometry {
   const c = new THREE.Shape(pts.map(([z, y]) => new THREE.Vector2(z, y)));
   for (const h of holes) c.holes.push(new THREE.Path(h.map(([z, y]) => new THREE.Vector2(z, y))));
   return creased(strip(new THREE.ExtrudeGeometry(c, { depth: x1 - x0 - 2 * e, bevelEnabled: true, bevelThickness: e, bevelSize: e, bevelSegments: 1 }).rotateY(-Math.PI / 2).translate(x1 - e, 0, 0)));
@@ -697,7 +697,7 @@ function shield(outer: P2[], inner: P2[], x0: number, x1: number, a: number, b: 
   return creased(g, 45);
 }
 /** a plate `t` thick with its corners at the points (all of one plane, more or less), a round hole of radius `q` through its middle */
-function gusset(p: THREE.Vector3[], t: number, q = 0): THREE.BufferGeometry {
+export function gusset(p: THREE.Vector3[], t: number, q = 0): THREE.BufferGeometry {
   const m = p.reduce((a, b) => a.add(b), V(0, 0, 0)).multiplyScalar(1 / p.length), n = V(0, 0, 0);
   p.forEach((a, i) => n.add(a.clone().sub(m).cross(p[(i + 1) % p.length].clone().sub(m))));
   n.normalize();

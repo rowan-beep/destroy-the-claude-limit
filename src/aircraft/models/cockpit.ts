@@ -450,7 +450,7 @@ export class Cockpit {
     aft.translate(0, this.sillY + 0.14, zBack - 0.02);
     this.addStatic(aft, M.tub);
     // canopy sills (rails) along both sides
-    for (const sx of L.lightning ? [] : [-1, 1]) {
+    for (const sx of L.lightning || L.oneGlass ? [] : [-1, 1]) {
       const zs = this.v.windscreenArchZ || eye.z - 0.55;
       const len = zBack - zs;
       const rail = new THREE.BoxGeometry(0.07, 0.045, len);
@@ -1411,20 +1411,41 @@ export class Cockpit {
     return t;
   }
 
+  /** the flat rail inside the foot of a one-piece canopy, from its front point to the back */
+  private glassRail(can: Section[], mat: THREE.Material): void {
+    const N = 48, a = can[1].z, b = can[can.length - 2].z;
+    for (const s of [-1, 1]) {
+      const rows = Array.from({ length: N + 1 }, (_, i) => {
+        const z = lerp(a, b, i / N), sec = sectionAt(can, z), y = sec.y ?? this.sillY, x = sectionHalfWidthAt(sec, y + 0.02);
+        // (the glass's foot, up its inside, the flat top, the rounded inner edge and down over the wall's top)
+        return [[x + 0.004, y - 0.006], [x - 0.008, y + 0.016], [x - 0.05, y + 0.022], [x - 0.062, y + 0.014], [x - 0.066, y - 0.004], [x - 0.066, y - 0.06]].map(([u, v]) => [s * u, v, z]);
+      });
+      const pos = rows.flat(2), M = rows[0].length, ix: number[] = [];
+      for (let i = 0; i < N; i++) for (let j = 0; j < M - 1; j++) { const p = i * M + j, q = p + M; ix.push(...(s > 0 ? [p, p + 1, q, q, p + 1, q + 1] : [p, q, p + 1, q, q + 1, p + 1])); }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array((pos.length / 3) * 2), 2));
+      g.setIndex(ix);
+      g.computeVertexNormals();
+      this.addStatic(g, mat);
+    }
+  }
+
   private buildCanopyFrame(M: ReturnType<Cockpit['makeMaterials']>): void {
     const v = this.v;
     const can = v.canopySections;
     if (!can.length) return;
     const eye = this.eye;
-    const archZ = v.windscreenArchZ || eye.z - 0.5;
+    const archZ = v.windscreenArchZ || eye.z - 0.5, bowless = this.layout.lightning || this.layout.oneGlass;
+    if (this.layout.oneGlass) this.glassRail(can, M.frame);
     // windscreen arch: a wide flat frame, two tubes deep
-    for (const dz of this.layout.lightning ? [] : [0, 0.035]) {
+    for (const dz of bowless ? [] : [0, 0.035]) {
       this.addStatic(sectionArch(sectionAt(can, archZ + dz), 0.022, 0.028), M.frame);
     }
     for (const z of v.canopyBows) this.addStatic(sectionArch(sectionAt(can, z), 0.026, 0.03), M.frame);
     // lower canopy frame along each side
     const zEnd = can[can.length - 1].z - 0.3;
-    for (const sx of this.layout.lightning ? [] : [-1, 1]) {
+    for (const sx of bowless ? [] : [-1, 1]) {
       const pts: THREE.Vector3[] = [];
       for (let i = 0; i <= 10; i++) {
         const z = lerp(archZ, zEnd, i / 10);
@@ -1440,7 +1461,7 @@ export class Cockpit {
       // (the Rafale's are let into it: three long strips following its curve)
       for (const [a, b] of MIRRORS) for (const [g, m] of rafaleMirror(a, b, archZ + 0.075, (t) => sectionPoint(t, sec), sec.y ?? 0, M)) this.addStatic(g, m);
     }
-    for (const th of this.layout.rafale || this.layout.lightning ? [] : [Math.PI / 2, Math.PI / 2 - 0.62, Math.PI / 2 + 0.62]) {
+    for (const th of this.layout.rafale || bowless ? [] : [Math.PI / 2, Math.PI / 2 - 0.62, Math.PI / 2 + 0.62]) {
       const [x, y] = sectionPoint(th, sec);
       const cy = sec.y ?? 0;
       const dx = x, dy = y - cy;
