@@ -469,12 +469,9 @@ const RACKS: Partial<Record<string, RackStyle>> = {
   // F-35A (drawn by lightning() above; its rails and pylons wear the jet's own dark grey)
   F35A: { len: 2.97, front: 0.93, half: 0.07, nose: 0.2, tail: 0.3, launcher: 'us', lauLen: [2.85, 2.5], lauAft: 0.1, lauW: 0.1, lauH: 0.1, pylon: '#5b6063', rail: '#64696c' },
   RAFALE: { len: 2.15, front: 0.92, heavyLen: 2.2, heavyFront: 0.92, heavyGap: 0.045, half: 0.075, nose: 0.5, tail: 0.25, noseCut: 0.55, keel: 0.92, round: 0.12, launcher: 'eu', lauLen: [3.05, 2.75], lauAft: 0.15, lauW: 0.1, lauH: 0.1, over: 0.3, by: [{ min: 4.0, max: 4.5, s: { len: 1.75, front: 0.75, half: 0.06 } }, { min: 1.9, max: 2.3, s: { front: 1.35, heavyLen: 2.9, heavyFront: 1.45 } }, { min: 1.3, max: 1.4, s: { len: 2.4, front: 1.03, half: 0.07, nose: 0.45, noseCut: 0.92, tail: 0.12, keel: 0.92, round: 0.08 } }, { min: 0.9, max: 1.2, s: { len: 1.68, front: 0.84, half: 0.06, rake: 0.2, nose: 0.2, noseCut: 0 } }], pylon: '#8b9398', rail: '#a7adb1' },
-  // Gripen E (photo: a Meteor under the wing beside the main gear, on the ramp): short, compact pylons with
-  // rounded noses, a bulky launcher right under them and the missile tucked close; IRIS-Ts under the
-  // wingtips' own rails; the jet's grey.
-  // Each station its own (a Gripen E from the front in the hangar): the outer pylon the smallest, the inner the
-  // longest (tanks), the fuselage pylon short.
-  GRIPEN: { len: 2.0, front: 0.75, heavyLen: 2.5, heavyFront: 1.05, half: 0.09, nose: 0.4, tail: 0.25, noseCut: 0.3, keel: 0.95, round: 0.12, launcher: 'eu', lauLen: [2.7, 2.5], lauAft: 0.1, lauW: 0.13, lauH: 0.13, over: 0.3, by: [{ min: 3.2, max: 3.6, s: { len: 1.6, front: 0.55, half: 0.075 } }, { min: 1.5, max: 1.8, s: { len: 2.3, front: 0.9 } }, { min: 0.6, max: 1.0, s: { len: 1.6, front: 0.5, half: 0.07 } }], pylon: '#90979c', rail: '#868d92' },
+  // Gripen E: its own pylons (saab, below), a bulky launcher right under them and the missile tucked close; IRIS-Ts on the
+  // outer face of the wingtips' own rails; the jet's grey. The right intake's station has a short pylon of the common kind.
+  GRIPEN: { len: 1.6, front: 0.5, half: 0.07, nose: 0.4, tail: 0.25, noseCut: 0.3, keel: 0.95, round: 0.12, launcher: 'eu', lauLen: [2.7, 2.5], lauAft: 0.1, lauW: 0.13, lauH: 0.13, over: 0.3, pylon: '#8b9296', rail: '#868d92' },
   // Su-57 (photos: the jet showing its loaded bays with the R-74Ms out on their side-bay rails, its clean
   // underside): short, slim, sharp-nosed pylons on the wings with APU-170 / P-72 rails under them; the bays'
   // ejectors and swing-out rails (bayLauncher); the underside's blue-grey.
@@ -762,6 +759,73 @@ interface Loaded {
   store: StoreType;
 }
 
+/** The Gripen E's pylons, measured on the reference model of gripenShape.ts: keel, front edge up to the skin (z, y), half width (z, x), the ejector's feet */
+const SAAB: Record<'inner' | 'outer' | 'centre', StormPylon> = {
+  inner: {
+    keel: [[1.02, -0.352], [1.045, -0.362], [1.5, -0.38], [2.7, -0.392], [3.4, -0.352], [3.52, -0.2]],
+    front: [[1.02, -0.348], [1.05, -0.29], [1.1, -0.21], [1.16, -0.168], [1.3, -0.142], [1.5, -0.112], [1.62, -0.088], [1.68, -0.05]],
+    half: [[1.02, 0.012], [1.06, 0.035], [1.14, 0.06], [1.3, 0.079], [1.5, 0.084], [2.85, 0.084], [3.2, 0.064], [3.45, 0.036], [3.52, 0.024]],
+    feet: [1.75, 2.35],
+  },
+  // GUESS: the reference shows no outer pylon; the inner one's shape, shorter
+  outer: {
+    keel: [[2.5, -0.348], [2.525, -0.358], [2.9, -0.372], [3.75, -0.38], [4.12, -0.35], [4.2, -0.23]],
+    front: [[2.5, -0.344], [2.53, -0.29], [2.58, -0.215], [2.64, -0.172], [2.76, -0.146], [2.9, -0.118], [3.0, -0.094], [3.06, -0.05]],
+    half: [[2.5, 0.012], [2.54, 0.033], [2.62, 0.054], [2.76, 0.068], [2.95, 0.072], [3.75, 0.072], [4.0, 0.056], [4.16, 0.034], [4.2, 0.024]],
+    feet: [3.05, 3.55],
+  },
+  centre: {
+    keel: [[0.55, -0.562], [0.72, -0.744], [2.77, -0.712], [2.87, -0.56]],
+    front: [[0.55, -0.53]],
+    half: [[0.55, 0.012], [0.62, 0.04], [0.75, 0.062], [0.95, 0.07], [2.45, 0.07], [2.65, 0.058], [2.8, 0.03], [2.87, 0.014]],
+    feet: [1.25, 1.85],
+  },
+};
+
+/** The Gripen E's racks: a pylon on each wing station and on the middle line, the missile's rail or the bomb's braces under it; under the belly the two rails belong to the jet, and only the ejector's feet show. */
+function saab(parts: THREE.BufferGeometry[], ss: RackStyle, d: StationDef, store: StoreType, sk: Skin): void {
+  const x = d.pos[0], z = d.pos[2], ax = Math.abs(x), skin = skinFn(sk), pylonC = C(ss.pylon), railC = C(ss.rail), metal = C('#3b3f42'), dark = C('#202427');
+  const put = (c: THREE.Color, ...gs: THREE.BufferGeometry[]) => parts.push(...gs.map((g) => paint(g, c)));
+  const cx = storeCenterX(d, store), cy = storeCenterY(d, store), r = storeRadius(store);
+  if (d.mount === 'conformal') {
+    // (two flat shoes on the rail, a pair of braces at each)
+    for (const f of [-0.36, 0.36]) {
+      const y0 = cy + r - 0.004, y1 = skin(z + f) + 0.012;
+      put(metal, rb(0.05, Math.max(0.01, y1 - y0), 0.11, 0.004).translate(x, (y0 + y1) / 2, z + f));
+      for (const s of [-1, 1]) put(metal, rod(v3(x + s * 0.042, y1 - 0.012, z + f + 0.13), v3(x + s * r * 0.72, cy + r * 0.7, z + f + 0.13), 0.01, 0.01, 8));
+    }
+    return;
+  }
+  const P = SAAB[ax < 0.1 ? 'centre' : ax < 2.4 ? 'inner' : 'outer'], keel = along(P.keel), front = along(P.front), half = along(P.half), z0 = P.keel[0][0], z1 = P.keel[P.keel.length - 1][0], zf = P.front[P.front.length - 1][0];
+  const zs = [...new Set([...stations(z0, z1, 26), ...[P.keel, P.front, P.half].flatMap((t) => t.map((p) => p[0]))].map((q) => +q.toFixed(4)))].filter((q) => q >= z0 && q <= z1).sort((a, b) => a - b);
+  put(pylonC, loftProfile({
+    stations: zs,
+    profile: (q) => {
+      const yb = keel(q), yt = Math.max(yb + 0.006, q >= zf ? skin(q) + 0.02 : Math.min(front(q), skin(q) + 0.02)), w = half(q), c = Math.min(0.014, w * 0.5, (yt - yb) * 0.4), e = q >= zf ? 0.001 : Math.min(0.02, w * 0.6, (yt - yb) * 0.45);
+      return [[0, yb], [w - c, yb], [w, yb + c], [w, yt - e], [w - e, yt], [0, yt]] as P2[];
+    },
+    sub: 1,
+    capStart: true,
+    capEnd: true,
+  }).translate(x, 0, 0));
+  // the two round covers on its flanks, over the ejector
+  const m = (P.feet[0] + P.feet[1]) / 2;
+  for (const s of [-1, 1]) for (const q of [m - 0.06, m + 0.06]) put(dark, new THREE.CylinderGeometry(0.021, 0.021, 0.004, 16).rotateZ(Math.PI / 2).translate(x + s * (half(q) + 0.001), keel(q) + 0.07, q));
+  if (hungOnRack(store)) {
+    const k = parts.length;
+    if (store === 'TANK') { for (const q of P.feet) parts.push(rod(v3(x, keel(q) + 0.02, q), v3(x, cy + r - 0.012, q), 0.028, 0.028, 12)); }
+    else swayBraces(parts, x, keel(m), cy, m, r, P.feet[1] - P.feet[0]);
+    for (let i = k; i < parts.length; i++) paint(parts[i], metal);
+    return;
+  }
+  const lp: THREE.BufferGeometry[] = [], top = lauEU(lp, r, ss.lauLen[isIr(store) ? 1 : 0], ss.lauAft, ss.lauW, ss.lauH);
+  put(railC, ...lp.map((g) => g.translate(cx, cy, z)));
+  for (const q of P.feet) {
+    const a = cy + top - 0.012, b = keel(q) + 0.012;
+    if (b > a) put(metal, rb(0.07, b - a, 0.13, 0.006).translate(x, (a + b) / 2, q));
+  }
+}
+
 /** The jet's racks for its loaded stations, in the body frame (one geometry, vertex-coloured). */
 export function jetRacks(spec: AircraftSpec, loaded: Loaded[]): JetRacks {
   const handled = new Set<number>();
@@ -929,6 +993,13 @@ export function jetRacks(spec: AircraftSpec, loaded: Loaded[]): JetRacks {
       const own = SKIN.TYPHOON?.[d.id];
       if (!own) continue;
       storm(parts, ss, d, l.store, own);
+      handled.add(d.id);
+      continue;
+    }
+    if (spec.type === 'GRIPEN' && d.mount !== 'rail' && d.id !== 6) {
+      const own = SKIN.GRIPEN?.[d.id];
+      if (!own) continue;
+      saab(parts, ss, d, l.store, own);
       handled.add(d.id);
       continue;
     }
@@ -1115,15 +1186,16 @@ const SKIN: Partial<Record<string, Record<number, Skin>>> = {
     12: { x: 5.1, z: 3.1, y: [null, -0.004, -0.018, -0.026, -0.031, -0.033, -0.033, -0.032, -0.028] },
   },
   GRIPEN: {
-    1: { x: -4.3, z: 3.5, y: [null, -0.492, -0.492, -0.492, -0.492, -0.492, -0.492, -0.492, -0.492] },
-    2: { x: -3.4, z: 3.85, y: [null, -0.397, -0.407, -0.412, -0.412, -0.408, -0.402, -0.394, null] },
-    3: { x: -2.55, z: 2.95, y: [null, -0.382, -0.397, -0.405, -0.409, -0.41, -0.408, -0.403, -0.397] },
-    4: { x: -1.65, z: 2.1, y: [null, -0.383, -0.395, -0.403, -0.408, -0.411, -0.41, -0.408, -0.403] },
-    5: { x: 0, z: 0.4, y: [-0.737, -0.75, -0.75, -0.75, -0.75, -0.75, -0.75, -0.75, -0.742] },
-    6: { x: 0.8, z: -1, y: [-0.464, -0.473, -0.481, -0.488, -0.494, -0.642, -0.68, -0.7, -0.711] },
-    7: { x: 1.65, z: 2.1, y: [null, -0.383, -0.395, -0.403, -0.408, -0.411, -0.41, -0.408, -0.403] },
-    8: { x: 2.55, z: 2.95, y: [null, -0.382, -0.397, -0.405, -0.409, -0.41, -0.408, -0.403, -0.397] },
-    9: { x: 3.4, z: 3.85, y: [null, -0.397, -0.407, -0.412, -0.412, -0.408, -0.402, -0.394, null] },
-    10: { x: 4.3, z: 3.5, y: [null, -0.492, -0.492, -0.492, -0.492, -0.492, -0.492, -0.492, -0.492] },
+    // (1 and 10: the pods at the wingtips; 2, 3, 8 and 9: along the pylons' feet; 4 and 7: the belly's own rails)
+    1: { x: -4.275, z: 3.35, y: [null, null, -0.156, -0.149, -0.143, -0.136, -0.128, -0.118, -0.105] },
+    2: { x: -2.91, z: 3.3, y: [null, -0.037, -0.051, -0.059, -0.154, -0.202, -0.21, -0.184, -0.112] },
+    3: { x: -1.93, z: 2, y: [null, null, -0.043, -0.058, -0.079, -0.13, -0.154, -0.167, -0.168] },
+    4: { x: -0.472, z: 2.4, y: [-0.551, -0.548, -0.544, -0.54, -0.537, -0.533, -0.409, -0.408, -0.407] },
+    5: { x: 0, z: 1.5, y: [-0.555, -0.557, -0.554, -0.551, -0.546, -0.541, -0.537, -0.535, -0.535] },
+    6: { x: 0.8, z: -1, y: [-0.362, -0.399, -0.432, -0.459, -0.483, -0.498, -0.507, -0.508, -0.508] },
+    7: { x: 0.472, z: 2.4, y: [-0.551, -0.548, -0.544, -0.54, -0.537, -0.533, -0.408, -0.407, -0.406] },
+    8: { x: 1.93, z: 2, y: [null, null, -0.043, -0.058, -0.079, -0.13, -0.154, -0.167, -0.168] },
+    9: { x: 2.91, z: 3.3, y: [null, -0.037, -0.051, -0.059, -0.154, -0.202, -0.21, -0.184, -0.112] },
+    10: { x: 4.275, z: 3.35, y: [null, null, -0.154, -0.148, -0.141, -0.134, -0.126, -0.116, -0.104] },
   },
 };

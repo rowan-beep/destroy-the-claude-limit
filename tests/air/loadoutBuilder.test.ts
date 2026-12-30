@@ -121,6 +121,8 @@ test('every store each station offers is drawn on its own rack, clear of the ski
           assert.ok(rk.handled.has(def.id), `${type} ${def.label} ${store}: no rack drawn`);
         }
         if (def.mount === 'semi-recessed' || def.mount === 'conformal') continue;
+        // (the Gripen's wingtip missiles ride on the outer face of the pod, beside it and not under it)
+        if (type === 'GRIPEN' && (def.label === 'LWT' || def.label === 'RWT')) continue;
         const top = storeCenterY(def, store) + storeRadius(store);
         const skin = skinHeight(type, def.rack ?? def.pos[0], def.pos[2]);
         if (skin === null) continue;

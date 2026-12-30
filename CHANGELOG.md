@@ -3,6 +3,15 @@
 Every update gets a version number and notes here. The game shows the same
 notes under **NOTES** in the menu.
 
+## v7.43.0 (2026-12-30)
+
+### Air Combat: The Gripen E, rebuilt
+
+- **Improved: Gripen E**
+  - Rebuilt from nose to tail: a new body with the E's wide shoulders, clear intakes, wings and foreplanes, the real two-grey paint, a nozzle you can look into, and detailed landing gear that folds behind shut doors.
+- **Improved: Gripen weapons**
+  - Weapons hang where the real jet carries them, with two rails side by side under the belly. The strike load now carries the big bombs under the wings and the Meteors under the belly.
+
 ## v7.42.0 (2026-12-30)
 
 ### Air Combat: New afterburners

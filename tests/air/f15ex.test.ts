@@ -356,9 +356,9 @@ test('F-15EX: the gear, its doors, the hook, the speedbrake jack and the intakes
 test('the other jets keep their gear as it was: no shutting bay doors, no turning legs, no hook or canopy parts', async () => {
   const visual = await import('../../src/aircraft/models/visual');
   const { Aircraft } = await import('../../src/aircraft/aircraft');
-  const { buildGripen } = await import('../../src/aircraft/models/gripen');
-  const v = new visual.AirframeVisual(new Aircraft('GRIPEN', 'blue', 'T'));
-  buildGripen(v);
+  const { buildJ20 } = await import('../../src/aircraft/models/j20');
+  const v = new visual.AirframeVisual(new Aircraft('J20', 'blue', 'T'));
+  buildJ20(v);
   assert.ok(v.gear.length > 3 && v.gear.every((g) => !g.cycle && !g.lead && !g.twist));
   assert.equal(v.movers.length + v.inletMorphs.length, 0);
 });

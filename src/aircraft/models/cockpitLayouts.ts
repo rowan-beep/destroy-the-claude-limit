@@ -297,6 +297,7 @@ export const COCKPIT_LAYOUTS: Record<AircraftType, CockpitLayout> = {
     panelDrop: 0.26,
     panelTilt: 0.3,
     panelHalfWidth: 0.38,
+    tubMax: 0.41,
     panelHeight: 0.37,
     glareDrop: 0.205,
     glareLip: 0.08,

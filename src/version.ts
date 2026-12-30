@@ -39,6 +39,17 @@ const note = (h: string, ...d: string[]): Note => ({ h, d });
 
 export const RELEASES: Release[] = [
   {
+    version: '7.43.0',
+    date: '2026-12-30',
+    air: {
+      title: 'The Gripen E, rebuilt',
+      notes: [
+        improved('Gripen E', 'Rebuilt from nose to tail: a new body with the E\'s wide shoulders, clear intakes, wings and foreplanes, the real two-grey paint, a nozzle you can look into, and detailed landing gear that folds behind shut doors.'),
+        improved('Gripen weapons', 'Weapons hang where the real jet carries them, with two rails side by side under the belly. The strike load now carries the big bombs under the wings and the Meteors under the belly.'),
+      ],
+    },
+  },
+  {
     version: '7.42.0',
     date: '2026-12-30',
     air: {

@@ -191,6 +191,6 @@ test('guns: the fire comes out of the gun on every jet: on its skin, not inside 
     assert.ok(near < 0.15, `${type}: ${near.toFixed(2)} m from the jet`);
     assert.ok(ahead > 0.6, `${type}: the jet's own skin is ${ahead.toFixed(2)} m ahead of its gun`);
   }
-  // the Gripen's is under the intake: its duct is above -0.48 m here
-  assert.ok(SPECS.GRIPEN.gun.port[1] < -0.5);
+  // the Gripen's is low on its left side, in a trough ahead of the intake
+  assert.ok(SPECS.GRIPEN.gun.port[0] < -0.3 && SPECS.GRIPEN.gun.port[1] < -0.4);
 });

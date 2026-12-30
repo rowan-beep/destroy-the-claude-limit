@@ -74,7 +74,7 @@ function hexa(c: THREE.Vector3[]): THREE.BufferGeometry {
   return strip(g);
 }
 /** a frame's edge on a door's inner face along the points [z, x]: a web `h` high with a flange on it, and ribs from it toward the door's own edge (`to`: 1 ahead, -1 behind) */
-function edging(face: Face, pts: P2[], h: number, to: number): THREE.BufferGeometry[] {
+export function edging(face: Face, pts: P2[], h: number, to: number): THREE.BufferGeometry[] {
   const q = ([z, x]: P2, up: number, dz: number, dx = 0) => { const f = face(z, x); return f.p.addScaledVector(f.n, up).add(V(dx, 0, dz)); }, out: THREE.BufferGeometry[] = [];
   for (let i = 0; i + 1 < pts.length; i++) {
     const [a, b] = [pts[i], pts[i + 1]], bar = (u0: number, u1: number, z0: number, z1: number) => out.push(hexa([q(a, u0, z0), q(b, u0, z0), q(a, u0, z1), q(b, u0, z1), q(a, u1, z0), q(b, u1, z0), q(a, u1, z1), q(b, u1, z1)]));
@@ -85,7 +85,7 @@ function edging(face: Face, pts: P2[], h: number, to: number): THREE.BufferGeome
   return out;
 }
 /** bolt heads (or rivets) of radius `r` on a door's inner face */
-const bolts = (face: Face, pts: P2[], r: number, up = 0.022): THREE.BufferGeometry[] => pts.map(([z, x]) => { const f = face(z, x); return rod(f.p.clone(), f.p.clone().addScaledVector(f.n, up), r, r * 0.8, 5); });
+export const bolts = (face: Face, pts: P2[], r: number, up = 0.022): THREE.BufferGeometry[] => pts.map(([z, x]) => { const f = face(z, x); return rod(f.p.clone(), f.p.clone().addScaledVector(f.n, up), r, r * 0.8, 5); });
 
 /** A piece of the outer skin: what else lay under the outline (the wing's skin where it runs on inside the body) is thrown away. */
 function piece(v: AirframeVisual, paint: THREE.Material, plan: P2[], top: number, wall: boolean): THREE.BufferGeometry {

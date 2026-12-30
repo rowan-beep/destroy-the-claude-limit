@@ -75,6 +75,8 @@ export interface LegRig {
   wheelR: number;
   /** torque links: from `a` (on the cylinder) to `b` (on the oleo, in `lower`'s frame), knee toward `pole` */
   links: { upper: THREE.Object3D; lower: THREE.Object3D; a: THREE.Vector3; b: THREE.Vector3; l1: number; l2: number; pole: THREE.Vector3; /** what hangs at the knee: turned about x from `a[0]` to `a[1]` (rad) as the two pins part from `d[0]` to `d[1]` (m) */ end?: { o: THREE.Object3D; d: [number, number]; a: [number, number] }; /** the way their pins lie: keeps the links from rolling about their length when they stand nearly straight */ across?: THREE.Vector3 } | null;
+  /** hoses looped from the cylinder (`a`) to the foot (`b`, in `lower`'s frame), drawn one unit long up y with their bow to z: they flatten as the shock comes out (Gripen E) */
+  loops?: { o: THREE.Object3D; a: THREE.Vector3; b: THREE.Vector3 }[];
   /** where the shock stands with the leg home (m, as `ext`): a leg too long for its bay is drawn in as it folds (Typhoon) */
   draw?: number;
   /** the share of the swing after which the shock stands at `draw` (all of it, if not given) */
@@ -936,6 +938,10 @@ export function updateGear(gear: GearLeg[], st: GearState, mo: GearMotion): void
         o.position.copy(_k);
         o.rotation.x = a[0] + (a[1] - a[0]) * Math.min(1, Math.max(0, (L.a.distanceTo(_b) - d[0]) / (d[1] - d[0])));
       }
+    }
+    for (const h of r.loops ?? []) {
+      span(h.o, h.a, _b.copy(h.b).add(r.lower.position));
+      square(h.o, RIGHT);
     }
     // braces: the leg's end of each, in the body frame, as the leg swings
     for (const b of r.braces) {

@@ -346,6 +346,26 @@ function typhoonTank(): THREE.BufferGeometry {
   return paintBands(lathe(prof, 40, 0, 0, true, true), grey, [[-0.62, -0.605, line], [0.98, 0.995, line], [2.3, 2.38, new THREE.Color('#747b7f')]]);
 }
 
+/** half the height of the Gripen E's own tank (m): it hangs with its back where the shared tank's would be */
+const SAAB_TANK_H = 0.29;
+/** The Gripen E's tank: a wide oval, its tail cut off flat, a fin on either side of it (measured on the reference model of gripenShape.ts). */
+function gripenTank(): THREE.BufferGeometry {
+  const L = 4.76, W = curve([[-2.38, 0.006], [-2.3, 0.05], [-2.1, 0.135], [-1.79, 0.255], [-1.4, 0.34], [-0.95, 0.395], [-0.6, 0.4], [1.1, 0.4], [1.5, 0.375], [1.9, 0.295], [2.2, 0.205], [2.38, 0.145]]), H = curve([[-2.38, 0.006], [-2.3, 0.045], [-2.1, 0.115], [-1.79, 0.195], [-1.4, 0.25], [-0.95, 0.284], [-0.6, SAAB_TANK_H], [1.1, SAAB_TANK_H], [1.5, 0.272], [1.9, 0.215], [2.2, 0.152], [2.38, 0.115]]);
+  const up = 0.38 - SAAB_TANK_H, g = lathe(stations(-L / 2, L / 2, 44, 0.15, 0.1).map((z) => [Math.max(0.004, W(z)), z] as P2), 40, 0, 0, true, true), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const z = p.getZ(i), r = Math.hypot(p.getX(i), p.getY(i)), f = r / Math.max(0.004, W(z)), t = Math.atan2(p.getY(i), p.getX(i)), c = Math.cos(t), s = Math.sin(t), e = 2 / 2.5;
+    p.setXYZ(i, Math.sign(c) * Math.abs(c) ** e * W(z) * f, Math.sign(s) * Math.abs(s) ** e * H(z) * f + up, z);
+  }
+  g.computeVertexNormals();
+  const grey = new THREE.Color('#868d92'), line = new THREE.Color('#5d6468'), fins = [-1, 1].map((s) => {
+    const o = new THREE.Shape(([[0.2, 2.22], [0.34, 1.52], [0.565, 1.86], [0.565, 1.98], [0.36, 2.22]] as P2[]).map(([x, z]) => new THREE.Vector2(s * x, -z)));
+    return new THREE.ExtrudeGeometry(o, { depth: 0.012, bevelEnabled: false }).rotateX(-Math.PI / 2).translate(0, up - 0.026, 0);
+  });
+  const flat = g.index ? g.toNonIndexed() : g;
+  const like = fins.map((q) => { for (const k of Object.keys(q.attributes)) if (!(k in flat.attributes)) q.deleteAttribute(k); for (const k of Object.keys(flat.attributes)) if (!(k in q.attributes)) q.setAttribute(k, new THREE.BufferAttribute(new Float32Array(q.attributes.position.count * flat.attributes[k].itemSize), flat.attributes[k].itemSize)); return q; });
+  return paintBands(join([flat, ...like]), grey, [[-1.79, -1.775, line], [-0.74, -0.728, line], [0.88, 0.892, line], [1.32, 1.332, line], [2.375, 2.39, new THREE.Color('#747b7f')]]);
+}
+
 function x15Tank(): THREE.BufferGeometry {
   const L = 6.9, r = 0.42;
   const R = curve([[-3.45, 0.01], [-3.1, 0.15], [-2.5, 0.31], [-1.7, r], [2.4, r], [3.0, 0.34], [3.38, 0.2], [3.45, 0.06]]);
@@ -474,6 +494,7 @@ export function storeGeometry(t: StoreType, jet?: string, far = false): THREE.Bu
   if (!far && hasDetailedMissile(t)) return (cache['HI:' + t] ??= detailedMissile(t));
   if (t === 'TANK' && jet === 'X15') return (cache['X15TANK'] ??= x15Tank());
   if (t === 'TANK' && jet === 'TYPHOON') return (cache['TYPHOONTANK'] ??= typhoonTank());
+  if (t === 'TANK' && jet === 'GRIPEN') return (cache['GRIPENTANK'] ??= gripenTank());
   const key = t;
   if (cache[key]) return cache[key]!;
   const g =

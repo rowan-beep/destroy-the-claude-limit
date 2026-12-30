@@ -677,6 +677,7 @@ export class AirframeVisual {
       g.hideWhenUp.forEach((o) => keep.add(o));
       if (g.rig?.links) keep.add(g.rig.links.upper).add(g.rig.links.lower);
       if (g.rig?.links?.end) keep.add(g.rig.links.end.o);
+      for (const h of g.rig?.loops ?? []) keep.add(h.o);
       if (g.rig?.arm) keep.add(g.rig.arm.shock.m1).add(g.rig.arm.shock.m2);
     }
     for (const r of this.pilots) rigFrames(r).forEach((o) => rigid.add(o));
@@ -960,6 +961,7 @@ export class AirframeVisual {
         ext: 0,
         hinge: r.hinge.clone(),
         links: r.links ? { ...r.links, upper: M(r.links.upper), lower: M(r.links.lower), end: r.links.end && { ...r.links.end, o: M(r.links.end.o) } } : null,
+        ...(r.loops && { loops: r.loops.map((h) => ({ ...h, o: M(h.o) })) }),
         braces: r.braces.map((b) => ({ ...b, m1: M(b.m1), m2: M(b.m2) })),
       };
       return { ...g, pivot: M(g.pivot), axis: g.axis.clone(), hideWhenUp: g.hideWhenUp.map(M), rig, ...(g.turn && { turn: { ...g.turn, o: g.turn.o && M(g.turn.o), ...(g.turn.hide && { hide: M(g.turn.hide) }) } }) };

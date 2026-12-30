@@ -1082,6 +1082,16 @@ function hornetShape(s: NozzleSpec, open: number): { outer: THREE.BufferGeometry
   }
   out.push(back.geometry());
 
+  f414Pipe(s, fine, inn);
+
+  // the engine points a little inward
+  const toe = new THREE.Matrix4().makeTranslation(s.cx, 0, s.z0).multiply(new THREE.Matrix4().makeRotationY(-Math.sign(s.cx) * HN_TOE)).multiply(new THREE.Matrix4().makeTranslation(-s.cx, 0, -s.z0));
+  return { outer: merge(out).applyMatrix4(toe), inner: merge(inn).applyMatrix4(toe) };
+}
+
+/** the F414 behind its nozzle: the ribbed pipe, the flame holder, the end of the turbine */
+function f414Pipe(s: NozzleSpec, fine: boolean, inn: THREE.BufferGeometry[]): void {
+  const N = 12;
   // the pipe: a liner of close ribs, brighter on their crests
   const pipe: P2[] = [], tones: number[] = [], turns = fine ? 30 : 6, END = -1.446, seg = fine ? 48 : 24;
   for (let k = 0; k <= turns * 2; k++) {
@@ -1151,10 +1161,6 @@ function hornetShape(s: NozzleSpec, open: number): { outer: THREE.BufferGeometry
   const disc = new THREE.CircleGeometry(0.336, seg);
   disc.translate(s.cx, s.cy, s.z0 + END + 0.003);
   inn.push(solid(disc, grey(0.008), false));
-
-  // the engine points a little inward
-  const toe = new THREE.Matrix4().makeTranslation(s.cx, 0, s.z0).multiply(new THREE.Matrix4().makeRotationY(-Math.sign(s.cx) * HN_TOE)).multiply(new THREE.Matrix4().makeTranslation(-s.cx, 0, -s.z0));
-  return { outer: merge(out).applyMatrix4(toe), inner: merge(inn).applyMatrix4(toe) };
 }
 
 // ---------------------------------------------------------------------------
@@ -2058,88 +2064,139 @@ export function nozzleSu57(p: NozzlePlace): BuiltNozzle {
 // ---------------------------------------------------------------------------
 
 /**
- * From the photos (a Gripen dead astern, sharp; its tail from the side; a Super Hornet's F414 close up
- * for the family's inside): a bright metal COLLAR at the end of the fuselage edged with a row of
- * fasteners, then twelve metallic grey outer flaps closing to the exit whose seams JOG sideways
- * halfway along (each flap's overlap steps over in a Z) -- the Gripen's nozzle at a glance -- a ring
- * of small dark brackets round the lip, and just inside it a thin bronze band of divergent flaps
- * before the dark.
+ * The Super Hornet's engine family, so built and moved like its nozzle, with this jet's own sizes: the petals, their cut corners, the
+ * tabs on their seams, the pale plates and the dark seals behind them measured on "JAS39E Gripen (War Thunder)" by KojfDiscord (Sketchfab,
+ * CC BY), which shows it wide open. The colours after photographs of 39-6003 and 39-6012 (Tim Felce and others, 2023): pale heat-bleached
+ * metal, brown and black with soot along every seam and in patches halfway back, the last hand's breadth black.
+ * GUESS: how far it closes (9.5 degrees, after the parked 39-6012), and that the pipe and the flame holder are the Super Hornet's.
  */
 export function nozzleGripen(p: NozzlePlace): BuiltNozzle {
-  const L = p.z1 - p.z0;
-  const vis = (p.floor ?? p.z0) - p.z0;
-  const N = 12;
-  const mat = skin('GRIPEN', {
-    metal: 0.7,
-    rough: 0.4,
-    len: L,
-    streak: 0.25,
-    dots: [{ v0: vis + 0.012, v1: vis + 0.05, pitch: 0.038, cols: 5, w: (TAU * p.r0) / N, r: 0.0055, k: -0.55 }],
-  });
-  return morphing(p, (s) => f414GripenShape(s, N, vis), mat);
+  const mat = skin('GRIPEN', { metal: 0.42, rough: 0.52, len: 0.675, streak: 0.24, bars: [0.16, 0.56, 0.042, 0.004] });
+  return morphing(p, (s, open) => f414gShape(s, open), mat, [GP_EXIT[0] / p.r1, GP_EXIT[1] / p.r1]);
 }
 
-function f414GripenShape(s: NozzleSpec, N: number, vis: number): { outer: THREE.BufferGeometry; inner: THREE.BufferGeometry } {
-  const L = s.z1 - s.z0;
-  const per = dense(8);
-  const out = new Shell(s.cx, s.cy, N * per);
-  const uC = (vis + 0.065) / L;
-  // the bright collar, a hair proud, stepping down onto the flaps
-  flaps(out, s, {
-    n: N,
-    per,
-    u0: 0,
-    u1: uC,
-    rows: [0, (vis - 0.01) / L, uC - 0.006, uC - 0.002, uC],
-    r: (u) => s.r0 * (u >= uC - 0.0005 ? 0.97 : u > uC - 0.003 ? 0.99 : 1.004),
-    col: (u) => (u >= uC - 0.003 ? grey(0.1) : [0.46, 0.46, 0.47]),
-  });
-  // the flaps: their seams jog over halfway along
-  const uS = uC + 0.004;
-  const jog = (u: number) => 0.24 * sst(0.5, 0.56, u);
-  const ex = flaps(out, s, {
-    n: N,
-    per,
-    u0: uS,
-    u1: 1,
-    rows: [...Array.from({ length: dense(10) + 1 }, (_, q) => lerp(uS, 1, q / dense(10))), 0.5, 0.53, 0.56].sort((a, b) => a - b),
-    r: (u) => {
-      const t = (u - uS) / (1 - uS);
-      return lerp(s.r0 * 0.97, s.r1, t * 0.6 + t * t * 0.4);
-    },
-    turn: jog,
-    flat: 0.75,
-    dr: (f) => 0.005 * f,
-    col: (u, f, i) => {
-      const k = (0.9 + 0.2 * hash(i + 3)) * (f < 0.035 ? 0.4 : 1) * (1 - 0.35 * sst(0.8, 1, u));
-      return mul([0.3, 0.3, 0.31], k);
-    },
-  });
-  lipRoll(out, s, ex, [
-    [0.99, 0.006, grey(0.05)],
-    [0.962, -0.004, grey(0.035)],
-  ]);
-  // inside: the ring of small dark brackets round the lip, a thin bronze band, then dark
-  const zl = s.z1 - 0.004;
-  const rLip = s.r1 * 0.962, rTh = s.r1 * 0.88;
-  const div = interior(s, {
-    n: N * 2,
-    per: dense(3),
-    rLip,
-    rThroat: rTh,
-    depth: 0.32,
-    rows: dense(5),
-    zLip: zl,
-    flat: 0.6,
-    col: (f, i, t) => (t < 0.2 ? mul([0.32, 0.24, 0.15], (f < 0.08 ? 0.4 : 1) * (0.9 + 0.2 * hash(i))) : grey(0.028 * (1 - 0.3 * t))),
-  });
-  const inner: THREE.BufferGeometry[] = [div.geo];
-  for (let k = 0; k < 24; k++) {
-    const a = ((k + 0.5) / 24) * TAU;
-    inner.push(boxAt(s, a, rLip * 0.955, zl - 0.018, 0.028, 0.022, 0.03, grey(0.05), false));
+/** The inner plates' exit (m from the axis), shut and open. */
+const GP_EXIT: [number, number] = [0.297, 0.412];
+/** An outer petal, open: how far behind its hinge (m), its middle's radius, its two edges across from the middle (the left one runs under the next petal). */
+const GP_PETAL: [number, number, number, number][] = [
+  [0, 0.4668, 0.119, 0.114], [0.008, 0.4668, 0.124, 0.125], [0.03, 0.4675, 0.124, 0.126], [0.07, 0.4688, 0.124, 0.127], [0.11, 0.47, 0.124, 0.127], [0.15, 0.4706, 0.124, 0.127],
+  [0.2, 0.4706, 0.123, 0.127], [0.25, 0.4698, 0.123, 0.127], [0.3, 0.4684, 0.122, 0.126], [0.35, 0.4666, 0.121, 0.126], [0.4, 0.4644, 0.12, 0.125], [0.45, 0.4616, 0.119, 0.124],
+  [0.5, 0.4585, 0.118, 0.123], [0.54, 0.4556, 0.117, 0.122], [0.568, 0.4533, 0.116, 0.121], [0.5745, 0.4528, 0.1155, 0.12], [0.577, 0.4526, 0.115, 0.085],
+  [0.582, 0.4522, 0.1145, 0.07], [0.605, 0.4502, 0.1135, 0.066], [0.632, 0.448, 0.1125, 0.064], [0.655, 0.446, 0.111, 0.066], [0.667, 0.445, 0.108, 0.064], [0.675, 0.4443, 0.1, 0.057],
+];
+const GP_HINGE = 0.452, GP_SWING = (9.5 * Math.PI) / 180, GP_TURN = (8 * Math.PI) / 180;
+
+function f414gShape(s: NozzleSpec, open: number): { outer: THREE.BufferGeometry; inner: THREE.BufferGeometry } {
+  const N = 12, out: THREE.BufferGeometry[] = [], inn: THREE.BufferGeometry[] = [], fine = dense(10) >= 10;
+  const angle = (i: number) => TAU / 4 - GP_TURN - ((i + 0.5) / N) * TAU;
+  const at = (i: number, t: number, r: number, z: number) => {
+    const a = angle(i);
+    return new THREE.Vector3(s.cx + Math.cos(a) * r + Math.sin(a) * t, s.cy + Math.sin(a) * r - Math.cos(a) * t, s.z0 + z);
+  };
+  const inward = (i: number) => new THREE.Vector3(-Math.cos(angle(i)), -Math.sin(angle(i)), 0);
+  const C = Math.cos(GP_SWING * (1 - open)), S = Math.sin(GP_SWING * (1 - open));
+  const swing = (r: number, z: number): P2 => [GP_HINGE + (r - GP_HINGE) * C - z * S, z * C + (r - GP_HINGE) * S];
+  const ring = (g: THREE.BufferGeometry[], p: [number, number, RGB][], n = N * 8) => { const b = new Shell(s.cx, s.cy, n); for (const [z, r, c] of p) for (let k = 0; k < n; k++) b.at((k / n) * TAU, r, s.z0 + z, c, 0, 0, 0); g.push(b.geometry()); };
+
+  // the body's end: a thin bright edge, then the dark slot the petals' roots turn in
+  ring(out, ([[-0.012, 0.4685, 0.3], [-0.006, 0.4705, 0.34], [-0.0035, 0.4685, 0.26], [-0.0035, 0.461, 0.03], [0.01, 0.459, 0.015], [0.03, 0.4565, 0.012]] as const).map(([z, r, c]) => [z, r, [c, c * 0.96, c * 0.9]]));
+
+  // the petals
+  const rows = fine ? GP_PETAL : GP_PETAL.filter((_, q) => q < 2 || q > 14 || q % 3 === 0);
+  const across = fine ? [0, 0.06, 0.13, 0.22, 0.34, 0.47, 0.6, 0.72, 0.82, 0.9, 0.955, 0.965, 1] : [0, 0.12, 0.35, 0.6, 0.82, 0.955, 0.965, 1];
+  const T = rows.map(([z, , l, r]) => across.map((f) => Math.min(r, Math.max(-l, lerp(-lerp(0.124, 0.115, clamp01(z / 0.675)), lerp(0.127, 0.119, clamp01((z - 0.2) / 0.475)), f)))));
+  const folded = (q: number, j: number) => rows[q][0] < 0.576 && rows[q][3] - T[q][j] < 0.0062;
+  const face = (q: number, j: number) => {
+    const r = rows[q][1], t = T[q][j], e = clamp01(t / 0.125), w = clamp01(-t / 0.115);
+    return Math.sqrt(r * r - t * t) + 0.005 * e * e - (0.0045 + 0.0035 * (1 - open)) * w * w + (folded(q, j) ? 0.0018 : 0);
+  };
+  // (soot: how much is left of the metal's own colour, by where on the petal; ragged like the photographs)
+  const blot = (i: number, t: number, z: number) => { const h = (a: number, b: number) => hash(i * 13.7 + a * 3.1 + b * 7.9), u = z / 0.045, k = Math.floor(u), f = u - k, g = f * f * (3 - 2 * f); return lerp(h(k, t > 0 ? 1 : 2), h(k + 1, t > 0 ? 1 : 2), g); };
+  for (let i = 0; i < N; i++) {
+    const tone = 0.86 + 0.24 * hash(i * 3.7 + 5), metal = mix([0.5, 0.478, 0.44], [0.41, 0.375, 0.325], hash(i * 1.9 + 2));
+    out.push(
+      slab(
+        rows.map(([z], q) => across.map((_, j) => {
+          const [r, b] = swing(face(q, j), z);
+          return at(i, T[q][j], r, b);
+        })),
+        inward(i),
+        0.0034,
+        (q, j, f) => {
+          if (f === 'back') return grey(0.02);
+          if (f === 'edge') return j === across.length - 1 || q === rows.length - 1 ? [0.2, 0.18, 0.155] : [0.07, 0.062, 0.055];
+          const [z] = rows[q], t = T[q][j], b = blot(i, t, z), side = Math.min(t + rows[q][2], (rows[q][3] > 0.1 ? rows[q][3] : 0.12) - t);
+          const seam = 1 - 0.78 * (1 - sst(0.002, 0.018 + 0.05 * b, side)), half = 1 - 0.45 * b * Math.exp(-(((z - 0.3) / 0.05) ** 2)) * (0.4 + 0.6 * (1 - sst(0.02, 0.09, side)));
+          const root = 0.55 + 0.45 * sst(0, 0.075, z), tip = 1 - 0.82 * sst(0.53 - 0.06 * b, 0.635, z);
+          return mul(mix([0.2, 0.14, 0.09], metal, clamp01(seam * half * 0.7 + 0.3)), tone * seam * half * root * tip * (folded(q, j) ? 1.15 : 1));
+        },
+        (q, j) => [i + 0.5 + T[q][j] / 0.27, rows[q][0]],
+      ),
+    );
+    // two small pale tabs over each seam, and the link across the back of the petal's tip
+    const a = angle(i), on = (t: number, r: number, z: number, w: number, h: number, l: number, c: RGB) => { const [rr, zz] = swing(r, z), g = new THREE.BoxGeometry(w, h, l); g.rotateX(-GP_SWING * (1 - open)); g.rotateZ((-t / rr) * 1.2); g.translate(t, rr, zz + s.z0); g.rotateZ(a - Math.PI / 2); g.translate(s.cx, s.cy, 0); out.push(solid(g, c)); };
+    for (const [z, l] of [[0.285, 0.013], [0.533, 0.016]]) { const r = GP_PETAL.reduce((p, c) => (Math.abs(c[0] - z) < Math.abs(p[0] - z) ? c : p))[1]; on(0.121, Math.sqrt(r * r - 0.121 * 0.121) + 0.0068, z, 0.024, 0.0045, l, [0.4, 0.385, 0.35]); }
+    on(0, 0.432, 0.667, 0.13, 0.004, 0.007, [0.12, 0.108, 0.09]);
+    if (fine) for (const t of [-0.06, -0.022, 0.02, 0.06]) on(t, 0.4325, 0.668, 0.011, 0.011, 0.007, [0.17, 0.15, 0.125]);
   }
-  inner.push(...burnerCan(s, rTh, div.z, { spokes: 18, spokeR: 0.9, rings: [0.6], cone: 0.03 }));
-  return { outer: out.geometry(), inner: merge(inner) };
+
+  // the dark skin just under the petals: what shows in their joints, past the cut corners and in the rim
+  const under = GP_PETAL.filter(([z]) => z <= 0.65).map(([z, r, l]) => {
+    const [a, b] = swing(r, z), [e] = swing(Math.sqrt(r * r - l * l) - 0.008, z);
+    return { r: Math.min(a, Math.hypot(e, l)) - 0.0068, z: b };
+  }), black = grey(0.014);
+  ring(out, [{ r: 0.453, z: -0.05 }, { r: 0.456, z: -0.01 }, ...under.slice(2), ...under.slice(2).reverse().map((u) => ({ r: u.r - 0.0012, z: u.z })), { r: 0.45, z: -0.05 }, { r: 0.4, z: -0.05 }].map((u) => [u.z, u.r, black] as [number, number, RGB]));
+
+  // the plates that hold the gas, nearly level when open: twelve pale ones, twelve dark seals behind their gaps
+  const plateAt = (z: number) => lerp(0.4035, 0.412, clamp01((z - 0.13) / 0.2)), sealAt = (z: number) => plateAt(z) + 0.0115;
+  const across5 = (i: number, r: number, z: number, w: number) => [1, 0.5, 0, -0.5, -1].map((f) => at(i, f * w, r, z));
+  const plates: [number, number][] = [[0.13, 0.063], [0.138, 0.064], [0.2, 0.064], [0.28, 0.064], [0.36, 0.064], [0.44, 0.064], [0.52, 0.064], [0.6, 0.064], [0.645, 0.064], [0.655, 0.061], [0.66, 0.055]];
+  const seals: number[] = [0.13, 0.2, 0.3, 0.4, 0.5, 0.6, 0.65];
+  for (let i = 0; i < N; i++) {
+    inn.push(slab(seals.map((z) => { const [r, b] = swing(sealAt(z), z); return across5(i, r, b, 0.066); }), inward(i).negate(), 0.0035, (q, _j, f) => (f === 'back' ? grey(0.012) : mul([0.075, 0.072, 0.068], 0.55 + 0.45 * (seals[q] / 0.65)))));
+    const m = i + 0.5, tone = 0.86 + 0.26 * hash(i * 5.1 + 3);
+    inn.push(
+      slab(
+        plates.map(([z, w]) => { const [r, b] = swing(plateAt(z), z); return across5(m, r, b, w); }),
+        inward(m).negate(),
+        0.0052,
+        (q, j, f) => {
+          if (f === 'edge') return q >= 8 ? [0.19, 0.175, 0.15] : [0.09, 0.085, 0.078];
+          if (f === 'back') return grey(0.012);
+          const z = plates[q][0], b = blot(i + 40, j - 2, z * 0.7);
+          return mul(mix([0.12, 0.108, 0.088], [0.37, 0.345, 0.285], sst(0.12, 0.3, z) * (1 - 0.4 * b)), tone * (j === 0 || j === 4 ? 0.72 : 1) * (1 - 0.35 * sst(0.56, 0.66, z)));
+        },
+      ),
+    );
+    // (each has two pairs of small dark pits)
+    if (fine) for (const [z0, t0] of [[0.33, -0.012], [0.35, 0.004], [0.52, -0.01], [0.54, 0.006]]) {
+      const pos: number[] = [], w = inward(m), pit = (k: number) => { const [r, b] = swing(plateAt(z0), z0 + Math.sin((k / 8) * TAU) * 0.008); return at(m, t0 + Math.cos((k / 8) * TAU) * 0.0045, r, b).addScaledVector(w, 0.0012); };
+      for (let k = 1; k < 7; k++) for (const v of [pit(0), pit(k + 1), pit(k)]) pos.push(v.x, v.y, v.z);
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      g.computeVertexNormals();
+      inn.push(solid(g, [0.07, 0.06, 0.048], false));
+    }
+    // the light metal round the back and the edges of its end: past the petals' cut corners nothing lit shows
+    out.push(slab([[0.59, 0.065], [0.6455, 0.065], [0.6555, 0.062], [0.6606, 0.056]].map(([z, w]) => { const [r, b] = swing(plateAt(z) + 0.0058, z); return across5(m, r, b, w).reverse(); }), inward(m), 0.0044, () => [0.11, 0.1, 0.086], () => [0, 0]));
+    // the flaps ahead of them, from the pipe's end down to the plates' and the seals' front edges
+    for (const [k, r0, w1, seal] of [[i, 0.402, 0.066, true], [m, 0.398, 0.0635, false]] as [number, number, number, boolean][]) {
+      const [r1, z1] = swing((seal ? sealAt : plateAt)(0.135) + 0.0005, 0.135);
+      inn.push(slab([0, 0.5, 1].map((u) => across5(k, lerp(r0, r1, u), lerp(-0.055, z1, u), lerp(0.105, w1, u))), inward(k).negate(), 0.004, (q, _j, f) => (f === 'back' ? grey(0.012) : mul([0.06, 0.056, 0.052], (seal ? 0.7 : 1) * (0.55 + 0.25 * q)))));
+    }
+  }
+  // behind them all a dark skin: the lit plates' backs must not shine out through the rim
+  ring(out, [-0.055, 0.1, 0.13, 0.25, 0.4, 0.52, 0.6, 0.645].map((z) => {
+    const [r, b] = z < 0 ? [0.417, z] : swing(sealAt(Math.max(z, 0.13)) + (z === 0.1 ? 0.018 : 0.0065), z);
+    return [b, (r / Math.cos(TAU / N / 4)) * 1.004, grey(0.013)] as [number, number, RGB];
+  }));
+
+  // the pipe with the flame holder and the turbine's cone: the family's, as wide as this jet's
+  const pipe: THREE.BufferGeometry[] = [];
+  f414Pipe(s, fine, pipe);
+  const wide = new THREE.Matrix4().makeTranslation(s.cx, s.cy, s.z0).multiply(new THREE.Matrix4().makeScale(1.19, 1.19, 0.86)).multiply(new THREE.Matrix4().makeTranslation(-s.cx, -s.cy, -s.z0));
+  for (const g of pipe) inn.push(g.applyMatrix4(wide));
+  return { outer: merge(out), inner: merge(inn) };
 }
 
 // ---------------------------------------------------------------------------

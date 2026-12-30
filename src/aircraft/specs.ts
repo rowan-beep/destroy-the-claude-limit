@@ -1690,21 +1690,23 @@ const GRIPEN: AircraftSpec = {
     muzzleVelocity: 1025,
     damage: 17,
     dispersionMil: 3.5,
-    // the barrel's end under the left side, below the intake (its mouth is above and behind)
-    port: [-0.5, -0.55, -1.92],
+    // the barrel's end in its hood low on the left side, just ahead of the intake's lower lip (measured on the reference model)
+    port: [-0.378, -0.44, -2.86],
   },
   stations: [
-    { id: 1, label: 'LWT', pos: [-4.3, -0.57, 3.5], allowed: [IRIS], mount: 'rail' },
-    { id: 2, label: 'LW OB', pos: [-3.4, -0.48, 3.85], allowed: [IRIS, MTR, AIM120], mount: 'pylon', hang: -0.41 },
-    { id: 3, label: 'LW MID', pos: [-2.55, -0.52, 2.95], allowed: [MTR, AIM120, TANK, GBU39, PW4], mount: 'pylon', hang: -0.4 },
-    { id: 4, label: 'LW IB', pos: [-1.65, -0.56, 2.1], allowed: [MTR, TANK, PW4], mount: 'pylon', hang: -0.385 },
-    // (the centreline tank hangs under the belly: higher, it sat 28 cm inside it; tools/checkRacks.js)
-    { id: 5, label: 'CL', pos: [0, -1.16, 0.4], allowed: [TANK, MTR], mount: 'pylon' },
-    { id: 6, label: 'R FUS', pos: [0.8, -0.6, -1.0], allowed: [MTR, AIM120], mount: 'pylon' },
-    { id: 7, label: 'RW IB', pos: [1.65, -0.56, 2.1], allowed: [MTR, TANK, PW4], mount: 'pylon', hang: -0.385 },
-    { id: 8, label: 'RW MID', pos: [2.55, -0.52, 2.95], allowed: [MTR, AIM120, TANK, GBU39, PW4], mount: 'pylon', hang: -0.4 },
-    { id: 9, label: 'RW OB', pos: [3.4, -0.48, 3.85], allowed: [IRIS, MTR, AIM120], mount: 'pylon', hang: -0.41 },
-    { id: 10, label: 'RWT', pos: [4.3, -0.57, 3.5], allowed: [IRIS], mount: 'rail' },
+    // where the E has them (measured on the reference model of gripenShape.ts): two under each wing, a pair of rails side by side under
+    // the belly, one on the middle line, one under the right intake; the wingtips' missiles ride on the outer face of their rails.
+    // GUESS: how far along the jet the missiles hang, and the outer pylons' depth
+    { id: 1, label: 'LWT', pos: [-4.275, -0.07, 3.35], allowed: [IRIS], mount: 'rail', attachX: -4.4 },
+    { id: 2, label: 'LW OB', pos: [-2.91, -0.6, 3.3], allowed: [IRIS, MTR, AIM120, PW4], mount: 'pylon', hang: -0.06, railDrop: 0.13 },
+    { id: 3, label: 'LW IB', pos: [-1.93, -0.61, 2.0], allowed: [MTR, AIM120, TANK, GBU39, PW4], mount: 'pylon', hang: -0.07, railDrop: 0.13 },
+    { id: 4, label: 'L BELLY', pos: [-0.472, -0.69, 2.4], allowed: [MTR, AIM120, PW4], mount: 'conformal', hang: -0.54 },
+    { id: 5, label: 'CL', pos: [0, -1.13, 1.5], allowed: [TANK, MTR], mount: 'pylon', hang: -0.555, attach: -0.43, railDrop: 0.13 },
+    { id: 6, label: 'R FUS', pos: [0.8, -0.71, -1.0], allowed: [MTR, AIM120], mount: 'pylon', hang: -0.495, attach: -0.3 },
+    { id: 7, label: 'R BELLY', pos: [0.472, -0.69, 2.4], allowed: [MTR, AIM120, PW4], mount: 'conformal', hang: -0.54 },
+    { id: 8, label: 'RW IB', pos: [1.93, -0.61, 2.0], allowed: [MTR, AIM120, TANK, GBU39, PW4], mount: 'pylon', hang: -0.07, railDrop: 0.13 },
+    { id: 9, label: 'RW OB', pos: [2.91, -0.6, 3.3], allowed: [IRIS, MTR, AIM120, PW4], mount: 'pylon', hang: -0.06, railDrop: 0.13 },
+    { id: 10, label: 'RWT', pos: [4.275, -0.07, 3.35], allowed: [IRIS], mount: 'rail', attachX: 4.4 },
   ],
   loadouts: [
     {
@@ -1725,7 +1727,8 @@ const GRIPEN: AircraftSpec = {
     {
       id: 'gripen-strike',
       name: 'STRIKE — 4x GBU-39 SDB, 2x METEOR, 2x IRIS-T, CL TANK',
-      stores: { 1: IRIS, 10: IRIS, 3: GBU39, 8: GBU39, 4: PW4, 7: PW4, 2: MTR, 9: MTR, 5: TANK },
+      // (the Meteors on the belly's rails, beside the tank; the big bombs under the outer pylons, with nothing below them)
+      stores: { 1: IRIS, 10: IRIS, 3: GBU39, 8: GBU39, 2: PW4, 9: PW4, 4: MTR, 7: MTR, 5: TANK },
     },
   ],
   radar: { name: 'Leonardo Raven ES-05 AESA (swashplate)', kind: 'AESA', rangeNm: 80, azLimitDeg: 100, elLimitDeg: 60, maxTracks: 30, frameTime: 1.1 },
@@ -1736,7 +1739,7 @@ const GRIPEN: AircraftSpec = {
   flares: 40,
   rcs: 1.2,
   irSignature: 0.75,
-  gear: { nose: -4.55, main: 2.0, track: 1.25, height: 1.6 },
+  gear: { nose: -2.81, main: 2.24, track: 1.18, height: 1.67 },
   hitRadius: 4.1,
   paint: { top: '#848c92', bottom: '#9aa1a6', accent: '#5d656b' },
 };
