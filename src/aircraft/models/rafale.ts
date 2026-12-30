@@ -19,6 +19,7 @@ import { buildDetailsRafale, fairing, hung } from './rafaleDetails';
 import { liveryRafale } from './rafalePaint';
 import { cut } from './f16Gear';
 import { LOFTS, BODY, bodyRing, hingeRings, NOSE_Z, SCREEN_Z, TAIL_Z, JOIN_Z, HINGE_Z, END_Z, intake, splitter, gapWall, seals, behindLip, FAN, CANOPY, BOW_Z, GLASS_Z, FRAMES, glassSheet, tailWall, creased, CANARD_BITE, CANARD_FIELD } from './rafaleShape';
+import { PLUMES } from './plume';
 
 // The wing, the canards and the fin: outlines, thickness and place measured on the player's 3D model like the body (rafaleShape.ts).
 // (t: kit.ts's wing() builds half the thickness its `t` says, so every t here is twice the real one)
@@ -222,7 +223,7 @@ export function buildRafale(v: AirframeVisual): void {
     // (the flame stands in the inner petals, whose end is well inside the outer ones)
     v.nozzles.push({ pos: new THREE.Vector3(NOZ.x * sx, NOZ.y, NOZ.z0 + 0.25), radius: 0.31, depth: 1.18, area: nz.area, softRoot: true });
   }
-  v.buildFlames(4.8);
+  v.buildFlames(PLUMES.m88);
 
   // --- landing gear
   const { gear } = SPECS.RAFALE, pin = (p: readonly [number, number, number]) => new THREE.Vector3(...p);

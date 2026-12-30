@@ -18,6 +18,7 @@ import { liverySu35, SU35_TOP, SU35_BOTTOM, POD_SHEET, BAY_WALL } from './su35Pa
 import { SPECS } from '../specs';
 const range = <T>(n: number, f: (i: number) => T): T[] => Array.from({ length: n }, (_, i) => f(i));
 import { hull, flaperonRoot, hoop, sheet, FAN, stretch, creased, wing, wingPoint, stabPoint, stabRoot, STAB_X, fin, finPoint, finFoot, finDepth, foilAt, depthOf, lefHinge, flapHinge, outline, glassFoot, glassTop, ventralPoint, ENGINE, END_Z, NOSE_Z, WING_IN, LEF, FLAPERON, RUDDER, FIN_FOOT, FIN_X, BOW, BOW_Z } from './su35Shape';
+import { PLUMES } from './plume';
 
 const liveries = new Map<string, Livery>();
 const plain = new Map<string, Livery>();
@@ -169,7 +170,7 @@ export function buildSu35(v: AirframeVisual): void {
     v.nozzles.push({ pos: new THREE.Vector3(0, -NOZ.droop * (NOZ.l - 0.05), NOZ.l - 0.05), radius: 0.46, parent: pivot, depth: 2.05, area: nz.area });
     v.vectoring.push({ pivot, side: sx });
   }
-  v.buildFlames(7.0, 'blue');
+  v.buildFlames(PLUMES.al41);
 
   // --- landing gear
   const { gear } = SPECS.SU35;

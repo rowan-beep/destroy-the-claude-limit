@@ -16,6 +16,7 @@ import { P2, loftProfile, keyedProfile, stations, mergeStations, wing, WingStati
 import { partMaterials, blade, probe } from './parts';
 import { nozzleX15 } from './nozzles';
 import { buildCanopy, buildGearSet, wingPanels, sectionsFromProfile } from './common';
+import { PLUMES } from './plume';
 
 /**
  * Fuselage cross-section, right half, 16 points from the bottom centre round to
@@ -378,7 +379,7 @@ export function buildX15(v: AirframeVisual): void {
     v.nozzles.push({ pos: new THREE.Vector3(0, 0, TAIL_Z + 0.04), radius: 0.44, depth: X15_BELL.z1 - X15_BELL.z0, area: nz.area });
   }
   // the rocket plume: short and bright, widening as the air thins
-  v.buildFlames(9);
+  v.buildFlames(PLUMES.xlr99);
 
   // --- reaction-control thruster ports in the nose and wingtips, antennas, lights ---------------------
   for (const sx of [-1, 1]) {

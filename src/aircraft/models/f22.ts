@@ -15,6 +15,7 @@ import { intake, partMaterials, blade, probe, formationStrip, withMorph, acrylic
 import { DEG } from '../../core/constants';
 import { buildGunDoor } from './gunDoor';
 import { buildCanopy, buildGearSet, wingPanels, finPanels, sectionsFromProfile } from './common';
+import { PLUMES } from './plume';
 
 interface Sec {
   /** flat underside: height, half-width */
@@ -840,7 +841,7 @@ export function buildF22(v: AirframeVisual): void {
     v.nozzles.push({ pos: new THREE.Vector3(0, 0, FLAP_Z + FLAP_L - 0.02), radius: 0.26, parent: pivot, depth: 0.7, aspect: 1.6, area: [0.9, 1.12] });
     v.vectoring.push({ pivot, side: sx });
   }
-  v.buildFlames(6.0);
+  v.buildFlames(PLUMES.f119);
 
 
   // --- probes, antennas, lights

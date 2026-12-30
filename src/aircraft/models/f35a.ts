@@ -19,6 +19,7 @@ import { buildGunDoor } from './gunDoor';
 import { buildGear35, PINS, WHEELS } from './f35aGear';
 import { SPECS } from '../specs';
 import { hull, sheet, endTeeth, tailEnd, tongue, wingAt, stretch, creased, wingFixed, wingFlap, stabPoint, finPoint, finDepth, depthOf, foilAt, wing, flapHinge, outline, glassFoot, glassTop, FLAP_IN, ROOT, TIP, STAB_X, RUDDER, NOSE_Z, END_Z, P3line } from './f35aShape';
+import { PLUMES } from './plume';
 
 const liveries = new Map<string, Livery>();
 
@@ -143,7 +144,7 @@ export function buildF35A(v: AirframeVisual): void {
   nzIn.userData.detail = true;
   v.morphNozzle(nzOut, nzIn);
   v.nozzles.push({ pos: new THREE.Vector3(0, NOZ.y, NOZ.z1 - 0.04), radius: NOZ.r1, depth: 0.7, area: nz.area });
-  v.buildFlames(6.5);
+  v.buildFlames(PLUMES.f135);
 
   // --- landing gear
   const { gear } = SPECS.F35A, pin = (p: readonly number[]) => new THREE.Vector3(p[0], p[1], p[2]);

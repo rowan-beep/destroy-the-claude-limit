@@ -17,6 +17,7 @@ import { buildCockpitTyphoon } from './typhoonCockpit';
 import { airbrakeTyphoon, buildDetailsTyphoon, fairing } from './typhoonDetails';
 import { SPECS } from '../specs';
 import { hull, hoop, sheet, stretch, creased, wing, wingPoint, canardPoint, fin as finPlane, finPoint, finDepth, depthOf, foilAt, slatHinge, flapHinge, outline, glassFoot, glassTop, ENGINE, END_Z, NOSE_Z, WING_IN, ROOT, TIP, SLAT, FLAPS, CANARD_IN, CANARD_TIP, RUDDER, FIN_TOP, CAP_Y, BOW, BOW_Z } from './typhoonShape';
+import { PLUMES } from './plume';
 
 const liveries = new Map<string, Livery>();
 
@@ -174,7 +175,7 @@ export function buildTyphoon(v: AirframeVisual): void {
     v.morphNozzle(nzOut, nzIn);
     v.nozzles.push({ pos: new THREE.Vector3(NOZ.x * s, NOZ.y, NOZ.z1 - 0.03), radius: 0.4, depth: 0.7, area: nz.area });
   }
-  v.buildFlames(5.0);
+  v.buildFlames(PLUMES.ej200);
 
   // --- landing gear
   const { gear } = SPECS.TYPHOON;

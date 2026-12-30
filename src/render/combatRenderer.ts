@@ -699,8 +699,8 @@ export class CombatRenderer {
     const ab = fm.afterburner;
     if (ab > 0.05 && a.alive && v.nozzles.length) {
       const n = v.nozzles[0];
-      tmp.set(0, n.pos.y, n.pos.z + 2.6).applyQuaternion(q).add(fm.pos);
-      this.lights.add(tmp.x, tmp.y, tmp.z, v.bluePlume ? FIRE_COLOR.burnerBlue : FIRE_COLOR.burner, 2.2 * ab * v.nozzles.length * (0.95 + 0.05 * Math.sin(this.time * 61)), 1.2);
+      tmp.set(0, n.pos.y, n.pos.z + 3.2).applyQuaternion(q).add(fm.pos);
+      this.lights.add(tmp.x, tmp.y, tmp.z, v.bluePlume ? FIRE_COLOR.burnerBlue : FIRE_COLOR.burner, 3.6 * ab * v.nozzles.length * (0.95 + 0.05 * Math.sin(this.time * 61)), 1.2);
     }
 
     if (burning || hurt) {

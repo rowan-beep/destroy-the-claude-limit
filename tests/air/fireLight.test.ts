@@ -7,6 +7,7 @@ import { cockpitFire, FIRE_COLOR, FIRE_DECAY, FireLights, flashCurve, nightGain,
 import { flareBurn, flareWind, gunShot, motorFlame } from '../../src/render/fireShapes';
 import { VOL_FIRES, VOLUME } from '../../src/render/volume';
 import { AirframeVisual } from '../../src/aircraft/models/visual';
+import { PLUMES } from '../../src/aircraft/models/plume';
 import { Aircraft } from '../../src/aircraft/aircraft';
 import { createAirframe } from '../../src/aircraft/models';
 import { AIRCRAFT_TYPES, SPECS } from '../../src/aircraft/specs';
@@ -157,7 +158,7 @@ test('afterburners: a Flanker burns blue, and so does the copy of it the game fl
   const ac = { type: 'SU35', spec: SPECS.SU35, callsign: 'T', stations: [], team: 'red' } as never;
   const v = new AirframeVisual(ac);
   v.nozzles = [{ pos: new THREE.Vector3(0, 0, 8), radius: 0.5 }];
-  v.buildFlames(7, 'blue');
+  v.buildFlames(PLUMES.al41);
   assert.equal(v.bluePlume, true);
   assert.equal(v.cloneFor(ac).bluePlume, true);
 });

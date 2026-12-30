@@ -20,6 +20,7 @@ import {
 import { intake, partMaterials, blade, probe, formationStrip } from './parts';
 import { nozzleMig31 } from './nozzles';
 import { buildCanopy, buildGearSet, wingPanels, finPanels, sectionsFromProfile } from './common';
+import { PLUMES } from './plume';
 
 function circ(R: number, yc: number): P2[] {
   const ang = [-90, -72, -52, -34, -16, -4, 4, 16, 34, 52, 72, 90];
@@ -523,7 +524,7 @@ export function buildMig31(v: AirframeVisual): void {
     v.morphNozzle(nzOut, nzIn);
     v.nozzles.push({ pos: new THREE.Vector3(NAC_X * sx, -0.3, 10.15), radius: 0.53, depth: 0.9, area: nz.area });
   }
-  v.buildFlames(7.4);
+  v.buildFlames(PLUMES.d30);
 
   // --- gun, probes, antennas, lights ------------------------------------------------------
   // GSh-6-23M in a fairing low on the right intake trunk, just ahead of the main gear

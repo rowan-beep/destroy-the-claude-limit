@@ -22,6 +22,7 @@ import { buildBays15, hangDoor, DOORS15, type BayDoors, type DoorDef } from './f
 import { buildLegs15 } from './f15exGear';
 import type { GearLeg } from './visual';
 import { buildCanopy, wingPanels, finPanels, sectionsFromProfile } from './common';
+import { PLUMES } from './plume';
 
 /**
  * Radome section: a superellipse, `hw` across, `up` above and `dn` below its
@@ -2010,7 +2011,7 @@ export function buildF15EX(v: AirframeVisual): void {
     v.morphNozzle(nzOut, nzIn);
     v.nozzles.push({ pos: new THREE.Vector3(NOZ.x * sx, NOZ.y, NOZ.z1 - 0.1), radius: 0.4, depth: NOZ.z1 - 0.1 - NOZ.floor, area: nz.area, swing: 0.5 });
   }
-  v.buildFlames(6.2);
+  v.buildFlames(PLUMES.f110);
 
   // Between the nozzles there is next to nothing (photos of the jet from behind, and the 3D model): the painted body
   // stops level with the black rings, closed by a slim dark plate, and only the arresting hook runs on behind

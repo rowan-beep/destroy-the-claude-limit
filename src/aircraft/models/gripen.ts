@@ -14,6 +14,7 @@ import { P2, loftProfile, keyedProfile, stations, mergeStations, wing, WingStati
 import { intake, partMaterials, blade, probe, formationStrip } from './parts';
 import { nozzleGripen } from './nozzles';
 import { buildCanopy, buildGearSet, wingPanels, finPanels, sectionsFromProfile } from './common';
+import { PLUMES } from './plume';
 
 function circ(R: number, yc: number): P2[] {
   const ang = [-90, -72, -52, -34, -14, -4, 4, 14, 34, 52, 72, 90];
@@ -333,13 +334,13 @@ export function buildGripen(v: AirframeVisual): void {
   skin(fillet);
 
   // --- the F414G nozzle, on the engine axis above the nose line
-  const nz = nozzleGripen({ cx: 0, cy: 0.155, z0: 6.5, z1: 7.58, r0: 0.5, r1: 0.4, floor: 6.62 });
+  const nz = nozzleGripen({ cx: 0, cy: 0.155, z0: 6.5, z1: 7.58, r0: 0.5, r1: 0.4, floor: 6.68 });
   const nzOut = v.addMesh(nz.outer, nz.mat);
   const nzIn = v.addMesh(nz.inner, pm.nozzleIn);
   nzIn.userData.detail = true;
   v.morphNozzle(nzOut, nzIn);
   v.nozzles.push({ pos: new THREE.Vector3(0, 0.155, 7.52), radius: 0.38, depth: 0.7, area: nz.area });
-  v.buildFlames(4.6);
+  v.buildFlames(PLUMES.f414);
   // the two airbrakes on the rear fuselage sides, shut
   for (const sx of [-1, 1]) {
     const ab = roundBox(0.03, 0.42, 0.9, 0.01);

@@ -16,6 +16,7 @@ import { buildCockpit18 } from './fa18Cockpit';
 import { buildBrakes18, buildDetails18, flapBrackets, Fin18 } from './fa18Details';
 import { livery18 } from './fa18Paint';
 import { LOFTS, BODY, bodyRing, NOSE_Z, SCREEN_Z, TAIL_Z, JOIN_Z, LEX_END, RIDGE_Z, RIDGE_END, TAIL_Z0, END_Z, nacelle, behindLip, wedge, FAN, DUCT_SEAM, CANOPY, BOW_Z, GLASS_END, GLASS_TIP, glassSheet, railSheet, creased } from './fa18Shape';
+import { PLUMES } from './plume';
 
 // The wing, the tailplanes and the fins: outlines, thickness and place measured on War Thunder's model like the body (fa18Shape.ts).
 // (t: kit.ts's wing() builds half the thickness its `t` says, so every t here is twice the real one)
@@ -208,7 +209,7 @@ export function buildFA18(v: AirframeVisual): void {
     v.morphNozzle(nzOut, nzIn);
     v.nozzles.push({ pos: new THREE.Vector3((NOZ.x - 0.021) * sx, NOZ.y, 8.17), radius: 0.29, depth: 2.04, area: nz.area, swing: 0.5, servo: 2, softRoot: true });
   }
-  v.buildFlames(5.4);
+  v.buildFlames(PLUMES.f414);
 
   // --- landing gear
   const { gear } = SPECS.FA18EF, pin = (p: readonly [number, number, number]) => new THREE.Vector3(...p);

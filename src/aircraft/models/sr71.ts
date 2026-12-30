@@ -19,6 +19,7 @@ import {
 import { partMaterials, blade, probe, formationStrip } from './parts';
 import { nozzleSr71 } from './nozzles';
 import { buildCanopy, buildGearSet, wingPanels, sectionsFromProfile } from './common';
+import { PLUMES } from './plume';
 
 /** the chine edge lies in the wing plane */
 const CHINE_Y = -0.02;
@@ -440,9 +441,9 @@ export function buildSr71(v: AirframeVisual): void {
     const nzIn = v.addMesh(nz.inner, pm.nozzleIn);
     nzIn.userData.detail = true;
     v.morphNozzle(nzOut, nzIn);
-    v.nozzles.push({ pos: new THREE.Vector3(NAC_X * sx, NAC_Y, 10.7), radius: 0.8, depth: 1.0, area: nz.area });
+    v.nozzles.push({ pos: new THREE.Vector3(NAC_X * sx, NAC_Y, 10.7), radius: 0.8, depth: 1.0, area: nz.area, fire: 0.56 });
   }
-  v.buildFlames(10);
+  v.buildFlames(PLUMES.j58);
 
   // --- probes, antennas, lights ----------------------------------------------------------------
   v.addMesh(join([

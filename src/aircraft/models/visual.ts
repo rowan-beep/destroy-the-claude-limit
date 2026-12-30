@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { SHADOW_ONLY } from '../../render/layers';
 import { NIGHT, keepLightsVisible } from '../../render/night';
 import { BEAM_DOWN } from '../../render/landingLights';
+import { darkness } from '../../render/fireLights';
 import { getSoftDotTexture } from '../../render/textures';
 import type { Aircraft } from '../aircraft';
 import type { WeaponBay, StoreType } from '../specs';
@@ -23,6 +24,8 @@ import { makeInsignia } from './decals';
 import { Cockpit } from './cockpit';
 import { customSkinMaterial, barePaint, Livery } from './kit';
 import { burnerMaterial, partMaterials } from './parts';
+import { atmosphere } from '../../core/atmosphere';
+import { PLUMES, drivePlume, plumeCurve, plumeMesh, type PlumeLook } from './plume';
 import { PilotRig, updatePilot, rigFrames, cloneSuit } from './pilot';
 import { PaintConfig, WRAPS, wrapMask } from './paint';
 import { span, updateGear, type LegRig, type GearMotion } from './gear';
@@ -152,6 +155,7 @@ export interface BrakeStrut {
   len: number;
 }
 
+const _qInv = new THREE.Quaternion();
 const _mB = new THREE.Vector3();
 const _mC = new THREE.Vector3();
 const _mD = new THREE.Vector3();
@@ -171,110 +175,21 @@ export interface Nozzle {
   swing?: number;
   /** how fast they gather way and stop (full swings a second, a second): heavy plates on a hydraulic ring. Off unless given */
   servo?: number;
+  /** how wide the fire inside is, over the exit's radius (a core engine in a wide ejector) */
+  fire?: number;
   /** the flame fades in at its root (no hard ring of light inside a nozzle you can see deep into) */
   softRoot?: boolean;
 }
 
-// Afterburner plume: three nested, shaped layers per engine, all additive and
-// in HDR (so the brightest parts bloom), with fractal-noise turbulence that
-// flows downstream. Each layer fades at its silhouette (view-angle falloff) so
-// the plume reads as glowing gas rather than a solid cone:
-//  0  the flame itself: white-yellow at the nozzle, streaky, licking, going
-//     orange within a couple of nozzle diameters
-//  1  the jet: a train of shock diamonds (bright, pale peach-pink) in a
-//     translucent orange-to-violet column, longer and clearer at altitude
-//  2  the outer mixing layer: ragged orange tongues in reheat, a faint heat
-//     tint at dry power
-const FLAME_VERT = /* glsl */ `
+const GLOW_VERT = /* glsl */ `
 varying vec2 vUv;
-varying vec3 vN;
-varying vec3 vV;
-varying vec3 vAx;
 #include <common>
 #include <logdepthbuf_pars_vertex>
 void main() {
   vUv = uv;
   vec4 mvPosition = modelViewMatrix * vec4( position, 1.0 );
-  vV = -mvPosition.xyz;
-  vN = normalize( normalMatrix * normal );
-  // the plume's axis (the layer's +z, aft) in view space
-  vAx = ( modelViewMatrix * vec4( 0.0, 0.0, 1.0, 0.0 ) ).xyz;
   gl_Position = projectionMatrix * mvPosition;
   #include <logdepthbuf_vertex>
-}
-`;
-
-const FLAME_FRAG = /* glsl */ `
-uniform float intensity;
-uniform float dry;
-uniform float time;
-uniform float layer;
-uniform float thin;
-uniform float softRoot;
-uniform vec3 cHot;
-uniform vec3 cMid;
-uniform vec3 cTail;
-uniform vec3 cDry;
-uniform vec3 cDiamond;
-varying vec2 vUv;
-varying vec3 vN;
-varying vec3 vV;
-varying vec3 vAx;
-#include <common>
-#include <logdepthbuf_pars_fragment>
-float hash3( vec3 p ) { return fract( sin( dot( p, vec3( 127.1, 311.7, 74.7 ) ) ) * 43758.5453 ); }
-float vnoise( vec3 p ) {
-  vec3 i = floor( p ); vec3 f = fract( p );
-  f = f * f * ( 3.0 - 2.0 * f );
-  return mix( mix( mix( hash3( i ), hash3( i + vec3( 1, 0, 0 ) ), f.x ), mix( hash3( i + vec3( 0, 1, 0 ) ), hash3( i + vec3( 1, 1, 0 ) ), f.x ), f.y ),
-              mix( mix( hash3( i + vec3( 0, 0, 1 ) ), hash3( i + vec3( 1, 0, 1 ) ), f.x ), mix( hash3( i + vec3( 0, 1, 1 ) ), hash3( i + vec3( 1, 1, 1 ) ), f.x ), f.y ), f.z );
-}
-float fbm( vec3 p ) { return 0.5 * vnoise( p ) + 0.3 * vnoise( p * 2.07 ) + 0.2 * vnoise( p * 4.3 ); }
-void main() {
-  #include <logdepthbuf_fragment>
-  float along = vUv.y;                                   // 0 at the nozzle, 1 at the tip
-  float ang = vUv.x * 6.2831853;
-  vec2 cs = vec2( cos( ang ), sin( ang ) );
-  float facing = abs( dot( normalize( vN ), normalize( vV ) ) );
-  float soft = pow( facing, 1.3 );                       // thin, fading edges
-  vec3 e = vec3( 0.0 );
-  if ( layer < 0.5 ) {
-    // the flame: turbulent, streaky, white-hot at the nozzle
-    float n = fbm( vec3( cs * 2.3, along * 5.0 - time * 13.0 ) );
-    float streak = fbm( vec3( cs * 7.0, along * 1.6 - time * 7.0 ) );
-    float t = along + ( n - 0.5 ) * 0.38;
-    vec3 col = mix( cHot * 1.5, cMid * 1.0, smoothstep( 0.0, 0.62, t ) );
-    col = mix( col, cTail * 0.5, smoothstep( 0.55, 1.0, t ) );
-    float a = ( 1.0 - smoothstep( 0.08, 1.0, t ) ) * ( 0.25 + 0.45 * streak );
-    e = col * a * intensity;
-  } else if ( layer < 1.5 ) {
-    // the jet column and its shock diamonds
-    float n = fbm( vec3( cs * 1.7, along * 6.0 - time * 11.0 ) );
-    float cells = 6.5 - thin * 1.5;
-    float ph = fract( along * cells - 0.2 );
-    float decay = 1.0 - smoothstep( 0.04, 0.72 + thin * 0.2, along );
-    float dia = exp( -pow( ( ph - 0.5 ) * 6.5, 2.0 ) ) * decay;
-    float body = 1.0 - smoothstep( 0.06, 1.0, along + ( n - 0.5 ) * 0.45 );
-    vec3 col = mix( cMid * 1.2, cTail, smoothstep( 0.04, 0.6, along ) );
-    vec3 dcol = mix( cHot * 1.6, cDiamond, smoothstep( 0.05, 0.5, along ) );
-    e = ( col * body * body * ( 0.1 + 0.1 * thin ) * ( 0.75 + 0.5 * n ) + dcol * dia * ( 0.38 + 0.3 * thin ) ) * intensity;
-  } else {
-    // outer mixing layer: ragged orange tongues, a faint heat tint at dry power
-    float n = fbm( vec3( cs * 3.1, along * 4.2 - time * 8.5 ) );
-    float lick = smoothstep( 0.5, 0.85, n );
-    float body = 1.0 - smoothstep( 0.0, 1.0, along + ( n - 0.5 ) * 0.6 );
-    vec3 col = mix( cMid, cTail, along );
-    // (the dry-power tint is a thin veil seen across the jet; looking straight up the exhaust you would
-    // see through its whole length at once -- an orange disc over the nozzle, nothing like the dark
-    // nozzles in photos taken from behind -- so it fades out as the view lines up with the axis)
-    float endOn = abs( dot( normalize( vV ), normalize( vAx ) ) );
-    float veil = 1.0 - smoothstep( 0.5, 0.9, endOn );
-    e = col * body * ( intensity * ( 0.02 + 0.22 * lick * ( 1.0 - along ) ) ) + mix( cDry, cTail, along ) * body * dry * 0.03 * ( 0.6 + 0.8 * n ) * veil;
-  }
-  // no hard spike where a layer closes to its tip
-  e *= soft * ( 1.0 - smoothstep( 0.72, 1.0, along ) );
-  if ( softRoot > 0.5 ) e *= smoothstep( 0.0, 0.07, along );
-  gl_FragColor = vec4( e, 1.0 );
 }
 `;
 
@@ -285,8 +200,6 @@ uniform float intensity;
 uniform vec3 cHot;
 uniform vec3 cMid;
 varying vec2 vUv;
-varying vec3 vN;
-varying vec3 vV;
 #include <common>
 #include <logdepthbuf_pars_fragment>
 void main() {
@@ -297,13 +210,6 @@ void main() {
   gl_FragColor = vec4( col * a, 1.0 );
 }
 `;
-
-/** Plume layer shapes: [radius factor, position along the layer] from nozzle to tip. */
-const LAYERS: { len: number; rad: number; prof: [number, number][] }[] = [
-  { len: 0.36, rad: 0.92, prof: [[0.93, 0], [1.02, 0.1], [0.97, 0.3], [0.78, 0.55], [0.45, 0.82], [0.12, 1]] },
-  { len: 1.0, rad: 0.9, prof: [[0.95, 0], [1.0, 0.06], [0.9, 0.2], [0.84, 0.4], [0.66, 0.65], [0.34, 0.88], [0.04, 1]] },
-  { len: 1.15, rad: 1.35, prof: [[0.8, 0], [1.0, 0.12], [0.95, 0.4], [0.62, 0.75], [0.08, 1]] },
-];
 
 /** an airframe with its own per-frame animation and effects (Santa's sleigh) */
 export interface MagicRig {
@@ -366,7 +272,9 @@ export class AirframeVisual {
   readonly stationMeshes = new Map<number, THREE.Object3D>();
   /** stores with a detailed near model and a light far one (the missiles), swapped with the jet's LOD */
   private storeLods: { mesh: THREE.Mesh; hi: THREE.BufferGeometry; lo: THREE.BufferGeometry }[] = [];
-  private flames: { layers: { mesh: THREE.Mesh; mat: THREE.ShaderMaterial }[]; glow: THREE.Mesh; aspect: number; len: number; ab: number; dry: number; heat: number }[] = [];
+  private flames: { layers: { mesh: THREE.Mesh; mat: THREE.ShaderMaterial }[]; glow: THREE.Mesh; aspect: number; len: number; ab: number; dry: number; heat: number; kick: number; /** how hot the metal inside is, 0..1 */ hot: number }[] = [];
+  /** how sharply its flames curve just now, right and up (1/m) */
+  private curve = new THREE.Vector2();
   /** this jet's own lit nozzle-interior materials, and the engine each one belongs to */
   private burners: THREE.MeshStandardMaterial[] = [];
   private burnerOf = new Map<THREE.Material, number>();
@@ -524,8 +432,11 @@ export class AirframeVisual {
     this.body.add(m);
   }
 
-  /** its afterburner burns blue (the Russian engines and the J-20's) */
-  bluePlume = false;
+  /** its engines' flame, and whether it lights things blue (the Sukhois') */
+  plume: PlumeLook = PLUMES.f110;
+  get bluePlume(): boolean {
+    return !!this.plume.blue;
+  }
 
   /** The lamps that are lit now: where each is in the world, how far its light reaches (m), and its light on the skin. */
   lamps(add: (p: THREE.Vector3, reach: number, light: readonly [number, number, number]) => void): void {
@@ -566,52 +477,23 @@ export class AirframeVisual {
     return true;
   }
 
-  /** Afterburner plumes at each nozzle. */
-  buildFlames(length: number, style: 'std' | 'blue' = 'std'): void {
-    // the AL-41F1S burns with a blue-violet plume; the western engines yellow-orange
-    const blue = (this.bluePlume = style === 'blue');
-    const col = (r: number, g: number, b: number) => ({ value: new THREE.Color(r, g, b) });
-    const colors = () => ({
-      cHot: blue ? col(0.78, 0.88, 1.0) : col(1.0, 0.76, 0.4),
-      cMid: blue ? col(0.22, 0.38, 1.0) : col(1.0, 0.42, 0.07),
-      cTail: blue ? col(0.42, 0.22, 0.95) : col(0.85, 0.3, 0.42),
-      cDry: blue ? col(0.3, 0.38, 1.0) : col(1.0, 0.38, 0.1),
-      cDiamond: blue ? col(0.75, 0.7, 1.0) : col(1.0, 0.8, 0.86),
-    });
+  /** Afterburner flames at each nozzle: this engine's (see plume.ts). */
+  buildFlames(look: PlumeLook): void {
+    this.plume = look;
+    const col = (c: PlumeLook['fire']) => ({ value: new THREE.Color(c[0], c[1], c[2]) });
     for (const n of this.nozzles) {
       const parent = n.parent ?? this.body;
-      const layers: { mesh: THREE.Mesh; mat: THREE.ShaderMaterial }[] = [];
-      LAYERS.forEach((L, k) => {
-        const mat = new THREE.ShaderMaterial({
-          vertexShader: FLAME_VERT,
-          fragmentShader: FLAME_FRAG,
-          uniforms: { intensity: { value: 0 }, dry: { value: 0 }, time: { value: 0 }, layer: { value: k }, thin: { value: 0 }, softRoot: { value: n.softRoot ? 1 : 0 }, ...colors() },
-          transparent: true,
-          depthWrite: false,
-          blending: THREE.AdditiveBlending,
-          side: THREE.DoubleSide,
-        });
-        const len = length * L.len;
-        // smooth the profile (Catmull-Rom) so the plume's silhouette has no facets
-        const ctrl = L.prof.map(([r, u]) => new THREE.Vector3(Math.max(0.002, r * n.radius * L.rad), u * len, 0));
-        const pts = new THREE.CatmullRomCurve3(ctrl, false, 'centripetal').getPoints(28).map((p) => new THREE.Vector2(Math.max(0.002, p.x), p.y));
-        const geo = new THREE.LatheGeometry(pts, 40);
-        // lathe runs along +y (uv.y 0 at the first point): lay it along +z, aft
-        geo.rotateX(Math.PI / 2);
-        const mesh = new THREE.Mesh(geo, mat);
-        mesh.position.copy(n.pos);
-        mesh.frustumCulled = false;
-        mesh.renderOrder = 20 + k;
-        parent.add(mesh);
-        layers.push({ mesh, mat });
-      });
+      const mesh = plumeMesh(look, n.softRoot);
+      mesh.position.copy(n.pos);
+      parent.add(mesh);
+      const layers = [{ mesh: mesh as THREE.Mesh, mat: mesh.material }];
       // exit glow for distant jets
       const glow = new THREE.Mesh(
         new THREE.CircleGeometry(n.radius * 0.95, 28),
         new THREE.ShaderMaterial({
-          vertexShader: FLAME_VERT,
+          vertexShader: GLOW_VERT,
           fragmentShader: GLOW_FRAG,
-          uniforms: { intensity: { value: 0 }, ...colors() },
+          uniforms: { intensity: { value: 0 }, cHot: col(look.fire), cMid: col(look.pipe) },
           transparent: true,
           depthWrite: false,
           blending: THREE.AdditiveBlending,
@@ -622,7 +504,7 @@ export class AirframeVisual {
       if (n.aspect) glow.scale.set(n.aspect, 1 / n.aspect, 1);
       glow.renderOrder = 19;
       parent.add(glow);
-      this.flames.push({ layers, glow, aspect: n.aspect ?? 1, len: length, ab: 0, dry: 0, heat: 0 });
+      this.flames.push({ layers, glow, aspect: n.aspect ?? 1, len: look.len, ab: 0, dry: 0, heat: 0, kick: 0, hot: 0 });
     }
   }
 
@@ -1138,7 +1020,7 @@ export class AirframeVisual {
     v.paintMat = this.paintMat;
     v.navLights = this.navLights.map((l) => ({ mesh: M(l.mesh), kind: l.kind }));
     v.insignia = this.insignia.map(M);
-    v.bluePlume = this.bluePlume;
+    v.plume = this.plume;
     v.flames = this.flames.map((f) => {
       const layers = f.layers.map((l) => {
         const mesh = M(l.mesh);
@@ -1148,21 +1030,24 @@ export class AirframeVisual {
       });
       const glow = M(f.glow);
       glow.material = (f.glow.material as THREE.Material).clone();
-      return { layers, glow, aspect: f.aspect, len: f.len, ab: 0, dry: 0, heat: 0 };
+      return { layers, glow, aspect: f.aspect, len: f.len, ab: 0, dry: 0, heat: 0, kick: 0, hot: 0 };
     });
     // this jet's own lit nozzle interiors: one material per engine, so each
     // can follows its own burner and knows where its axis is
     const shared = partMaterials().nozzleIn;
     const mats = v.nozzles.map((n) => {
-      const bm = burnerMaterial();
+      const bm = burnerMaterial(this.plume);
       const bu = bm.userData.burner as Record<string, THREE.IUniform>;
       bu.zExit.value = n.pos.z;
       bu.zDeep.value = n.pos.z - (n.depth ?? n.radius * 1.5);
       (bu.axisR.value as THREE.Vector3).set(n.pos.x, n.pos.y, n.radius * 1.05);
+      bu.flat.value = n.aspect ?? 1;
+      bu.fireR.value = n.fire ?? 1;
       return bm;
     });
     if (mats.length) {
       const c = new THREE.Vector3();
+      const ends: number[] = [];
       v.body.traverse((o) => {
         const m = o as THREE.Mesh;
         if (!m.isMesh || m.material !== shared) return;
@@ -1178,17 +1063,26 @@ export class AirframeVisual {
         const bm = mats[best];
         // a mesh placed inside its parent (the F-22's flat nozzle face): axis in its own frame
         if (m.position.lengthSq() > 0) {
-          const own = burnerMaterial();
+          const own = burnerMaterial(this.plume);
           const ou = own.userData.burner as Record<string, THREE.IUniform>;
           const bu = bm.userData.burner as Record<string, THREE.IUniform>;
           ou.zExit.value = (bu.zExit.value as number) - m.position.z;
           ou.zDeep.value = (bu.zDeep.value as number) - m.position.z;
+          ou.flat.value = bu.flat.value;
+          ou.fireR.value = bu.fireR.value;
           (ou.axisR.value as THREE.Vector3).copy(bu.axisR.value as THREE.Vector3).sub(new THREE.Vector3(m.position.x, m.position.y, 0));
           m.material = own;
           mats.push(own);
           v.burnerOf.set(own, best);
-        } else m.material = bm;
+        } else {
+          m.material = bm;
+          // the fire burns at the end of the tube, however deep that jet's is
+          if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
+          const end = m.geometry.boundingBox!.min.z, out = v.nozzles[best].pos.z - end;
+          if (out > 0.3 && out < 3) ends[best] = Math.min(ends[best] ?? end, end);
+        }
       });
+      ends.forEach((z, i) => ((mats[i].userData.burner as Record<string, THREE.IUniform>).zDeep.value = z));
       mats.forEach((bm, i) => {
         if (!v.burnerOf.has(bm)) v.burnerOf.set(bm, i);
       });
@@ -1452,36 +1346,41 @@ export class AirframeVisual {
     for (const r of fm.rpm) rpm += r;
     rpm /= fm.rpm.length;
     const thin = clamp(fm.pos.y / 12000, 0, 1);
+    const dark = darkness();
     let burnSum = 0;
     let drySum = 0;
     this.updateNozzles(dt, alive);
+    // the air comes at the jet aslant in a hard turn (from below, mostly), and the flames give way to it
+    {
+      const w = _mB.copy(fm.vel).applyQuaternion(_qInv.copy(fm.quat).invert());
+      const air = atmosphere(fm.pos.y), spec = this.ac.spec, n = this.nozzles[0];
+      // (the wing has turned about half of the air's slant by the time it is at the nozzles. GUESS)
+      const x = -w.x, y = -0.5 * w.y, cross = Math.hypot(x, y);
+      const burn = fm.ab.length ? Math.max(...fm.ab) : 0;
+      const thrust = spec.thrustAb * (0.65 + 0.35 * burn) * air.sigma ** 0.7 * (1 + 0.2 * Math.min(3, w.length() / 320));
+      const c = alive && n && cross > 0.1 ? plumeCurve(cross, air.rho, n.radius, thrust) / cross : 0;
+      const k = 1 - Math.exp(-dt / 0.09);
+      this.curve.x += (x * c - this.curve.x) * k;
+      this.curve.y += (y * c - this.curve.y) * k;
+    }
     for (let i = 0; i < this.flames.length; i++) {
       const f = this.flames[i];
       const eng = alive && !fm.engineOut[Math.min(i, fm.engineOut.length - 1)] ? 1 : 0;
       const abI = fm.ab[Math.min(i, fm.ab.length - 1)] * eng;
       const dry = clamp((rpm - 0.6) / 0.4, 0, 1) * eng;
       burnSum += abI;
+      // it lights with a flash that dies in a quarter of a second
+      if (f.ab <= 0.01 && abI > 0.01) f.kick = 1;
+      f.kick = Math.max(0, f.kick - dt * 4);
       drySum += dry;
       f.ab = abI;
+      // the metal inside heats and cools slower than the fire: cut the burner and it dies away through orange
+      f.hot += (Math.min(1, abI * 1.15) - f.hot) * (1 - Math.exp(-dt / (abI > f.hot ? 0.25 : 0.45)));
       f.dry = dry;
       f.heat = Math.min(1, abI + dry * 0.45);
-      // the plume grows with the burner stage and stretches in thin air; a rocket's
-      // exhaust balloons out wide instead as the air pressure around it falls away
-      const rocket = this.ac.spec.rocket ? 1 : 0;
-      const stretch = 1 + (rocket ? 0.15 : 0.45) * thin;
-      const widen = 1 + rocket * (0.25 + 1.1 * thin);
-      const pulse = 1 + 0.035 * Math.sin(this.t * 37 + i * 2.1) + 0.025 * Math.sin(this.t * 23.3 + i) + 0.02 * Math.sin(this.t * 61 + i * 5);
-      f.layers.forEach((l, k) => {
-        const u = l.mat.uniforms;
-        u.intensity.value = abI;
-        u.dry.value = dry;
-        u.time.value = this.t + i * 1.7;
-        u.thin.value = thin;
-        const grow = k === 2 ? 0.45 + 0.55 * Math.max(abI, dry * 0.5) : 0.35 + 0.65 * abI;
-        // a flat (2D) nozzle's jet starts as a wide, flat ribbon; the jet is as wide as the nozzle exit
-        const ex = this.nozzleExit(i);
-        l.mesh.scale.set(f.aspect * ex * widen, (ex / f.aspect) * widen, grow * stretch * pulse);
-        l.mesh.visible = k === 2 ? abI > 0.01 || dry > 0.05 : abI > 0.01;
+      drivePlume(f.layers[0].mesh, this.plume, {
+        ab: abI, kick: f.kick, radius: this.nozzles[i].radius * this.nozzleExit(i), aspect: f.aspect,
+        thin, rocket: !!this.ac.spec.rocket, time: this.t + i * 1.7, dark, near: this.detailOn, curveX: this.curve.x, curveY: this.curve.y,
       });
       // distant jets: the lit burner can is hidden with the other small parts
       // on a pitch black night the hot nozzle glows at any power (all you can see of a jet)
@@ -1491,7 +1390,8 @@ export class AirframeVisual {
     for (const bm of this.burners) {
       const f = this.flames[this.burnerOf.get(bm) ?? 0];
       const bu = bm.userData.burner as Record<string, THREE.IUniform>;
-      bu.burn.value = f ? f.ab : burnSum / Math.max(1, this.flames.length);
+      bu.burn.value = f ? f.ab + 0.35 * f.kick : burnSum / Math.max(1, this.flames.length);
+      bu.heat.value = f ? f.hot : bu.burn.value;
       bu.dry.value = f ? f.dry : drySum / Math.max(1, this.flames.length);
       bu.burnTime.value = this.t;
     }
@@ -1667,6 +1567,8 @@ export class AirframeVisual {
       const a = local.applyQuaternion(fm.quat).add(fm.pos);
       const dir = new THREE.Vector3(0, 0, 1).applyQuaternion(fm.quat);
       const b = a.clone().addScaledVector(dir, f.len * (0.55 + 0.75 * f.ab));
+      // (it bends with the flame)
+      b.add(new THREE.Vector3(this.curve.x, this.curve.y, 0).multiplyScalar(0.5 * (f.len * (0.55 + 0.75 * f.ab)) ** 2).applyQuaternion(fm.quat));
       out.push({ a, b, r0: n.radius * 1.05 * Math.sqrt(f.aspect), r1: n.radius * (2.0 + 1.2 * f.ab), strength: f.heat });
     }
   }

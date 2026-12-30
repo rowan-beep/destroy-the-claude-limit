@@ -24,6 +24,7 @@ import { buildCanopy, buildGearSet, wingPanels, finPanels, sectionsFromProfile }
 import { finMatrix, colorize } from './kit';
 import { SPECS } from '../specs';
 import { BODY, BODY_SUB, foreBody, aftBody, STEP_Z, JOIN_Z, LIP_Z, INTAKE_END, intakeLoop, CANOPY, HOOP_Z, TAIL_Z, TIP, glassSheet, glassFoot, sillLine, creased } from './f16Shape';
+import { PLUMES } from './plume';
 
 /** the tailplanes' and the speedbrakes' level, on the flat shelf either side of the engine */
 const SHELF = 0.021;
@@ -591,7 +592,7 @@ export function buildF16(v: AirframeVisual): void {
   nzIn.userData.detail = true;
   v.morphNozzle(nzOut, nzIn);
   v.nozzles.push({ pos: new THREE.Vector3(0, NOZ_Y, 6.64), radius: 0.43, depth: 2.2, area: nz.area, swing: 0.5 });
-  v.buildFlames(6.16);
+  v.buildFlames(PLUMES.f110);
 
   // round the nozzle's pipe, the engine bay's dark lining: a wall from the pipe out to the body's skin, and a closed sleeve just
   // outside the pipe and the nozzle's root. No sky shows past the petals or, far off, where the pipe itself is not drawn

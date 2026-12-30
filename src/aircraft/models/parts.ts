@@ -3,6 +3,7 @@
 // All built in the body frame (x right, y up, z aft).
 
 import * as THREE from 'three';
+import { PLUMES, type PlumeLook } from './plume';
 import { dense, lathe, rod, tube, skinRings, offsetLoop, resample, colorize, join, P2, P3, roundBox, strip, stamp } from './kit';
 
 // ---------------------------------------------------------------------------
@@ -44,30 +45,72 @@ function nozzleInterior(): THREE.MeshStandardMaterial {
 }
 
 /**
- * Nozzle interior: sooty liner that lights up from the flame. Each jet gets its
- * own copy (same shader program) so its afterburner can drive it: a faint
- * orange at the lip, yellow down the liner and a white-hot flame zone at the
- * flame holders, whose gutters stand out darker against it.
+ * Nozzle interior: the soot-black tube, and the fire in it. Each jet gets its own copy (same shader
+ * program) so its afterburner can drive it.
+ *
+ * After film of an F-15E's and an F-16's engine run with the camera looking in from behind:
+ *  - the fire stands at the far end, off the rings of the flame holders, and reaches further aft with more
+ *    burner. A first stage is a deep orange disc with rings and soft streaks in it, thin enough to see the
+ *    rings and spokes against; full burner is a yellow-white blaze that hides everything behind it;
+ *  - the petals behind the throat do not glow. They are lit by the fire, so their soot and steel stay to be seen;
+ *  - the pipe round the fire glows orange, in bands. When the burner is cut it dies away through a dull orange.
+ *
+ * The walls are what is drawn, so each pixel of them looks back towards the eye through the tube, as far as the
+ * exit, and adds up the fire on the way: nothing in front of the jet can be covered by it. (Behind the exit the
+ * flame of plume.ts takes over.)
  */
-export function burnerMaterial(): THREE.MeshStandardMaterial {
+export function burnerMaterial(look: PlumeLook = PLUMES.f110): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0.3, envMapIntensity: 0.35 });
   const u = {
+    /** the burner, and how hot the metal is (it lags the fire), 0..1 */
     burn: { value: 0 },
+    heat: { value: 0 },
     dry: { value: 0 },
     burnTime: { value: 0 },
+    /** the exit, and the end of the tube */
     zExit: { value: 0 },
     zDeep: { value: -1 },
-    /** nozzle axis (x, y) and radius, in the mesh's frame */
+    /** nozzle axis (x, y) and radius, in the mesh's frame; a flat nozzle's width over its height */
     axisR: { value: new THREE.Vector3(0, 0, 1) },
+    flat: { value: 1 },
+    /** how wide the fire is (over the radius above) */
+    fireR: { value: 1 },
+    cLip: { value: new THREE.Vector3(...look.lip) },
+    cPipe: { value: new THREE.Vector3(...look.pipe) },
+    cFire: { value: new THREE.Vector3(...look.fire) },
   };
   m.userData.burner = u;
   m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, u);
+    for (const [k, v] of Object.entries(u)) sh.uniforms[k === 'flat' ? 'flatK' : k] = v;
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vBurnP;\nvarying float vBurnZ;')
-      .replace('#include <morphtarget_vertex>', '#include <morphtarget_vertex>\nvBurnZ = transformed.z;\nvBurnP = transformed;');
+      .replace('#include <common>', '#include <common>\nvarying vec3 vBurnP;\nvarying vec3 vBurnEye;')
+      .replace('#include <morphtarget_vertex>', '#include <morphtarget_vertex>\nvBurnP = transformed;\nvBurnEye = ( inverse( modelViewMatrix ) * vec4( 0.0, 0.0, 0.0, 1.0 ) ).xyz;');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float burn;\nuniform float dry;\nuniform float burnTime;\nuniform float zExit;\nuniform float zDeep;\nuniform vec3 axisR;\nvarying vec3 vBurnP;\nvarying float vBurnZ;')
+      .replace(
+        '#include <common>',
+        `#include <common>
+uniform float burn;
+uniform float heat;
+uniform float dry;
+uniform float burnTime;
+uniform float zExit;
+uniform float zDeep;
+uniform float flatK;
+uniform float fireR;
+uniform vec3 axisR;
+uniform vec3 cLip;
+uniform vec3 cPipe;
+uniform vec3 cFire;
+varying vec3 vBurnP;
+varying vec3 vBurnEye;
+float bh3( vec3 p ) { p = fract( p * 0.1031 ); p += dot( p, p.zyx + 31.32 ); return fract( ( p.x + p.y ) * p.z ); }
+float bvn( vec3 p ) {
+  vec3 i = floor( p ), f = fract( p );
+  f = f * f * ( 3.0 - 2.0 * f );
+  return mix( mix( mix( bh3( i ), bh3( i + vec3( 1, 0, 0 ) ), f.x ), mix( bh3( i + vec3( 0, 1, 0 ) ), bh3( i + vec3( 1, 1, 0 ) ), f.x ), f.y ),
+              mix( mix( bh3( i + vec3( 0, 0, 1 ) ), bh3( i + vec3( 1, 0, 1 ) ), f.x ), mix( bh3( i + vec3( 0, 1, 1 ) ), bh3( i + vec3( 1, 1, 1 ) ), f.x ), f.y ), f.z );
+}`,
+      )
       .replace(
         '#include <lights_fragment_end>',
         '#include <lights_fragment_end>\n  reflectedLight.directDiffuse *= 0.14;\n  reflectedLight.directSpecular *= 0.14;',
@@ -75,34 +118,67 @@ export function burnerMaterial(): THREE.MeshStandardMaterial {
       .replace(
         '#include <emissivemap_fragment>',
         `#include <emissivemap_fragment>
+  // what the fire in front of this wall sends to the eye, and how much of the wall still shows through it
+  vec3 fireE = vec3( 0.0 );
+  float fireT = 1.0;
   {
-    float h = clamp( ( zExit - vBurnZ ) / max( 0.01, zExit - zDeep ), 0.0, 1.0 );
-    // flame holder gutters and spokes (lighter soot colour, deep in the can) block the flame behind them
-    #ifdef USE_COLOR
-      float holder = step( 0.035, vColor.r ) * smoothstep( 0.55, 0.75, h );
-    #else
-      float holder = 0.0;
-    #endif
-    float fl = 0.9 + 0.06 * sin( burnTime * 53.0 + vBurnZ * 23.0 ) + 0.04 * sin( burnTime * 31.0 );
-    float b = clamp( burn, 0.0, 1.2 );
-    vec3 lip = vec3( 1.0, 0.24, 0.035 );
-    vec3 mid = vec3( 1.0, 0.5, 0.1 );
-    vec3 core = vec3( 1.0, 0.82, 0.5 );
-    // radial: the flame zone is white-hot on the axis, deep yellow-orange out at the liner
-    float r = clamp( length( vBurnP.xy - axisR.xy ) / max( 0.01, axisR.z ), 0.0, 1.2 );
-    float centre = 1.0 - smoothstep( 0.05, 0.85, r );
-    vec3 col = mix( lip, mid, smoothstep( 0.0, 0.5, h ) );
-    col = mix( col, core, smoothstep( 0.45, 0.95, h ) * min( b, 1.0 ) * ( 0.35 + 0.65 * centre ) );
-    col = mix( col, vec3( 1.0, 0.97, 0.9 ), smoothstep( 0.7, 1.0, h ) * centre * centre * min( b, 1.0 ) );
+    float deep = max( 0.01, zExit - zDeep );
+    float h = clamp( ( zExit - vBurnP.z ) / deep, 0.0, 1.0 );
     // (at military power only a faint glow deep in the can: in daylight photos the inside of a
     // nozzle reads dark, the flame holders grey against the black can)
-    float I = b * ( 0.35 + 2.2 * pow( h, 1.6 ) * ( 0.55 + 0.9 * centre ) ) + dry * ( 0.0003 + 0.003 * h * h );
-    I *= 1.0 - 0.6 * holder;
-    totalEmissiveRadiance += col * I * fl;
+    totalEmissiveRadiance += mix( cLip, cPipe, h ) * dry * ( 0.0003 + 0.003 * h * h );
+    if ( burn + heat > 0.002 ) {
+      float b = clamp( burn, 0.0, 1.3 ), b1 = min( b, 1.0 );
+      vec2 sq = vec2( 1.0 / flatK, flatK ) / axisR.z;
+      vec2 w = ( vBurnP.xy - axisR.xy ) * sq;
+      float fl = 0.94 + 0.04 * sin( burnTime * 53.0 ) + 0.03 * sin( burnTime * 31.0 );
+      // flame holder gutters and spokes (lighter soot colour, deep in the can) stand dark before the fire
+      #ifdef USE_COLOR
+        float holder = step( 0.035, vColor.r ) * smoothstep( 0.55, 0.75, h );
+      #else
+        float holder = 0.0;
+      #endif
+      // the walls: the petals lit by the fire at the end of the tube, the pipe round it aglow in bands
+      float pipe = smoothstep( 0.24, 0.5, h );
+      float band = 0.85 + 0.15 * sin( vBurnP.z * 41.0 + 1.5 * bvn( vec3( w * 2.0, vBurnP.z * 3.0 ) ) );
+      totalEmissiveRadiance += ( diffuseColor.rgb + 0.012 ) * mix( cLip, cPipe, 0.25 + 0.4 * b1 ) * b * fl * mix( 1.0, 5.0, smoothstep( 0.0, 0.32, h ) );
+      totalEmissiveRadiance += mix( vec3( 1.0, 0.13, 0.015 ), cLip, smoothstep( 0.3, 1.0, max( heat, b1 * 3.0 ) ) ) * heat * ( 0.05 * b1 * b1 + pipe * ( 0.16 + 0.5 * heat * h ) * band ) * ( 1.0 - 0.7 * holder );
+      // the fire (looked for no further aft than it gets)
+      float lowK = mix( 0.62, 0.02, b1 );
+      vec3 ray = vBurnEye - vBurnP;
+      float far = length( ray );
+      ray /= far;
+      float reach = ray.z > 0.0 ? min( far, ( zExit - vBurnP.z - deep * lowK ) / max( ray.z, 1e-3 ) ) : min( far, deep );
+      if ( reach > 0.0 && b > 0.002 ) {
+        float dt = reach / 16.0;
+        float t = dt * fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) );
+        for ( int i = 0; i < 16; i ++ ) {
+          vec3 p = vBurnP + ray * t;
+          t += dt;
+          float k = ( zExit - p.z ) / deep;
+          vec2 q = ( p.xy - axisR.xy ) * sq;
+          float r = length( q ) / fireR;
+          // it comes off the holders in rings, and is torn into streaks that run aft
+          float n = bvn( vec3( q * 3.2, p.z * 1.7 - burnTime * 15.0 ) );
+          float n2 = bvn( vec3( q * 8.0 + 5.0, p.z * 2.6 - burnTime * 23.0 ) );
+          float ring = 0.5 + 0.5 * cos( ( r + 0.05 * n ) * 21.0 );
+          float body = smoothstep( lowK, mix( 1.0, 0.62, b1 ), k );
+          float gas = body * ( 1.0 - smoothstep( 0.75, 1.3, r ) ) * ( 0.45 + 0.75 * n + 0.35 * n2 ) * mix( 1.0, 0.35 + 0.9 * ring, ( flatK > 1.1 ? 0.25 : 0.8 ) * smoothstep( 0.3, 0.9, k ) * ( 1.0 - 0.55 * b1 ) );
+          float a = 1.0 - exp( - gas * ( 1.1 + 5.4 * b1 ) * dt * 5.0 / deep );
+          // hotter with more burner, near the holders, and inwards
+          float hot = ( 0.12 + 0.88 * b1 ) * ( 0.55 + 0.5 * k ) * ( 0.55 + 0.6 * n + 0.45 * n2 ) * ( 1.15 - 0.42 * r * r );
+          vec3 c = mix( mix( cLip, cPipe, smoothstep( 0.2, 0.66, hot ) ), cFire, smoothstep( 0.6, 1.3, hot ) );
+          fireE += fireT * a * c * ( 0.45 + 1.3 * hot ) * fl;
+          fireT *= 1.0 - a;
+        }
+        fireE *= 1.0 + 0.25 * max( 0.0, b - 1.0 );
+      }
+    }
   }`,
-      );
+      )
+      .replace('#include <opaque_fragment>', 'outgoingLight = outgoingLight * fireT + fireE;\n#include <opaque_fragment>');
   };
-  m.customProgramCacheKey = () => 'nozzle-burner-v6';
+  m.customProgramCacheKey = () => 'nozzle-burner-v8';
   return m;
 }
 

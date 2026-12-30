@@ -3,6 +3,15 @@
 Every update gets a version number and notes here. The game shows the same
 notes under **NOTES** in the menu.
 
+## v7.42.0 (2026-12-30)
+
+### Air Combat: New afterburners
+
+- **Improved: Afterburners**
+  - New flames on every jet: glowing gas with shock diamonds, each engine in its own colours, bending slightly in hard turns, and a real fire burning inside the nozzle.
+- **Fixed: Su-57 and Gripen nozzles**
+  - The tail no longer pokes through the back of the burner tube.
+
 ## v7.41.0 (2026-12-28)
 
 ### Air Combat: Landing and runway lights

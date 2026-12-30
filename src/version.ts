@@ -39,6 +39,17 @@ const note = (h: string, ...d: string[]): Note => ({ h, d });
 
 export const RELEASES: Release[] = [
   {
+    version: '7.42.0',
+    date: '2026-12-30',
+    air: {
+      title: 'New afterburners',
+      notes: [
+        improved('Afterburners', 'New flames on every jet: glowing gas with shock diamonds, each engine in its own colours, bending slightly in hard turns, and a real fire burning inside the nozzle.'),
+        fixed('Su-57 and Gripen nozzles', 'The tail no longer pokes through the back of the burner tube.'),
+      ],
+    },
+  },
+  {
     version: '7.41.0',
     date: '2026-12-28',
     air: {

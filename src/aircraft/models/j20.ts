@@ -18,6 +18,7 @@ import { intake, partMaterials, blade, probe, formationStrip, tintedCanopyGlass 
 import { nozzleJ20B } from './nozzles';
 import { buildCanopy, buildGearSet, wingPanels, sectionsFromProfile } from './common';
 import { bayInteriorMaterial, skinPanel, swingSign } from './f22';
+import { PLUMES } from './plume';
 
 function circ(R: number, yc: number, sq = 1): P2[] {
   const ang = [-90, -72, -52, -34, -16, -4, 4, 16, 34, 52, 72, 90];
@@ -487,7 +488,7 @@ export function buildJ20(v: AirframeVisual): void {
     v.nozzles.push({ pos: new THREE.Vector3(0, 0, 1.0), radius: 0.42, parent: pivot, depth: 0.88, area: nz.area });
     v.vectoring.push({ pivot, side: sx });
   }
-  v.buildFlames(6.4, 'blue');
+  v.buildFlames(PLUMES.ws10);
 
   // --- probes, antennas, lights -------------------------------------------------------
   v.addMesh(join([

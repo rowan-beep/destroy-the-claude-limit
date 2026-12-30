@@ -16,6 +16,7 @@ import { intake, partMaterials, blade, probe, formationStrip } from './parts';
 import { nozzleSu57 } from './nozzles';
 import { buildCanopy, buildGearSet, wingPanels, finPanels, sectionsFromProfile } from './common';
 import { bayInteriorMaterial, skinPanel, swingSign } from './f22';
+import { PLUMES } from './plume';
 
 function circ(R: number, yc: number, sq = 1): P2[] {
   const ang = [-90, -72, -52, -34, -16, -4, 4, 16, 34, 52, 72, 90];
@@ -422,16 +423,17 @@ export function buildSu57(v: AirframeVisual): void {
     const pivot = new THREE.Group();
     pivot.position.set(NAC_X * sx, -0.2, NOZZLE_Z);
     v.body.add(pivot);
-    const nz = nozzleSu57({ cx: 0, cy: 0, z0: 0, z1: 1.25, r0: 0.53, r1: 0.45, floor: 0.15 });
+    // (its floor stands just clear of the tail's skin, which reaches into the tube here)
+    const nz = nozzleSu57({ cx: 0, cy: 0, z0: 0, z1: 1.25, r0: 0.53, r1: 0.45, floor: 0.5 });
     const nzOut = v.addMesh(nz.outer, nz.mat, pivot);
     const nzIn = v.addMesh(nz.inner, pm.nozzleIn, pivot);
     nzIn.userData.detail = true;
     v.morphNozzle(nzOut, nzIn);
     v.addMesh(lathe([[0.545, -0.12], [0.565, -0.05], [0.565, 0.08], [0.54, 0.14]], 32), pm.darkMetal, pivot);
-    v.nozzles.push({ pos: new THREE.Vector3(0, 0, 1.2), radius: 0.42, parent: pivot, depth: 1.05, area: nz.area });
+    v.nozzles.push({ pos: new THREE.Vector3(0, 0, 1.2), radius: 0.42, parent: pivot, depth: 0.7, area: nz.area });
     v.vectoring.push({ pivot, side: sx });
   }
-  v.buildFlames(6.6, 'blue');
+  v.buildFlames(PLUMES.al41);
 
   // --- gun, probes, antennas, lights ------------------------------------------------------
   // GSh-30-1 in the right wing root, under a shutter ahead of the LEVCON
