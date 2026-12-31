@@ -39,6 +39,17 @@ const note = (h: string, ...d: string[]): Note => ({ h, d });
 
 export const RELEASES: Release[] = [
   {
+    version: '7.46.0',
+    date: '2026-12-31',
+    air: {
+      title: 'The MiG-31, rebuilt',
+      notes: [
+        improved('MiG-31', 'Rebuilt from nose to tail: the real long nose, box intakes and flat belly with four R-37Ms in their recesses, two main wheels on each leg, burnt steel nozzles and a turquoise two-seat cockpit.'),
+        added('MiG-31 air brakes', 'The front covers of the main wheels now open when you brake, like on the real jet.'),
+      ],
+    },
+  },
+  {
     version: '7.45.0',
     date: '2026-12-31',
     air: {

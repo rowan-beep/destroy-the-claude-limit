@@ -1133,18 +1133,18 @@ const MIG31: AircraftSpec = {
     muzzleVelocity: 715,
     damage: 14,
     dispersionMil: 6,
-    // in a fairing under the right intake trunk, just ahead of the right main gear
-    port: [1.9, -1.0, -1.02],
+    // the GSh-6-23's muzzle in the front of its fairing low on the right side, behind the main gear (mig31Details.ts)
+    port: [1.69, -0.645, 1.15],
   },
   stations: [
-    { id: 1, label: 'LW OB', pos: [-5.05, -0.5, 2.85], allowed: [R74], mount: 'pylon' },
-    { id: 2, label: 'LW IB', pos: [-3.35, -0.45, 2.1], allowed: [R74, R37, KAB, TANK], mount: 'pylon' },
-    { id: 3, label: 'FUS LF', pos: [-0.54, -1.22, -0.95], allowed: [R37], mount: 'conformal' },
-    { id: 4, label: 'FUS LA', pos: [-0.54, -1.22, 3.55], allowed: [R37], mount: 'conformal' },
-    { id: 5, label: 'FUS RA', pos: [0.54, -1.22, 3.55], allowed: [R37], mount: 'conformal' },
-    { id: 6, label: 'FUS RF', pos: [0.54, -1.22, -0.95], allowed: [R37], mount: 'conformal' },
-    { id: 7, label: 'RW IB', pos: [3.35, -0.45, 2.1], allowed: [R74, R37, KAB, TANK], mount: 'pylon' },
-    { id: 8, label: 'RW OB', pos: [5.05, -0.5, 2.85], allowed: [R74], mount: 'pylon' },
+    { id: 1, label: 'LW OB', pos: [-4.65, -0.405, 2.95], allowed: [R74], mount: 'pylon' },
+    { id: 2, label: 'LW IB', pos: [-3.42, -0.255, 2.25], allowed: [R74, R37, KAB, TANK], mount: 'pylon', hang: 0.32, railDrop: 0.17 },
+    { id: 3, label: 'FUS LF', pos: [-0.46, -1.1, -2.16], allowed: [R37], mount: 'conformal' },
+    { id: 4, label: 'FUS LA', pos: [-0.46, -1.247, 2.28], allowed: [R37], mount: 'conformal' },
+    { id: 5, label: 'FUS RA', pos: [0.46, -1.247, 2.28], allowed: [R37], mount: 'conformal' },
+    { id: 6, label: 'FUS RF', pos: [0.46, -1.1, -2.16], allowed: [R37], mount: 'conformal' },
+    { id: 7, label: 'RW IB', pos: [3.42, -0.255, 2.25], allowed: [R74, R37, KAB, TANK], mount: 'pylon', hang: 0.32, railDrop: 0.17 },
+    { id: 8, label: 'RW OB', pos: [4.65, -0.405, 2.95], allowed: [R74], mount: 'pylon' },
   ],
   loadouts: [
     {
@@ -1176,7 +1176,7 @@ const MIG31: AircraftSpec = {
   flares: 48,
   rcs: 14,
   irSignature: 1.55,
-  gear: { nose: -6.35, main: 1.85, track: 1.82, height: 2.45 },
+  gear: { nose: -5.1, main: 1.85, track: 1.82, height: 2.45 },
   hitRadius: 7,
   paint: { top: '#a4adb3', bottom: '#bcc3c8', accent: '#5a646c' },
 };
@@ -2127,7 +2127,7 @@ export const STORES: Record<StoreType, StoreSpec> = {
   PAVEWAY4: { type: 'PAVEWAY4', name: 'Paveway IV (500 lb)', mass: 226, dragCd: 0.0019, length: 3.0, diameter: 0.27 },
   AASM: { type: 'AASM', name: 'AASM Hammer', mass: 340, dragCd: 0.0024, length: 3.1, diameter: 0.3 },
   KAB500: { type: 'KAB500', name: 'KAB-500S', mass: 560, dragCd: 0.0032, length: 3.0, diameter: 0.4 },
-  R37M: { type: 'R37M', name: 'R-37M', mass: 510, dragCd: 0.0026, length: 4.2, diameter: 0.38 },
+  R37M: { type: 'R37M', name: 'R-37M', mass: 510, dragCd: 0.0026, length: 4.06, diameter: 0.38 },
   IRIST: { type: 'IRIST', name: 'Diehl IRIS-T', mass: 87.4, dragCd: 0.0007, length: 2.94, diameter: 0.127 },
   PL15: { type: 'PL15', name: 'PL-15', mass: 210, dragCd: 0.0013, length: 4.0, diameter: 0.203 },
   PL10: { type: 'PL10', name: 'PL-10', mass: 89, dragCd: 0.0008, length: 3.0, diameter: 0.16 },

@@ -20,7 +20,7 @@ test('no jet leaves a sliver of wing between two flaps', async () => {
     ['F22', (await import('../../src/aircraft/models/f22')).buildF22, 4.55],
     ['GRIPEN', (await import('../../src/aircraft/models/gripen')).buildGripen, 2.632],
     ['J20', (await import('../../src/aircraft/models/j20')).buildJ20, 4.325],
-    ['MIG31', (await import('../../src/aircraft/models/mig31')).buildMig31, 4.4],
+    ['MIG31', (await import('../../src/aircraft/models/mig31')).buildMig31, 4.33],
     ['SU35', (await import('../../src/aircraft/models/su35')).buildSu35, 4.34],
     ['SU57', (await import('../../src/aircraft/models/su57')).buildSu57, 5.14],
     ['TYPHOON', (await import('../../src/aircraft/models/typhoon')).buildTyphoon, 3.205],

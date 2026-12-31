@@ -1666,71 +1666,64 @@ function m88Shape(s: NozzleSpec, open: number): { outer: THREE.BufferGeometry; i
 // ---------------------------------------------------------------------------
 
 /**
- * From the photos (a MiG-31 dead astern on the ramp, the tail from the side at a show, a MiG-31E's
- * nozzles close up with their red covers on, an engine-nozzle kit's parts): HUGE round nozzles whose
- * outside is a plain STRAIGHT fixed SHROUD -- no outer flaps to see -- cut square at the end with a
- * heavy rounded rim, of burnt dark steel (brown-grey to charcoal, soot streaked aft, a couple of
- * circumferential joints and lengthwise seams), dark against the light grey nacelles. The variable
- * flaps live INSIDE it: a ring of many narrow ribbed flaps set back behind the rim, then the can with
- * a ring flame holder and radial gutters.
+ * From the photos on Wikimedia Commons (a MiG-31BM dead astern at the 2012 air show, one from the side) and tnikita's
+ * model on Sketchfab (numbers only): a plain round SHROUD, no outer flaps to see, that draws in a little toward a
+ * rolled rim, of burnt dark steel, flush with the body where it starts: slots along its front part, a double joint, then one
+ * smooth sleeve to the lip ("RF-92369" from the side, "bn99 2020"). The nozzle proper sits deep
+ * INSIDE it: a ring of twenty-four ribbed flaps with a toothed edge (they are what moves), a row of knobs round the
+ * pipe ahead of them, then three flame-holder rings on three struts and the turbine's cone far down.
+ * GUESS: how far the flaps move, how far down the rings stand.
  */
-export function nozzleMig31(p: NozzlePlace): BuiltNozzle {
-  const L = p.z1 - p.z0;
-  const mat = skin('MIG31', { metal: 0.45, rough: 0.68, len: L, streak: 0.5 });
-  // open, the inner flaps just fill the shroud's bore
-  return morphing(p, (s) => d30Shape(s), mat, [NOZZLE_CLOSED, (p.r0 * 0.9) / p.r1]);
+export function nozzleMig31(p: NozzlePlace & { /** how far the body's end stands from the middle in each direction: the shroud starts flush with it */ rim: (ang: number) => number }): BuiltNozzle {
+  const mat = skin('MIG31', { metal: 0.5, rough: 0.6, len: p.z1 - p.z0, streak: 0.42 });
+  return morphing(p, (s, open) => d30Shape(s, open, p.rim), mat, [0.42 / p.r1, 0.5 / p.r1]);
 }
 
-function d30Shape(s: NozzleSpec): { outer: THREE.BufferGeometry; inner: THREE.BufferGeometry } {
-  const L = s.z1 - s.z0;
-  const N = 12, per = dense(8);
-  const out = new Shell(s.cx, s.cy, N * per);
-  const steel: RGB = [0.115, 0.094, 0.078];
-  const joint = (u: number) => [0.3, 0.62].some((j) => Math.abs(u - j) < 0.006);
-  const rows = [0, 0.04, 0.294, 0.296, 0.304, 0.306, 0.614, 0.616, 0.624, 0.626, 0.8, 0.97, 1];
-  // the fixed shroud: a straight tube, a hair narrower aft, burnt steel with joints and seams
-  const ex = flaps(out, s, {
-    n: N,
-    per,
-    u0: 0,
-    u1: 1,
-    rows,
-    r: (u) => s.r0 * (1 - 0.015 * u) * (joint(u) ? 0.994 : 1),
-    col: (u, f, i) => {
-      const seam = f < 0.03 ? 0.6 : 1;
-      const k = (0.85 + 0.3 * hash(i * 3 + Math.floor(u * 4))) * seam * (joint(u) ? 0.45 : 1);
-      // browner toward the root, charcoal toward the exit
-      return mul(mix(steel, [0.08, 0.075, 0.072], sst(0.4, 1, u)), k);
-    },
-  });
-  // the heavy rounded rim, then the shroud's bore running in
-  lipRoll(out, s, ex, [
-    [1.008, 0.012, grey(0.07)],
-    [0.985, 0.026, grey(0.06)],
-    [0.95, 0.018, grey(0.045)],
-    [0.93, 0.0, grey(0.035)],
-    [0.925, -0.25, grey(0.02)],
-  ]);
-  // inside: the ring of narrow ribbed flaps set back from the rim, converging to the exit
-  const NF = 32, perF = 4;
-  const rBore = s.r0 * 0.985 * 0.925;
-  const inr = new Shell(s.cx, s.cy, NF * perF, false);
-  const zT = s.z1 - 0.08;
-  const ring = (z: number, r: number, k: number) => {
-    for (let i = 0; i < NF; i++)
-      for (let q = 0; q < perF; q++) {
-        const f = q / perF;
-        const rib = q === 2 ? 1.5 : q === 0 ? 0.35 : 1;
-        inr.at(((i + f) / NF) * TAU, r * (q === 0 ? 0.992 : 1), z, mul([0.085, 0.078, 0.07], rib * k * (0.85 + 0.3 * hash(i))));
-      }
+/** the shroud from the body's end to its lip: how far behind its root (m) and its radius there (the 3D model named in mig31Shape.ts, against the photograph from behind) */
+const D30_SHROUD: readonly P2[] = [[0, 0.7], [0.14, 0.699], [0.25, 0.695], [0.4, 0.686], [0.56, 0.669], [0.7, 0.65], [0.86, 0.624], [0.96, 0.603]];
+/** the joints round it: the double one behind the slots, the one before the lip */
+const D30_BANDS = [0.325, 0.378, 0.885] as const;
+
+function d30Shape(s: NozzleSpec, open: number, rim: (ang: number) => number): { outer: THREE.BufferGeometry; inner: THREE.BufferGeometry } {
+  const L = s.z1 - s.z0, N = dense(96), q = L / 0.96, out = new Shell(s.cx, s.cy, N);
+  const radius = (d: number) => { let i = 1; while (i < D30_SHROUD.length - 1 && D30_SHROUD[i][0] < d) i++; const [a, b] = [D30_SHROUD[i - 1], D30_SHROUD[i]]; return lerp(a[1], b[1], clamp01((d - a[0]) / (b[0] - a[0]))); };
+  // burnt steel, nearly black, a little browner to the front, with faint seams and clouds on the sleeve
+  const band = (d: number) => D30_BANDS.filter((j) => j < d).length;
+  const metal = (d: number, i: number): RGB => {
+    const k = band(d), f = ((i / N) * 4 + k * 0.37) % 1, seam = k === 2 && f < 0.7 / (N / 4) ? 0.86 : 1, a = (i / N) * TAU;
+    return mul(mix([0.08, 0.075, 0.071], [0.079, 0.075, 0.072], sst(0.2, 1, d / 0.96)), (k === 1 ? 1.25 : 1) * (1 + 0.05 * Math.sin(3 * a + 1.3) + 0.04 * Math.sin(7 * a + d * 5)) * seam);
   };
-  ring(s.z1 - 0.32, rBore * 0.995, 0.5);
-  ring(lerp(s.z1 - 0.32, zT, 0.5), lerp(rBore * 0.995, s.r1, 0.5), 0.8);
-  ring(zT, s.r1, 1);
-  ring(zT - 0.004, s.r1 * 0.965, 0.5);
-  ring(zT - 0.3, s.r1 * 0.9, 0.25);
-  const can = burnerCan(s, s.r1 * 0.9, zT - 0.3, { spokes: 20, spokeR: 0.9, rings: [0.55], cone: 0.03 });
-  return { outer: out.geometry(), inner: merge([inr.geometry(), ...can]) };
+  const ring = (d: number, dr: number, c: (i: number) => RGB) => { for (let i = 0; i < N; i++) { const a = (i / N) * TAU; out.at(a, lerp(rim(a) - 0.002, radius(d), sst(0.02, 0.4, d)) + dr, s.z0 + d * q, c(i), i / N, d); } };
+  const rows = [0, 0.05, 0.1, 0.16, 0.22, 0.28, 0.46, 0.55, 0.72, ...D30_BANDS.flatMap((j, i) => [j - 0.004, j - 0.003, j + 0.003, j + 0.004, (j + (D30_BANDS[i + 1] ?? 0.96)) / 2]), 0.94].sort((a, b) => a - b);
+  for (const d of rows) { const j = D30_BANDS.some((b) => Math.abs(b - d) < 0.0035); ring(d, j ? 0.002 : 0, (i) => (j ? mul(metal(d, i), 1.7) : metal(d, i))); }
+  // its rolled lip, and the bore running in: straw and grey, then dark
+  const lip = radius(0.96);
+  for (const [r, d, k] of [[lip + 0.004, 0.955, 0.13], [lip + 0.002, 0.962, 0.15], [lip - 0.008, 0.965, 0.15], [lip - 0.015, 0.958, 0.12], [lip - 0.02, 0.9, 0.1], [lip - 0.03, 0.78, 0.075], [lip - 0.042, 0.62, 0.05], [lip - 0.046, 0.45, 0.026], [lip - 0.046, 0.3, 0.014], [lip - 0.047, 0.19, 0.01], [lip - 0.09, 0.17, 0.008]]) for (let i = 0; i < N; i++) out.at((i / N) * TAU, r, s.z0 + d * q, mul([1.06 * k, 0.96 * k, 0.86 * k], 0.86 + 0.28 * hash(Math.floor((i / N) * 24) * 3 + 1)), i / N, d, 0);
+  // the engine's own nozzle deep in it: a ring of twenty-four flaps, each with a rib; its toothed edge moves
+  const NF = 24, per = 6, n = NF * per, zh = s.z0 + 0.2 * q, ze = s.z0 + lerp(0.5, 0.47, open) * q, rh = 0.548, inr = new Shell(s.cx, s.cy, n, false);
+  const flap = (z: (g: number) => number, r: number, k: number) => { for (let i = 0; i < n; i++) { const g = i % per, a = (i / n) * TAU, e = g === 0 ? 0.35 : g === per / 2 ? 1.35 : 1; inr.at(a, r * (g === 0 ? 0.994 : 1), z(g), mul([0.1, 0.092, 0.083], e * k * (0.8 + 0.4 * hash(Math.floor(i / per)))));  } };
+  const tooth = (g: number) => (g === 0 ? ze - 0.022 : ze);
+  flap(() => zh, rh, 0.25);
+  flap(() => lerp(zh, ze, 0.5), lerp(rh, s.r1, 0.46), 0.6);
+  flap(tooth, s.r1, 1.1);
+  flap((g) => tooth(g) + 0.003, s.r1 - 0.006, 1.7);
+  flap((g) => tooth(g) - 0.004, s.r1 - 0.012, 0.8);
+  flap(() => lerp(zh, ze, 0.4), lerp(rh, s.r1, 0.42) - 0.016, 0.4);
+  flap(() => zh - 0.1, rh - 0.02, 0.22);
+  const parts: THREE.BufferGeometry[] = [inr.geometry()];
+  // the row of knobs round the pipe in front of the flaps
+  for (let i = 0; i < 20; i++) { const a = ((i + 0.5) / 20) * TAU; for (const [r, w, h, k] of [[rh - 0.055, 0.03, 0.075, 0.055], [rh - 0.062, 0.024, 0.008, 0.08]]) parts.push(boxAt(s, a, r, zh - 0.02, w, h, 0.034, mul([1, 0.96, 0.9], k), false)); }
+  // the pipe, three flame-holder rings on three struts, the turbine's cone far down
+  parts.push(...burnerCan(s, rh - 0.02, zh - 0.1, { spokes: 3, spokeR: 0.66, rings: [0.2, 0.42, 0.66], ringCol: 0.075, spokeCol: 0.06, liner: 4, linerCol: 0.02, holderAt: 0.3, cone: 0.03, coneSize: 0.16 }));
+  // on the shroud's front part: twenty slots along it, pairs of small bolts beside its edge, a pale plate low on the side
+  const on: THREE.BufferGeometry[] = [], skinR = (a: number, d: number) => lerp(rim(a) - 0.002, radius(d), sst(0.02, 0.4, d));
+  const strip = (a: number, d0: number, d1: number, w: number, h: number, c: RGB) => { const r0 = skinR(a, d0), r1 = skinR(a, d1), l = (d1 - d0) * q; on.push(boxAt(s, a, (r0 + r1) / 2 - 0.006, s.z0 + ((d0 + d1) / 2) * q, w, 0.006 + h, l, c, true, Math.atan2(r0 - r1, l))); };
+  for (let i = 0; i < 20; i++) {
+    const a = ((i * 18 + 4.5) * Math.PI) / 180;
+    for (let k = 0; k < 3; k++) strip(a, 0.06 + k * 0.072, 0.06 + (k + 1) * 0.072, 0.011, 0.0012, grey(0.012));
+    for (const e of [0.3, 0.7]) for (const d of [0.022, 0.045]) strip(a + (e * 18 * Math.PI) / 180, d, d + 0.013, 0.013, 0.004, d < 0.03 ? [0.3, 0.27, 0.22] : [0.2, 0.18, 0.15]);
+  }
+  return { outer: merge([out.geometry(), ...on]), inner: merge(parts) };
 }
 
 // ---------------------------------------------------------------------------

@@ -379,18 +379,36 @@ function r77m(): THREE.BufferGeometry {
   return assemble(parts);
 }
 
-/** R-37M: 4.2 m x 380 mm. Long ogive radome, plain body, clipped-delta tail fins. */
-function r37m(): THREE.BufferGeometry {
-  const L = 4.2, r = 0.19;
+/**
+ * R-37M: 4.06 m x 380 mm, wings 0.72 m and tail fins 1.02 m from tip to tip (the placard of its export version, the RVV-BD, at an air show;
+ * the shape from photographs of it there). `folded`: the round as a MiG-31 carries it, its two upper tail fins hinged down against the body
+ * so that they clear the belly; they spring up when it drops.
+ */
+function r37m(folded = false): THREE.BufferGeometry {
+  const L = 4.06, r = 0.19;
   const parts = body({
-    L, r, nose: { kind: 'radome', len: 0.95 },
-    joints: [0.955, 1.6, 2.1, 3.85],
-    bands: [[1.63, 1.7, RU_GREEN], [2.13, 2.2, RU_RED]],
-    paint: RU_BODY, radome: RU_DOME, boat: [3.95, 0.16], exit: 0.11,
+    L, r, nose: { kind: 'radome', len: 1.25 },
+    joints: [1.255, 1.72, 2.12, 3.72],
+    bands: [[1.75, 1.81, RU_GREEN], [2.15, 2.21, RU_RED]],
+    paint: RU_BODY, radome: RU_DOME, boat: [3.5, 0.165], exit: 0.11,
   });
-  parts.push(...fins(L, r, { s: L - 0.62, root: 0.56, tip: 0.24, span: 0.3, sweep: 0.26, t: 0.05 }, RU_DARK));
-  parts.push(...hooks(L, r, [1.3, 2.85]), raceway(L, r, 1.0, 3.62, 0.05, 0.03, RU_DARK), umbilical(L, r, 1.65, 0.03, RU_DARK));
-  parts.push(...stencils(L, r, 1.05, [0.34, 0.26, 0.3]), ...stencils(L, r, 2.3, [0.42, 0.3]));
+  parts.push(...fins(L, r, { s: 2.6, root: 0.95, tip: 0.58, span: 0.17, sweep: 0.5, t: 0.03 }, RU_BODY));
+  const tail = fins(L, r * 0.93, { s: 3.8, root: 0.17, tip: 0.09, span: 0.333, sweep: 0.16, t: 0.09 }, RU_BODY);
+  if (folded) {
+    // (each on its hinge just outside the body, the blade lying down along the side)
+    const Q = Math.SQRT1_2, a0 = r + 0.028;
+    parts.push(...tail.slice(2));
+    for (const s of [-1, 1]) {
+      const stub = box(0.06, 0.02, 0.15), hinge = new THREE.CylinderGeometry(0.012, 0.012, 0.16, 10).rotateX(Math.PI / 2);
+      const blade = wing({ sections: [{ x: 0, le: 0, te: 0.165, t: 0.09 }, { x: 0.29, le: 0.14, te: 0.23, t: 0.075 }], chordPts: 12, spanSub: 2, tip: 'flat', root: 'flat', thickPos: 0.5 });
+      const z0 = -L / 2 + 3.81;
+      parts.push(solid(stub.translate(a0 - 0.03, 0, 0).rotateZ(s > 0 ? Math.PI / 4 : (3 * Math.PI) / 4).translate(0, 0, z0 + 0.08), RU_DARK, METAL));
+      parts.push(solid(hinge.translate(s * a0 * Q, a0 * Q, z0 + 0.08), HOOK, METAL));
+      parts.push(solid(blade.rotateZ(s > 0 ? -1.33 : Math.PI + 1.33).translate(s * a0 * Q, a0 * Q, z0), RU_BODY));
+    }
+  } else parts.push(...tail);
+  parts.push(...hooks(L, r, [1.62, 2.42]), raceway(L, r, 1.3, 3.5, 0.05, 0.022, RU_DARK), umbilical(L, r, 1.42, 0.012, RU_DARK));
+  parts.push(...stencils(L, r, 0.95, [0.26, 0.2]), ...stencils(L, r, 2.28, [0.24]));
   return assemble(parts);
 }
 
@@ -523,7 +541,8 @@ const BUILD: Record<string, () => THREE.BufferGeometry> = {
   AIM120D: aim120d,
   AIM9X: aim9x,
   R77M: r77m,
-  R37M: r37m,
+  R37M: () => r37m(),
+  R37M2: () => r37m(true),
   R74M: () => r74m(),
   R74M2: () => r74m(true),
   METEOR: meteor,

@@ -127,6 +127,10 @@ export interface GearLeg {
   follow?: GearLeg;
   /** a wheel that turns as its leg folds, from `from` (0..1) of the swing on: `o` (the axle's end of the leg) about `axis` by `angle` (rad); without `o`, the leg's `twist` is what waits; `hide` goes out of sight for the last of it (what would come up through the bay's roof) */
   turn?: { o: THREE.Object3D | null; axis: THREE.Vector3; angle: number; from: number; hide?: THREE.Object3D };
+  /** with `flush`: a door that is an air brake as well (MiG-31), and how far it opens as one with the wheels home (deg) */
+  brake?: number;
+  /** in sight behind such doors while the brakes are out: the legs, the bays */
+  seen?: boolean;
 }
 
 /** A part on a hinge of its own, driven by the jet's state: the arresting hook. */
@@ -679,6 +683,7 @@ export class AirframeVisual {
       if (g.rig?.links?.end) keep.add(g.rig.links.end.o);
       for (const h of g.rig?.loops ?? []) keep.add(h.o);
       if (g.rig?.arm) keep.add(g.rig.arm.shock.m1).add(g.rig.arm.shock.m2);
+      if (g.rig?.bogie) keep.add(g.rig.bogie.m1).add(g.rig.bogie.m2);
     }
     for (const r of this.pilots) rigFrames(r).forEach((o) => rigid.add(o));
     for (const n of this.nozzleMorphs) keep.add(n.mesh);
@@ -956,6 +961,7 @@ export class AirframeVisual {
         ...(r.turner && { turner: M(r.turner) }),
         ...(r.locks && { locks: r.locks.map((l) => ({ ...l, m1: M(l.m1), m2: M(l.m2) })) }),
         ...(r.arm && { arm: { ...r.arm, o: M(r.arm.o), tip: { ...r.arm.tip, o: M(r.arm.tip.o) }, shock: { ...r.arm.shock, m1: M(r.arm.shock.m1), m2: M(r.arm.shock.m2) } } }),
+        ...(r.bogie && { bogie: { ...r.bogie, m1: M(r.bogie.m1), m2: M(r.bogie.m2) } }),
         steer: r.steer ? M(r.steer) : null,
         wheels: r.wheels.map(M),
         ext: 0,
@@ -1307,6 +1313,7 @@ export class AirframeVisual {
       sr: su ? Math.sin(su.r * DEG) : 0,
       dt,
       detail: this.detailOn && !this.far,
+      brake: fm.speedbrakePos,
     }, this.gearMo);
     if (this.speedbrake) {
       const sb = this.speedbrake;
@@ -1340,7 +1347,7 @@ export class AirframeVisual {
       }
     }
     this.placeBrakeLinks();
-    updateSkinDoors(this.gear, gp);
+    updateSkinDoors(this.gear, gp, fm.speedbrakePos);
 
     // thrust-vectoring nozzles: the exhaust swings opposite to the push it
     // makes (nose up = exits tilt up), and differentially to roll

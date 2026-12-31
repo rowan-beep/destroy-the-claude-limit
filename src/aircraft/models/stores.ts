@@ -131,23 +131,24 @@ function r77m(): THREE.BufferGeometry {
 }
 
 /**
- * R-37M: a 4.2 m, 380 mm round. Long ogive radome, a plain cylindrical body
- * with a cable conduit along the top, and four clipped-delta tail fins (the
- * R-37M has no mid-body wings), the long-range motor filling most of it.
+ * R-37M: a 4.06 m, 380 mm round. Long ogive radome, a plain cylindrical body
+ * with a cable conduit along the top, four low swept wings behind its middle and
+ * four narrow control fins at the tail (see r37m in missiles.ts).
  */
 function r37m(): THREE.BufferGeometry {
-  const L = 4.2, r = 0.19;
+  const L = 4.06, r = 0.19;
   const z0 = -L / 2;
   const prof: P2[] = [[0.004, z0]];
   for (let k = 1; k <= 16; k++) {
     const u = k / 16;
-    prof.push([r * Math.pow(1 - (1 - u) * (1 - u), 0.8), z0 + u * 0.95]);
+    prof.push([r * Math.pow(1 - (1 - u) * (1 - u), 0.8), z0 + u * 1.25]);
   }
-  prof.push([r, L / 2 - 0.16], [r * 0.93, L / 2 - 0.05], [r * 0.78, L / 2]);
-  const body = paintBands(lathe(prof, 32, 0, 0, false, true), RU_BODY, [[z0 + 1.1, z0 + 1.18, RU_BAND], [0.35, 0.42, RU_BAND2], [z0 + 0.95, z0 + 1.0, RU_GREY]], [z0 + 0.95, RU_DOME]);
+  prof.push([r, z0 + 3.5], [r * 0.93, L / 2 - 0.2], [r * 0.87, L / 2]);
+  const body = paintBands(lathe(prof, 32, 0, 0, false, true), RU_BODY, [[z0 + 1.75, z0 + 1.81, RU_BAND], [z0 + 2.15, z0 + 2.21, RU_BAND2], [z0 + 1.25, z0 + 1.27, RU_GREY]], [z0 + 1.25, RU_DOME]);
   const parts: THREE.BufferGeometry[] = [body];
-  // clipped-delta tail control fins
-  for (const f of cruciform(L / 2 - 0.62, 0.56, 0.24, 0.3, 0.26, r, 0.05)) parts.push(paintBands(f, RU_GREY, []));
+  // the wings and the tail control fins
+  for (const f of cruciform(z0 + 2.6, 0.95, 0.58, 0.17, 0.5, r, 0.03)) parts.push(paintBands(f, RU_BODY, []));
+  for (const f of cruciform(z0 + 3.8, 0.17, 0.09, 0.33, 0.16, r * 0.93, 0.09)) parts.push(paintBands(f, RU_BODY, []));
   const conduit = roundBox(0.05, 0.03, 2.6, 0.01);
   conduit.translate(0, r + 0.01, -0.1);
   parts.push(paintBands(conduit, RU_GREY, []));
@@ -488,11 +489,13 @@ function kab500(): THREE.BufferGeometry {
 
 /**
  * A store's mesh. Missiles have two: the detailed round (missiles.ts) for jets near the camera, the
- * hangar and missiles in flight, and the light one below (`far`) for distant jets.
+ * hangar and missiles in flight, and the light one below (`far`) for distant jets. `flying`: off its rail.
  */
-export function storeGeometry(t: StoreType, jet?: string, far = false): THREE.BufferGeometry {
+export function storeGeometry(t: StoreType, jet?: string, far = false, flying = false): THREE.BufferGeometry {
   // (the Su-57's own R-74 with the small fins)
   if (!far && t === 'R74M' && jet === 'SU57') return (cache['HI:R74M2'] ??= detailedMissile('R74M2'));
+  // (a MiG-31 carries its R-37Ms with the upper tail fins folded; once dropped they are up)
+  if (!far && !flying && t === 'R37M' && jet === 'MIG31') return (cache['HI:R37M2'] ??= detailedMissile('R37M2'));
   if (!far && hasDetailedMissile(t)) return (cache['HI:' + t] ??= detailedMissile(t));
   if (t === 'TANK' && jet === 'X15') return (cache['X15TANK'] ??= x15Tank());
   if (t === 'TANK' && jet === 'TYPHOON') return (cache['TYPHOONTANK'] ??= typhoonTank());

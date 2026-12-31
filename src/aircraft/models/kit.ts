@@ -845,6 +845,8 @@ export interface SkinParams {
   seamDepth?: number;
   /** upright sides standing over the wing's root, kept out of the coarse occlusion volume's shade: from z to z, above y, how light (0..1) */
   openSide?: [number, number, number, number];
+  /** 0..1: how light the deepest shade stays where wing and body meet (0, the default, = as the occlusion volume gives it) */
+  shadeLift?: number;
   /** the skin is coated all over: no rows of fasteners show at the frames and stringers */
   coated?: boolean;
   /**
@@ -898,6 +900,7 @@ uniform vec2 finMove;     // and how far off it lies, along and up
 uniform vec4 plainIn;     // the plain wall inside an intake: inside x (0 = off), from z, to z, below y
 uniform vec2 plainAt;     // where its paint is found on the side sheets
 uniform float fastRows;    // rows of fasteners at the frames and stringers (0 = coated over)
+uniform float aoLift;     // how light the deepest shade stays (0 = as worked out)
 uniform float camoSpine;  // 1 = the F-16's single patch over the back (spineMask) instead of the mottled ones
 uniform vec4 aoOpen;     // upright sides kept light: z from, z to, y above, how light (0 = off)
 varying vec3 vSkin;
@@ -952,6 +955,7 @@ const SKIN_FRAG = /* glsl */ `
     o += texture( aoTex, ( vSkin + an * 2.8 - aoMin ) / aoSize ).r * 0.35;
     skinAO = clamp( 1.0 - o * 0.42, 0.3, 1.0 );
     skinAO = skinAO * skinAO * ( 3.0 - 2.0 * skinAO );
+    if ( aoLift > 0.0 ) skinAO = mix( aoLift, 1.0, skinAO );
     // (upright sides that stand over the wing's root: the coarse volume takes the wing below them for a wall beside them)
     if ( aoOpen.w > 0.0 ) skinAO = max( skinAO, aoOpen.w * smoothstep( 0.6, 0.85, abs( an.x ) ) * smoothstep( aoOpen.z, aoOpen.z + 0.1, vSkin.y ) * smoothstep( aoOpen.x, aoOpen.x + 0.5, vSkin.z ) * ( 1.0 - smoothstep( aoOpen.y - 0.4, aoOpen.y, vSkin.z ) ) );
     // (the F-16's flat shelves: the coarse volume takes the wing's root for a wall beside their upright sides)
@@ -1334,6 +1338,7 @@ export function skinMaterial(p: SkinParams): THREE.MeshStandardMaterial {
     aoSize: { value: new THREE.Vector3(1, 1, 1) },
     aoOn: { value: 0 },
     fastRows: { value: p.coated ? 0 : 1 },
+    aoLift: { value: p.shadeLift ?? 0 },
     aoOpen: { value: new THREE.Vector4(...(p.openSide ?? [0, 0, 0, 0])) },
     finFrom: { value: p.finSheet ? new THREE.Vector3(p.finSheet.inner ? -p.finSheet.x : p.finSheet.x, p.finSheet.z, p.finSheet.y) : new THREE.Vector3() },
     plainIn: { value: p.plainWall ? new THREE.Vector4(p.plainWall.x, p.plainWall.z0, p.plainWall.z1, p.plainWall.y) : new THREE.Vector4() },

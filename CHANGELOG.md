@@ -3,6 +3,15 @@
 Every update gets a version number and notes here. The game shows the same
 notes under **NOTES** in the menu.
 
+## v7.46.0 (2026-12-31)
+
+### Air Combat: The MiG-31, rebuilt
+
+- **Improved: MiG-31**
+  - Rebuilt from nose to tail: the real long nose, box intakes and flat belly with four R-37Ms in their recesses, two main wheels on each leg, burnt steel nozzles and a turquoise two-seat cockpit.
+- **New: MiG-31 air brakes**
+  - The front covers of the main wheels now open when you brake, like on the real jet.
+
 ## v7.45.0 (2026-12-31)
 
 ### Air Combat: The Su-57, rebuilt

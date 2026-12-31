@@ -874,6 +874,7 @@ export const COCKPIT_LAYOUTS: Record<AircraftType, CockpitLayout> = {
     hud: { dist: 0.6, halfW: 0.1, top: 0.06, bottom: -0.15, style: 'single' },
     hudLook: 'heavy',
     consoleDrop: 0.5,
+    tubMax: 0.42,
     tub: 0x3f8c90,
     panel: 0x3b8387,
     console: 0x367a7e,

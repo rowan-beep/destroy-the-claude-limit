@@ -96,6 +96,8 @@ export interface LegRig {
     tip: { o: THREE.Object3D; axis: THREE.Vector3; angle: number };
     shock: { m1: THREE.Object3D; m2: THREE.Object3D; a: THREE.Vector3; b: THREE.Vector3; l1: number; l2: number };
   };
+  /** the shock between a leg's foot (`a`, `lower`'s frame) and the bogie that turns on it (`b`, the frame of the leg's `turn.o`), a child of `lower` (MiG-31) */
+  bogie?: { m1: THREE.Object3D; m2: THREE.Object3D; a: THREE.Vector3; b: THREE.Vector3; l1: number; l2: number };
   /** links from the leg (`a`, pivot frame) to the knees of the braces in the same place in the list, folding toward `pole` */
   locks?: { m1: THREE.Object3D; m2: THREE.Object3D; a: THREE.Vector3; l1: number; l2: number; pole: THREE.Vector3 }[];
   /** braces to the airframe: `p` fixed in the body, `q` on the leg (pivot frame) */
@@ -809,7 +811,7 @@ const smooth = (e0: number, e1: number, x: number) => {
 };
 
 /** After updateGear: a door cut from the skin is drawn shut and turned open, and it is the skin again once it is shut. */
-export function updateSkinDoors(gear: GearLeg[], gearPos: number): void {
+export function updateSkinDoors(gear: GearLeg[], gearPos: number, brake = 0): void {
   const u = 1 - gearPos, open = gearPos > 0.02 ? 1 - smooth(0.8, 1, u) : 0; // (as doorK in updateGear)
   // (the Rafale's long doors: open only while the legs pass, as cycK there)
   const pass = gearPos > 0.02 ? (u < 0.5 ? smooth(0, 0.15, u) : 1 - smooth(0.83, 1, u)) : 0;
@@ -822,7 +824,11 @@ export function updateSkinDoors(gear: GearLeg[], gearPos: number): void {
       const L = g.along.leg.pivot;
       if (gearPos > 0.02) _a.copy(g.along.at).applyQuaternion(L.quaternion).add(L.position).sub(g.pivot.position);
       g.pivot.quaternion.setFromAxisAngle(RIGHT, gearPos > 0.02 ? Math.min(0, Math.atan2(_a.y, -_a.z)) : 0);
-    } else g.pivot.quaternion.setFromAxisAngle(g.axis, -(g.cycle ? pass : g.follow ? down : open) * g.retractDeg * (Math.PI / 180));
+    } else {
+      const k = -(g.cycle ? pass : g.follow ? down : open) * g.retractDeg;
+      // (one that is an air brake too stands as far open as the one or the other wants it)
+      g.pivot.quaternion.setFromAxisAngle(g.axis, (g.brake ? Math.max(k, g.brake * brake) : k) * (Math.PI / 180));
+    }
     // (its rods too, as updateGear's were for the door's old turn)
     for (const c of g.pivot.children) if (c.userData.rodTo) doorRod(c, g.pivot, gear);
   }
@@ -846,6 +852,8 @@ export interface GearState {
   agl?: number;
   sinP?: number;
   stand?: number;
+  /** how far the air brakes are out (0..1): what is behind those that are gear doors too is in sight then */
+  brake?: number;
 }
 
 /** wheel roll distance (m) and steering angle, kept per visual */
@@ -881,7 +889,7 @@ export function updateGear(gear: GearLeg[], st: GearState, mo: GearMotion): void
   const vis = st.gearPos > 0.02;
   for (const g of gear) {
     // (a door that has shut flush is the painted skin again)
-    const on = vis && !(g.cycle && cycK > 0.997);
+    const on = (vis || (!!g.seen && (st.brake ?? 0) > 0.01)) && !(g.cycle && cycK > 0.997);
     g.pivot.visible = on;
     for (const h of g.hideWhenUp) h.visible = on;
     if (!on) continue;
@@ -924,6 +932,10 @@ export function updateGear(gear: GearLeg[], st: GearState, mo: GearMotion): void
     if (r.steer) r.steer.quaternion.setFromAxisAngle(r.dir, mo.steer);
     for (const w of r.wheels) w.rotation.x = -mo.roll / r.wheelR;
     // (a leg whose wheel turns over folds its braces at any distance: left as they were, they would hang in the air)
+    if (r.bogie && g.turn?.o) {
+      const B = r.bogie, o = g.turn.o;
+      layJack(B.m1, B.m2, _b.copy(B.b).applyQuaternion(o.quaternion).add(o.position), B.a, B.l1, B.l2);
+    }
     if (!st.detail && !g.turn && !r.arm) continue;
     // torque links: from the cylinder to the oleo, the knee out front
     if (r.links) {
