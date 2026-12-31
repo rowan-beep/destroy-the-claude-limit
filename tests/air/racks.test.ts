@@ -46,7 +46,7 @@ test('hang keeps its meaning: stations moved by the racks use attach / attachX, 
   const back: [string, number, number][] = [
     ['FA18EF', 2, 0.11], ['FA18EF', 10, 0.11], ['FA18EF', 3, 0.16], ['FA18EF', 4, 0.16], ['FA18EF', 8, 0.16], ['FA18EF', 9, 0.16],
     ['F16C', 2, -0.04], ['F16C', 8, -0.04],
-    ['SU57', 1, -0.32], ['SU57', 12, -0.32], ['SU57', 2, -0.36], ['SU57', 11, -0.36], ['SU57', 3, -0.4], ['SU57', 10, -0.4],
+    ['SU57', 1, -0.32], ['SU57', 12, -0.32], ['SU57', 2, -0.36], ['SU57', 11, -0.36], ['SU57', 3, -1.07], ['SU57', 10, -1.07], // (3 and 10 moved under the intakes with the new model: the underside there)
   ];
   for (const [t, id, hang] of back) {
     const d = SPECS[t as keyof typeof SPECS].stations.find((s) => s.id === id)!;

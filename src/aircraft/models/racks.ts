@@ -476,7 +476,8 @@ const RACKS: Partial<Record<string, RackStyle>> = {
   // underside): short, slim, sharp-nosed pylons on the wings with APU-170 / P-72 rails under them; the bays'
   // ejectors and swing-out rails (bayLauncher); the underside's blue-grey.
   // The outer pylon the smallest, the inner the longest.
-  SU57: { len: 2.0, front: 0.8, heavyLen: 2.7, heavyFront: 1.2, half: 0.07, nose: 0.6, tail: 0.35, noseCut: 0.6, keel: 0.8, launcher: 'ru', lauLen: [3.3, 2.5], lauAft: 0.2, lauH: 0.15, over: 0.3, by: [{ min: 4.9, max: 5.3, s: { len: 1.6, front: 0.6, half: 0.06 } }, { min: 2.5, max: 2.9, s: { len: 2.3, front: 0.95 } }], pylon: '#919ea8', rail: '#b4bcc2' },
+  // (long slim pale rails, pointed at both ends, 2.35 m each: a photograph of an armed jet from below, Air Data News, July 2026)
+  SU57: { len: 2.35, front: 1.2, heavyLen: 2.35, heavyFront: 1.2, half: 0.075, nose: 0.35, tail: 0.35, noseCut: 0.5, keel: 0.8, launcher: 'ru', lauLen: [2.75, 2.5], lauAft: 0.05, lauH: 0.13, over: 0.3, pylon: '#b3bab8', rail: '#c3c8c4' },
   // X-15A-2 (photo: the jet under the B-52's wing with its tanks fitted, Air Force museum archive): the two
   // drop tanks right under the side fairings, almost touching them, on short attachments; black like the jet.
   X15: { len: 2.2, front: 1.0, heavyLen: 2.4, heavyFront: 1.2, half: 0.06, nose: 0.4, tail: 0.3, noseCut: 0.3, keel: 0.9, launcher: 'us', lauLen: [2.6, 2.4], lauAft: 0, over: 0.3, pylon: '#1d1e21', rail: '#2a2c30' },
@@ -497,7 +498,7 @@ export function bayLauncher(spec: AircraftSpec, def: StationDef, store: StoreTyp
   const side = def.bay !== 'main';
   const ru = RU_STORE.has(store) || spec.type === 'SU57';
   let ytop: number;
-  if (side) ytop = ru ? lauRU(parts, r, 2.2, 0.1, true) : lauUS(parts, r, 2.3, 0.05, 0.09, 0.075);
+  if (side) ytop = spec.type === 'SU57' ? lauRU(parts, r, 1.4, 0.32, true, 0.62) : ru ? lauRU(parts, r, 2.2, 0.1, true) : lauUS(parts, r, 2.3, 0.05, 0.09, 0.075);
   else {
     // the ejector beam with its two hooks
     const beam = rb(0.085, 0.05, 1.55, 0.015);
@@ -1192,12 +1193,12 @@ const SKIN: Partial<Record<string, Record<number, Skin>>> = {
     2: { x: 0.95, z: 0.6, y: [-0.439, -0.439, -0.44, -0.44, -0.44, -0.44, -0.44, -0.44, -0.44] },
   },
   SU57: {
-    1: { x: -5.1, z: 3.1, y: [null, -0.004, -0.018, -0.026, -0.031, -0.033, -0.033, -0.032, -0.028] },
-    2: { x: -3.9, z: 2.55, y: [0.002, -0.008, -0.016, -0.021, -0.024, -0.025, -0.025, -0.023, -0.019] },
-    3: { x: -2.7, z: 2, y: [-0.092, -0.083, -0.077, -0.076, -0.07, -0.059, -0.043, -0.013, 0.009] },
-    10: { x: 2.7, z: 2, y: [-0.093, -0.083, -0.078, -0.076, -0.071, -0.061, -0.043, -0.013, 0.009] },
-    11: { x: 3.9, z: 2.55, y: [0.002, -0.008, -0.016, -0.021, -0.024, -0.025, -0.025, -0.023, -0.019] },
-    12: { x: 5.1, z: 3.1, y: [null, -0.004, -0.018, -0.026, -0.031, -0.033, -0.033, -0.032, -0.028] },
+    1: { x: -5.1, z: 3.45, y: [null, null, -0.283, -0.307, -0.327, -0.338, -0.335, -0.324, -0.309] },
+    2: { x: -3.95, z: 2.85, y: [-0.306, -0.322, -0.337, -0.349, -0.351, -0.343, -0.326, -0.308, -0.289] },
+    3: { x: -1.32, z: 1.4, y: [-1.101, -1.109, -1.107, -1.097, -1.082, -1.07, -1.063, -1.063, -1.067] },
+    10: { x: 1.32, z: 1.4, y: [-1.101, -1.109, -1.107, -1.097, -1.082, -1.07, -1.063, -1.063, -1.067] },
+    11: { x: 3.95, z: 2.85, y: [-0.306, -0.322, -0.337, -0.349, -0.351, -0.343, -0.326, -0.308, -0.289] },
+    12: { x: 5.1, z: 3.45, y: [null, null, -0.283, -0.307, -0.327, -0.338, -0.335, -0.324, -0.309] },
   },
   GRIPEN: {
     // (1 and 10: the pods at the wingtips; 2, 3, 8 and 9: along the pylons' feet; 4 and 7: the belly's own rails)

@@ -1343,20 +1343,6 @@ function ej200Shape(s: NozzleSpec, open: number): { outer: THREE.BufferGeometry;
 // Su-35S: Saturn AL-41F1S (izdeliye 117S), axisymmetric thrust vectoring
 // ---------------------------------------------------------------------------
 
-/** Heat tints of bare titanium, as on the Flankers' nozzles. */
-const TI_BLUE: RGB = [0.16, 0.22, 0.37];
-const TI_VIOLET: RGB = [0.29, 0.18, 0.34];
-const TI_BRONZE: RGB = [0.43, 0.28, 0.13];
-const TI_STRAW: RGB = [0.43, 0.37, 0.23];
-const TI_GREY: RGB = [0.3, 0.3, 0.31];
-
-/** A heat tint for flap i at u: a colour per flap drifting into a neighbour's along the length. */
-function tint(pal: RGB[], i: number, u: number, seed: number): RGB {
-  const a = pal[Math.floor(hash(i * 1.7 + seed) * pal.length) % pal.length];
-  const b = pal[Math.floor(hash(i * 2.3 + seed + 9) * pal.length) % pal.length];
-  const t = 0.5 + 0.5 * Math.sin(u * (5 + 4 * hash(i + seed)) + hash(i * 3.1 + seed) * 6.28);
-  return mix(a, b, t);
-}
 
 /**
  * Built after a 3D model (War Thunder's Su-35S, every ring measured) and photographs of the AL-31FP and AL-41F1S on their stands. The
@@ -1379,7 +1365,8 @@ const AL_EXIT: [number, number] = [0.412, 0.55], AL_TIP = 1.262;
 const AL_OUT: [P2, P2][] = [[[0.608, 0.126], [0.6105, 0.126]], [[0.536, 0.596], [0.5775, 0.6]], [[0.43, AL_TIP - 0.012], [0.572, AL_TIP]]];
 const AL_IN: [P2, P2][] = [[[0.466, 0.03], [0.468, 0.03]], [[0.33, 0.43], [0.428, 0.45]], [[AL_EXIT[0], AL_TIP - 0.002], [AL_EXIT[1], AL_TIP + 0.01]]];
 
-function al41sShape(s: NozzleSpec, open: number): { outer: THREE.BufferGeometry; inner: THREE.BufferGeometry } {
+/** `sooty`: how dark the rear petals and the ball ring are (the Su-57's are nearly black) */
+function al41sShape(s: NozzleSpec, open: number, sooty = 1, joints = { out: AL_OUT, in: AL_IN }): { outer: THREE.BufferGeometry; inner: THREE.BufferGeometry } {
   const N = 16, out: THREE.BufferGeometry[] = [], inn: THREE.BufferGeometry[] = [], fine = dense(10) >= 10, seg = fine ? N * 6 : N * 2;
   const angle = (i: number) => TAU / 4 - (i / N) * TAU, joint = ([a, b]: [P2, P2]): P2 => [lerp(a[0], b[0], open), lerp(a[1], b[1], open)];
   const at = (i: number, t: number, r: number, z: number) => {
@@ -1387,16 +1374,16 @@ function al41sShape(s: NozzleSpec, open: number): { outer: THREE.BufferGeometry;
     return new THREE.Vector3(s.cx + Math.cos(a) * r + Math.sin(a) * t, s.cy + Math.sin(a) * r - Math.cos(a) * t, s.z0 + z);
   };
   const inward = (i: number) => new THREE.Vector3(-Math.cos(angle(i)), -Math.sin(angle(i)), 0);
-  const [h0, h1, h2] = AL_OUT.map(joint), [i0, i1, i2] = AL_IN.map(joint);
+  const [h0, h1, h2] = joints.out.map(joint), [i0, i1, i2] = joints.in.map(joint);
   /** a point between two joints, `h` outside the line through them */
   const along = (a: P2, b: P2, u: number, h: number): P2 => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]); return [lerp(a[0], b[0], u) + (h * (b[1] - a[1])) / l, lerp(a[1], b[1], u) - (h * (b[0] - a[0])) / l]; };
-  const PURPLE: RGB = [0.105, 0.098, 0.122], BRONZE: RGB = [0.142, 0.106, 0.07], WARM: RGB = [0.128, 0.118, 0.11], SEAL: RGB = [0.088, 0.075, 0.061], STEEL: RGB = [0.15, 0.135, 0.112], BLACK = grey(0.01);
+  const WARM: RGB = [0.128, 0.118, 0.11], tint = (c: RGB): RGB => (sooty === 1 ? c : mix(c, WARM, 0.72)), PURPLE = tint([0.105, 0.098, 0.122]), BRONZE = tint([0.142, 0.106, 0.07]), SEAL: RGB = [0.088, 0.075, 0.061], STEEL: RGB = [0.15, 0.135, 0.112], BLACK = grey(0.01);
 
   // --- the ball ring: part of a sphere round the gimbal, so it stays under the nacelle's edge however the nozzle swings
   const ring = new Shell(s.cx, s.cy, seg);
   for (const z of [-0.2, -0.15, -0.1, -0.05, -0.01, 0.03, 0.07, 0.105, 0.116]) {
     const r = z > 0.11 ? 0.6 : Math.sqrt(0.6145 ** 2 - z * z);
-    for (let k = 0; k < seg; k++) ring.at((k / seg) * TAU, r, s.z0 + z, mul(z > 0.11 ? mul(STEEL, 0.4) : mix(STEEL, [0.105, 0.095, 0.08], sst(0.02, 0.1, z)), 0.94 + 0.12 * hash(Math.floor((k / seg) * 16) * 1.9 + s.cx * 7)), 0, 0, 0);
+    for (let k = 0; k < seg; k++) ring.at((k / seg) * TAU, r, s.z0 + z, mul(z > 0.11 ? mul(STEEL, 0.4) : mix(STEEL, [0.105, 0.095, 0.08], sst(0.02, 0.1, z)), 0.94 + 0.12 * hash(Math.floor((k / seg) * 16) * 1.9 + s.cx * 7) * sooty - 0.94 * (1 - sooty)), 0, 0, 0);
   }
   // (from its rear edge in under the petals, and forward again to the pipe)
   for (const [r, z] of [[0.585, 0.13], [0.5, 0.06], [0.475, 0.02]] as P2[]) for (let k = 0; k < seg; k++) ring.at((k / seg) * TAU, r, s.z0 + z, BLACK, 0, 0, 0);
@@ -1423,7 +1410,7 @@ function al41sShape(s: NozzleSpec, open: number): { outer: THREE.BufferGeometry;
     const patch = (u: number, k: number) => 0.5 + 0.5 * Math.sin(u * (4 + 3 * hash(i + k)) + hash(i * 3.1 + k) * 6.28), foot = (u: number) => 0.62 + 0.38 * sst(0, 0.07, u);
     row(i, h0, h1, usA, [0.0665, 0.0605], 0, 0.004, (u, f) => mul(mix(PURPLE, WARM, 0.35 * patch(u, 2) + 0.15 * warm), tone * foot(u) * (Math.abs(f) > 0.95 ? 1.14 : 1)));
     row(i + 0.5, h0, h1, usA, [0.068, 0.0645], 0.0052, 0.004, (u) => mul(mix(BRONZE, PURPLE, 0.5 * patch(u, 5)), (0.75 + 0.2 * warm) * foot(u)));
-    const tip = (u: number) => 1 - 0.42 * sst(0.76, 0.99, u);
+    const tip = (u: number) => sooty * (1 - 0.42 * sst(0.76, 0.99, u));
     row(i, rear, h2, usB, [0.0625, 0.0585], 0, 0.004, (u, f) => mul(mix(WARM, [0.1, 0.106, 0.104], sst(0.6, 0.9, u) * 0.7), tone * foot(u) * tip(u) * (Math.abs(f) > 0.95 ? 1.14 : 1)));
     row(i + 0.5, rear, h2, usB, [0.065, 0.061], 0.0052, 0.004, (u) => mul(mix(SEAL, [0.066, 0.068, 0.064], sst(0.6, 0.9, u)), (0.85 + 0.25 * warm) * foot(u) * tip(u)));
     if (fine) {
@@ -1485,102 +1472,6 @@ function al41sShape(s: NozzleSpec, open: number): { outer: THREE.BufferGeometry;
   disc.translate(s.cx, s.cy, ZH - 0.25);
   inn.push(solid(disc, grey(0.007), false));
   return { outer: merge(out), inner: merge(inn) };
-}
-
-interface Al41Look {
-  /** outer flaps */
-  n: number;
-  /** where the gimbal housing ends (fraction of the length) */
-  uA: number;
-  pal: RGB[];
-  seed: number;
-  /** the divergent flaps' pale colour */
-  lipIn: RGB;
-  /** palette for the flaps after the housing (default the same) */
-  palB?: RGB[];
-  /** raised bands round the flaps (fractions of the length) */
-  bands?: number[];
-  bandCol?: RGB;
-  /** gimbal housing's joint band position */
-  joint?: number;
-  jointCol?: RGB;
-}
-
-/** The Su-57's long thrust-vectoring nozzle. */
-function al41Shape(s: NozzleSpec, o: Al41Look): { outer: THREE.BufferGeometry; inner: THREE.BufferGeometry } {
-  const L = s.z1 - s.z0;
-  const N = o.n, per = dense(5);
-  const out = new Shell(s.cx, s.cy, N * per);
-  const uA = o.uA;
-  const uJ = o.joint ?? uA - 0.05;
-  // the gimbal housing: a straight tube of panels, a raised riveted joint band near its end
-  const jointCol = o.jointCol ?? mix(TI_VIOLET, TI_BLUE, 0.4);
-  flaps(out, s, {
-    n: N,
-    per,
-    u0: 0,
-    u1: uA,
-    rows: [0, 0.04, 0.12, 0.2, uJ - 0.03, uJ - 0.026, uJ, uJ + 0.026, uJ + 0.03, uA - 0.006, uA],
-    r: (u) => {
-      const band = u > uJ - 0.028 && u < uJ + 0.028 ? 1.016 : 1;
-      return s.r0 * band * (u >= uA - 0.001 ? 0.975 : 1);
-    },
-    col: (u, f, i) => {
-      if (u > uJ - 0.028 && u < uJ + 0.028) return mul(jointCol, 0.85 + 0.2 * hash(i + 4));
-      const seam = f < 0.06 ? 0.55 : 1;
-      return mul(tint(o.pal, i, u, o.seed + 40), seam * (u >= uA - 0.001 ? 0.4 : 1));
-    },
-  });
-  // the long outer flaps, side by side, converging a little, darker at their seams
-  const uS = uA + 0.004;
-  const bands = o.bands ?? [];
-  const inBand = (u: number) => bands.some((b) => Math.abs(u - b) < 0.018);
-  const rows = [...Array.from({ length: dense(10) + 1 }, (_, q) => lerp(uS, 1, q / dense(10)))];
-  for (const b of bands) rows.push(b - 0.022, b - 0.018, b + 0.018, b + 0.022);
-  rows.sort((a, b) => a - b);
-  const ex = flaps(out, s, {
-    n: N,
-    per,
-    u0: uS,
-    u1: 1,
-    rows,
-    r: (u) => {
-      const t = (u - uS) / (1 - uS);
-      return lerp(s.r0 * 0.975, s.r1, t * t * 0.6 + t * 0.4) * (inBand(u) ? 1.012 : 1);
-    },
-    flat: 0.3,
-    dr: (f) => 0.003 * f,
-    col: (u, f, i) => {
-      if (inBand(u)) return mul(o.bandCol ?? TI_GREY, 0.9 + 0.2 * hash(i));
-      const seam = f < 0.07 ? 0.45 : 1;
-      const soot = 1 - 0.35 * sst(0.85, 1, u);
-      return mul(tint(o.palB ?? o.pal, i, u, o.seed), seam * soot);
-    },
-  });
-  lipRoll(out, s, ex, [
-    [0.99, 0.006, grey(0.045)],
-    [0.965, -0.004, grey(0.035)],
-  ]);
-  // inside: the pale divergent flaps and seals, dark seams between, greying going in
-  const zl = s.z1 - 0.004;
-  const rTh = s.r1 * 0.88;
-  const div = interior(s, {
-    n: N * 2,
-    per: dense(3),
-    rLip: s.r1 * 0.965,
-    rThroat: rTh,
-    depth: 0.45,
-    rows: dense(5),
-    zLip: zl,
-    flat: 0.5,
-    col: (f, i, t) => {
-      const seam = f < 0.1 ? 0.18 : 1;
-      const k = (0.85 + 0.25 * hash(i * 5 + 1)) * seam * (1 - 0.65 * t * t);
-      return mul(o.lipIn, k);
-    },
-  });
-  const can = burnerCan(s, rTh, div.z, { spokes: 18, spokeR: 0.9, rings: [0.4, 0.68], cone: 0.03 });
-  return { outer: out.geometry(), inner: merge([div.geo, ...can]) };
 }
 
 // ---------------------------------------------------------------------------
@@ -2020,43 +1911,23 @@ function xlr99Shape(s: NozzleSpec, plate: number, base: number): { outer: THREE.
 // ---------------------------------------------------------------------------
 
 /**
- * From the photos (a T-50 in flight side-on, two in afterburner from astern, a nozzle kit's render,
- * MAKS 2017): the same family as the Su-35's, shorter out of the widely spaced nacelles. The front
- * part -- the gimbal housing with its raised riveted band -- is warm BRONZE and GOLD titanium,
- * streaky; the flaps aft of it are darker GUNMETAL, crossed by two lighter circumferential bands; a
- * thick dark lip, and the divergent flaps inside pale grey, a light ring inside the dark rim from
- * behind. (Not the flat 2D nozzle tested on a few jets from 2024: the game's Su-57 has the AL-41F1.)
+ * The Su-35S's nozzle is this engine's sister and moves the same way: two rows of plates one behind the other, sixteen broad ones and
+ * sixteen seals in each. The overhead photograph of a serial jet (Wikimedia Commons, "Su-57.jpg" in Cyrillic) shows both rows, the front
+ * one brown and streaky and as wide as the sleeve ahead of it, the rear one nearly black; a T-50 taking off ("Su57 take off.jpg") shows the
+ * pale petals inside. (Not the flat nozzle tried on a few jets from 2024.)
  */
 export function nozzleSu57(p: NozzlePlace): BuiltNozzle {
-  const L = p.z1 - p.z0;
-  const N = 16;
-  const w = (TAU * p.r0) / N;
-  const mat = skin('SU57', {
-    metal: 0.78,
-    rough: 0.36,
-    len: L,
-    streak: 0.25,
-    dots: [{ v0: 0.05, v1: L * 0.38, pitch: 0.12, cols: 3, w, r: 0.006, k: -0.5 }],
-  });
-  const gun: RGB[] = [
-    [0.16, 0.16, 0.17],
-    [0.19, 0.18, 0.18],
-    [0.14, 0.14, 0.155],
-  ];
-  return morphing(p, (s) =>
-    al41Shape(s, {
-      n: N,
-      uA: 0.42,
-      pal: [TI_BRONZE, TI_STRAW, [0.38, 0.27, 0.15], [0.45, 0.34, 0.18]],
-      palB: gun,
-      seed: 7,
-      lipIn: [0.44, 0.44, 0.42],
-      bands: [0.64, 0.84],
-      bandCol: [0.3, 0.3, 0.31],
-      jointCol: [0.3, 0.23, 0.15],
-    }),
-    mat,
-  );
+  // (shut, its rear row leans in further: the mouth measured on two photographs in flight whose cameras were worked out, "Su-57.jpg" and
+  // N509FZ's "Su-57 054@TYN" on Wikimedia Commons, 0.68 m across the tips; GUESS: the throat behind it)
+  const mouth: [number, number] = [0.324, AL_EXIT[1]], joints = {
+    out: [AL_OUT[0], AL_OUT[1], [[0.342, 1.231], AL_OUT[2][1]]] as [P2, P2][],
+    in: [AL_IN[0], [[0.322, 0.43], AL_IN[1][1]], [[mouth[0], 1.241], AL_IN[2][1]]] as [P2, P2][],
+  };
+  const mat = skin('SU57', { metal: 0.62, rough: 0.42, len: AL_TIP, streak: 0.2, dots: [
+    { v0: 0.15, v1: 0.56, pitch: 0.032, cols: 2, w: 0.125, r: 0.0026, k: -0.25 },
+    { v0: 0.64, v1: 1.22, pitch: 0.036, cols: 2, w: 0.125, r: 0.0028, k: -0.25 },
+  ] });
+  return morphing(p, (s, open) => al41sShape(s, open, 0.5, joints), mat, [mouth[0] / p.r1, mouth[1] / p.r1]);
 }
 
 // ---------------------------------------------------------------------------

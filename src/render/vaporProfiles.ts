@@ -180,13 +180,13 @@ export const VAPOR_PROFILES: Record<AircraftType, VaporProfile> = {
     g: [2.7, 7.4], aoa: 1, density: 0.55, veil: 0.95,
     sheet: { chord: [0.02, 0.95], height: [1.05, 0.38], onset: [0.08, 0.42], tear: 0.45 },
     plumes: [
-      { path: [[1.35, -3.5, 0.4, 0.39], [2.0, -2, 0.95, 1.17], [2.45, 0, 1.5, 1.95], [2.6, 3, 1.8, 2.47], [2.55, 6.5, 1.8, 2.47], [2.5, 10, 1.7, 1.95], [2.5, 13, 1.5, 1.17]], onset: 0.03, tear: [0, 1] },
+      { path: [[1.15, -3.4, 0.25, 0.3], [1.85, -2, 0.8, 1.1], [2.4, 0, 1.4, 1.95], [2.6, 3, 1.8, 2.47], [2.55, 6.5, 1.8, 2.47], [2.5, 10, 1.7, 1.95], [2.5, 13, 1.5, 1.17]], onset: 0.03, tear: [0, 1] },
       { path: [[0, -3.2, 0.9, 0.52], [0, -0.4, 1.9, 1.69], [0, 3, 2.2, 2.47], [0, 6.5, 2.2, 2.86], [0, 10, 2.0, 2.34], [0, 13, 1.7, 1.3]], onset: 0.14, tear: [0, 1] },
     ],
     vortices: [{ path: [[1.2, 0.1, -3.8], [2.1, 0.45, -1.8], [2.6, 0.85, 1.4], [2.7, 1.2, 5.4]], onset: 0.04, strength: 0.7, width: [0.24, 0.94], life: 1.17 }],
     tip: { strength: 0.8, onset: 0.2, life: 3.4 },
     tail: { height: 0.16, onset: 0.6, thread: 0.3 },
-    fin: [2.0, 3.4, 4.6], cone: { aft: 0.02, size: 1.1 },
+    fin: [2.65, 3.62, 4.8], cone: { aft: 0.02, size: 1.1 },
   },
   // built to go fast and straight, held to 5 G: wisps at the wing roots and thin tip threads
   MIG31: {

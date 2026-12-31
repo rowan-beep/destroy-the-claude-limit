@@ -39,6 +39,17 @@ const note = (h: string, ...d: string[]): Note => ({ h, d });
 
 export const RELEASES: Release[] = [
   {
+    version: '7.45.0',
+    date: '2026-12-31',
+    air: {
+      title: 'The Su-57, rebuilt',
+      notes: [
+        improved('Su-57', 'Rebuilt from nose to tail: the real wide, flat body with raked intakes and movable flaps over them, the two-grey pixel pattern of the serial jets, dark swivelling nozzles and detailed landing gear.'),
+        improved('Su-57 weapon bays', 'Four weapon bays you can look into, with missiles that swing out on their launchers, and weapons where the real jet carries them.'),
+      ],
+    },
+  },
+  {
     version: '7.44.0',
     date: '2026-12-30',
     air: {

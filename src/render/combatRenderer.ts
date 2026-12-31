@@ -276,7 +276,7 @@ export class CombatRenderer {
   private onLaunch(m: Missile, station: number): void {
     const shooterVis = this.aircraftVis.get(m.shooter);
     shooterVis?.removeStation(station);
-    const mesh = new THREE.Mesh(storeGeometry(m.spec.type), this.missileMat);
+    const mesh = new THREE.Mesh(storeGeometry(m.spec.type, m.shooter.type), this.missileMat);
     mesh.castShadow = true;
     this.scene.add(mesh);
     // (its smoke starts at motor ignition: see missileSmoke)

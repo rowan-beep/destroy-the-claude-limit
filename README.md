@@ -8,7 +8,7 @@ is generated procedurally at start-up.
 
 Fly real jets over several theaters: dogfights, campaigns, ranked 5v5, airstrikes, spy flights, carrier ops, aerial refuelling, airshows and online battles.
 
-Current version: **7.44.0**. Full history in [CHANGELOG.md](CHANGELOG.md).
+Current version: **7.45.0**. Full history in [CHANGELOG.md](CHANGELOG.md).
 
 ---
 
@@ -674,7 +674,7 @@ Creative Commons Attribution (https://creativecommons.org/licenses/by/4.0/):
 
 None of their meshes or textures are in the game, only numbers measured from them.
 
-The Typhoon, Su-35S, Gripen E and F-22A shapes are fitted to measurements of these models on Sketchfab, licensed under
+The Typhoon, Su-35S, Su-57, Gripen E and F-22A shapes are fitted to measurements of these models on Sketchfab, licensed under
 Creative Commons Attribution:
 
 - "Typhoon FGR.4 (War Thunder)" by KojfDiscord
@@ -687,6 +687,10 @@ Creative Commons Attribution:
   (https://sketchfab.com/3d-models/642e47e513a0401a89222cee025caf93)
 - "F-22A Raptor" by manilov.ap, for the F-22A
   (https://sketchfab.com/3d-models/01b4128f65094d899e10c659e60f0858)
+- "SU-57" by apirozkov1988, for the Su-57's body
+  (https://sketchfab.com/3d-models/8da1373b1fb248b6aa130725ebfed687)
+- "Sukhoi Su-57 Felon" by andertan, for its fins and cockpit outline
+  (https://sketchfab.com/3d-models/09d546b4355c4fa6882ca46e05069bee)
 
 Again, only numbers measured from them are in the game.
 

@@ -157,7 +157,7 @@ function frames(l: Lists): void {
 }
 
 /** the K-36D-3.5: the pan, the back, the headrest under its cloth cover, the stabilisers' tubes behind, straps, the twin loops */
-function seat(l: Lists): void {
+export function seat(l: Pick<Lists, 'black' | 'metal' | 'cloth' | 'strap' | 'red' | 'white' | 'yellow'>): void {
   const { black, metal, cloth, strap, red, white, yellow } = l;
   // the pan with its sides, the back, both cushions
   black.push(prism([[-7.36, 0.49], [-7.3, 0.36], [-6.93, 0.36], [-6.88, 0.6], [-6.62, 1.2], [-6.72, 1.22], [-6.98, 0.52]], -0.185, 0.185));

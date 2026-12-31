@@ -115,6 +115,12 @@ export interface StationDef {
   bay?: WeaponBay;
   /** internal stations: where the store sits once its bay is open (lowered on its launcher) */
   bayOut?: [number, number, number];
+  /** how far the store's way from `pos` to `bayOut` sags below the straight line, midway (m): down first, then out */
+  baySag?: number;
+  /** the part of the bay's opening after which the store starts on its way out (0.35 when left out): later where the doors must be out of its way first */
+  bayFrom?: number;
+  /** degrees the stowed store's nose is turned to the left (-x), where the bay runs at a slant; gone once it is out */
+  bayYaw?: number;
   /** where in the bay the launcher's arms end (x, y on the body): left out, they are of one length and move with the store */
   armX?: number;
   armY?: number;
@@ -1569,21 +1575,23 @@ const SU57: AircraftSpec = {
     muzzleVelocity: 860,
     damage: 19,
     dispersionMil: 4,
-    port: [1.17, 0.22, -3.5],
+    port: [0.86, 0.085, -5.21],
   },
   stations: [
-    { id: 1, label: 'LW OB', pos: [-5.1, -0.36, 3.1], allowed: [R74, R77], mount: 'pylon', hang: -0.32, attach: -0.1 },
-    { id: 2, label: 'LW MID', pos: [-3.9, -0.4, 2.55], allowed: [R77, R74, KAB], mount: 'pylon', hang: -0.36, attach: -0.12 },
-    { id: 3, label: 'LW IB', pos: [-2.7, -0.44, 2.0], allowed: [R77, KAB], mount: 'pylon', hang: -0.4, attach: -0.14 },
-    { id: 4, label: 'L LEX BAY', pos: [-1.82, -0.06, -1.25], allowed: [R74], mount: 'internal', bay: 'left', bayOut: [-1.95, -0.5, -1.25] },
-    { id: 5, label: 'BAY F-L', pos: [-0.33, -0.16, 0.65], allowed: [R77, KAB], mount: 'internal', bay: 'main', bayOut: [-0.33, -0.66, 0.65] },
-    { id: 6, label: 'BAY F-R', pos: [0.33, -0.16, 0.65], allowed: [R77, KAB], mount: 'internal', bay: 'main', bayOut: [0.33, -0.66, 0.65] },
-    { id: 7, label: 'BAY A-L', pos: [-0.33, -0.14, 4.75], allowed: [R77], mount: 'internal', bay: 'main', bayOut: [-0.33, -0.62, 4.75] },
-    { id: 8, label: 'BAY A-R', pos: [0.33, -0.14, 4.75], allowed: [R77], mount: 'internal', bay: 'main', bayOut: [0.33, -0.62, 4.75] },
-    { id: 9, label: 'R LEX BAY', pos: [1.82, -0.06, -1.25], allowed: [R74], mount: 'internal', bay: 'right', bayOut: [1.95, -0.5, -1.25] },
-    { id: 10, label: 'RW IB', pos: [2.7, -0.44, 2.0], allowed: [R77, KAB], mount: 'pylon', hang: -0.4, attach: -0.14 },
-    { id: 11, label: 'RW MID', pos: [3.9, -0.4, 2.55], allowed: [R77, R74, KAB], mount: 'pylon', hang: -0.36, attach: -0.12 },
-    { id: 12, label: 'RW OB', pos: [5.1, -0.36, 3.1], allowed: [R74, R77], mount: 'pylon', hang: -0.32, attach: -0.1 },
+    // (outside, two rails under each wing and one under each intake: the intakes' and the wings' inner ones measured on a photograph of an armed
+    // jet from below, Air Data News, July 2026; GUESS: the outer ones' place, seen only on jets with six rails)
+    { id: 1, label: 'LW OB', pos: [-5.1, -0.36, 3.45], allowed: [R74, R77], mount: 'pylon', hang: -0.32, attach: -0.34 },
+    { id: 2, label: 'LW IB', pos: [-3.95, -0.4, 2.85], allowed: [R77, R74, KAB], mount: 'pylon', hang: -0.36, attach: -0.36 },
+    { id: 3, label: 'L INTAKE', pos: [-1.32, -1.1, 1.4], allowed: [R77, KAB], mount: 'pylon', hang: -1.07, attach: -1.09 },
+    { id: 4, label: 'L LEX BAY', pos: [-2.688, -0.274, 0.6], allowed: [R74], mount: 'internal', bay: 'left', bayOut: [-3.27, -0.78, 0.45], baySag: 0.24, bayFrom: 0.55, bayYaw: -2.5, armX: -2.6, armY: -0.075 },
+    { id: 5, label: 'BAY F-L', pos: [-0.262, -0.421, 0.2], allowed: [R77, KAB], mount: 'internal', bay: 'main', bayOut: [-0.285, -1.03, 0.2], bayFrom: 0.5, armX: -0.262, armY: -0.2 },
+    { id: 6, label: 'BAY F-R', pos: [0.262, -0.421, 0.2], allowed: [R77, KAB], mount: 'internal', bay: 'main', bayOut: [0.285, -1.03, 0.2], bayFrom: 0.5, armX: 0.262, armY: -0.2 },
+    { id: 7, label: 'BAY A-L', pos: [-0.262, -0.388, 5.1], allowed: [R77], mount: 'internal', bay: 'main', bayOut: [-0.285, -1.03, 5.1], bayFrom: 0.5, armX: -0.262, armY: -0.17 },
+    { id: 8, label: 'BAY A-R', pos: [0.262, -0.388, 5.1], allowed: [R77], mount: 'internal', bay: 'main', bayOut: [0.285, -1.03, 5.1], bayFrom: 0.5, armX: 0.262, armY: -0.17 },
+    { id: 9, label: 'R LEX BAY', pos: [2.688, -0.274, 0.6], allowed: [R74], mount: 'internal', bay: 'right', bayOut: [3.27, -0.78, 0.45], baySag: 0.24, bayFrom: 0.55, bayYaw: 2.5, armX: 2.6, armY: -0.075 },
+    { id: 10, label: 'R INTAKE', pos: [1.32, -1.1, 1.4], allowed: [R77, KAB], mount: 'pylon', hang: -1.07, attach: -1.09 },
+    { id: 11, label: 'RW IB', pos: [3.95, -0.4, 2.85], allowed: [R77, R74, KAB], mount: 'pylon', hang: -0.36, attach: -0.36 },
+    { id: 12, label: 'RW OB', pos: [5.1, -0.36, 3.45], allowed: [R74, R77], mount: 'pylon', hang: -0.32, attach: -0.34 },
   ],
   loadouts: [
     {
@@ -1616,7 +1624,7 @@ const SU57: AircraftSpec = {
   // a conventional signature (no stealth advantage in the game)
   rcs: 7,
   irSignature: 1.05,
-  gear: { nose: -6.6, main: 1.0, track: 2.0, height: 2.15 },
+  gear: { nose: -3.53, main: 2.52, track: 2.7, height: 2.24 },
   hitRadius: 5.8,
   paint: { top: '#7d8894', bottom: '#9aa6b0', accent: '#56616c' },
 };

@@ -491,6 +491,8 @@ function kab500(): THREE.BufferGeometry {
  * hangar and missiles in flight, and the light one below (`far`) for distant jets.
  */
 export function storeGeometry(t: StoreType, jet?: string, far = false): THREE.BufferGeometry {
+  // (the Su-57's own R-74 with the small fins)
+  if (!far && t === 'R74M' && jet === 'SU57') return (cache['HI:R74M2'] ??= detailedMissile('R74M2'));
   if (!far && hasDetailedMissile(t)) return (cache['HI:' + t] ??= detailedMissile(t));
   if (t === 'TANK' && jet === 'X15') return (cache['X15TANK'] ??= x15Tank());
   if (t === 'TANK' && jet === 'TYPHOON') return (cache['TYPHOONTANK'] ??= typhoonTank());

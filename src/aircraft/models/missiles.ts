@@ -394,18 +394,22 @@ function r37m(): THREE.BufferGeometry {
   return assemble(parts);
 }
 
-/** R-74M: 2.92 m x 170 mm. Glass dome, destabilisers and canards up front, tail fins with rollerons, gas vanes. */
-function r74m(): THREE.BufferGeometry {
+/**
+ * R-74M: 2.92 m x 170 mm. Glass dome, destabilisers and canards up front, tail fins with rollerons, gas vanes.
+ * `slim`: the K-74M2 made for the Su-57's bays: no small first row of fins, the wings 434 mm and the control fins 385 mm from tip to tip, as in the
+ * brochure of its export version, the RVV-MD2.
+ */
+function r74m(slim = false): THREE.BufferGeometry {
   const L = 2.92, r = 0.085;
-  const tail: Fins = { s: L - 0.42, root: 0.38, tip: 0.2, span: 0.2, sweep: 0.18, t: 0.045 };
+  const tail: Fins = { s: L - 0.42, root: 0.38, tip: slim ? 0.26 : 0.2, span: slim ? 0.132 : 0.2, sweep: slim ? 0.12 : 0.18, t: 0.045 };
   const parts = body({
     L, r, nose: { kind: 'ir', dome: r * 0.8, len: 0.34 },
     joints: [0.352, 0.95, 1.5, 2.55],
     bands: [[0.05, 0.34, RU_DARK], [0.975, 1.01, RU_GREEN], [1.525, 1.56, RU_RED]],
     paint: RU_BODY, boat: [2.84, 0.072], exit: 0.05,
   });
-  parts.push(...fins(L, r, { s: 0.14, root: 0.12, tip: 0.02, span: 0.07, sweep: 0.1, t: 0.03 }, RU_DARK));
-  parts.push(...fins(L, r, { s: 0.36, root: 0.26, tip: 0.1, span: 0.15, sweep: 0.14, t: 0.04 }, RU_BODY));
+  if (!slim) parts.push(...fins(L, r, { s: 0.14, root: 0.12, tip: 0.02, span: 0.07, sweep: 0.1, t: 0.03 }, RU_DARK));
+  parts.push(...fins(L, r, { s: 0.36, root: 0.26, tip: slim ? 0.14 : 0.1, span: slim ? 0.1075 : 0.15, sweep: slim ? 0.1 : 0.14, t: 0.04 }, RU_BODY));
   parts.push(...fins(L, r, tail, RU_BODY), ...rollerons(L, r, tail));
   parts.push(...hooks(L, r, [0.95, 2.0]), raceway(L, r, 0.62, 2.45, 0.03, 0.017, RU_DARK), umbilical(L, r, 1.1, 0.017, RU_DARK));
   parts.push(...stencils(L, r, 1.6, [0.24, 0.18]), ...vanes(L, 0.05));
@@ -520,7 +524,8 @@ const BUILD: Record<string, () => THREE.BufferGeometry> = {
   AIM9X: aim9x,
   R77M: r77m,
   R37M: r37m,
-  R74M: r74m,
+  R74M: () => r74m(),
+  R74M2: () => r74m(true),
   METEOR: meteor,
   MICAIR: micaIr,
   IRIST: irisT,
