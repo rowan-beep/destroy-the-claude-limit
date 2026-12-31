@@ -146,6 +146,9 @@ export function buildDetailsSu57(v: AirframeVisual, skin: (g: Geo) => void): voi
     grille.push(decal(round, at, V(1, 0.4, 0), 0.0025, 3));
     for (let i = 0; i < n; i++) { const z = mix(z0 + 0.05, z1 - 0.05, i / (n - 1)), k = h * 0.72; dark.push(decal([[z - 0.0085 - k * 0.35, y + k], [z + 0.0085 - k * 0.35, y + k], [z + 0.0085 + k * 0.35, y - k], [z - 0.0085 + k * 0.35, y - k]], at, V(1, 0.4, 0), 0.0045, 3)); }
   }
+  // --- the radome's lightning strips: thin beads half sunk in the skin (painted, they were finer than the paint's own grain)
+  for (const [y0, y1, z1] of [[0.12, -0.08, -9.3], [0.0, -0.14, -9.2], [-0.5, -0.42, -9.2]] as const)
+    both(grille, tube(spread(0, 1, 24).map((t) => { const y = mix(y0, y1, t), z = mix(-8.12, z1, t); return V(skinX(y, z) + 0.0008, y, z); }), 0.0026, 48, 6));
   // --- the air data probes, bent forward: two on each side of the nose below its edge
   for (const s of [1, -1] as const) {
     const y = -0.27, z = -6.62, x = skinX(y, z), P = (d: number, u: number, q: number) => V(s * (x + d), y + u, q);

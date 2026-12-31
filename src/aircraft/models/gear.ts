@@ -101,7 +101,7 @@ export interface LegRig {
   /** links from the leg (`a`, pivot frame) to the knees of the braces in the same place in the list, folding toward `pole` */
   locks?: { m1: THREE.Object3D; m2: THREE.Object3D; a: THREE.Vector3; l1: number; l2: number; pole: THREE.Vector3 }[];
   /** braces to the airframe: `p` fixed in the body, `q` on the leg (pivot frame) */
-  braces: { kind: 'fold' | 'jack'; m1: THREE.Object3D; m2: THREE.Object3D; p: THREE.Vector3; q: THREE.Vector3; l1: number; l2: number; pole: THREE.Vector3 }[];
+  braces: { kind: 'fold' | 'jack'; m1: THREE.Object3D; m2: THREE.Object3D; p: THREE.Vector3; q: THREE.Vector3; l1: number; l2: number; pole: THREE.Vector3; /** which way in the body the two links' x lies (as built, if not given) */ across?: THREE.Vector3 }[];
 }
 
 // ---------------------------------------------------------------------------
@@ -825,7 +825,7 @@ export function updateSkinDoors(gear: GearLeg[], gearPos: number, brake = 0): vo
       if (gearPos > 0.02) _a.copy(g.along.at).applyQuaternion(L.quaternion).add(L.position).sub(g.pivot.position);
       g.pivot.quaternion.setFromAxisAngle(RIGHT, gearPos > 0.02 ? Math.min(0, Math.atan2(_a.y, -_a.z)) : 0);
     } else {
-      const k = -(g.cycle ? pass : g.follow ? down : open) * g.retractDeg;
+      const k = -(g.cycle ? pass : g.follow ? down : open) * g.retractDeg + (g.wide ?? 0) * pass;
       // (one that is an air brake too stands as far open as the one or the other wants it)
       g.pivot.quaternion.setFromAxisAngle(g.axis, (g.brake ? Math.max(k, g.brake * brake) : k) * (Math.PI / 180));
     }
@@ -963,6 +963,7 @@ export function updateGear(gear: GearLeg[], st: GearState, mo: GearMotion): void
         knee(b.p, _a, b.l1, b.l2, b.pole, _k);
         span(b.m1, b.p, _k);
         span(b.m2, _k, _a);
+        if (b.across) for (const o of [b.m1, b.m2]) square(o, b.across);
         const l = r.locks?.[r.braces.indexOf(b)];
         if (l) {
           _a.copy(l.a).applyQuaternion(swing).add(base);

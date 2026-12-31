@@ -28,7 +28,7 @@ export function jetAllowedIn(t: AircraftType, mode: string): boolean {
   if (t === 'SR71') return mode === 'free' || mode === 'recon';
   // the X-15 is a rocket research ship: dropped from its mothership in free flight only
   if (t === 'X15') return mode === 'free';
-  // the J-20B carries neither bombs nor a gun: it has nothing to hit ground targets with
+  // the J-20A carries neither bombs nor a gun: it has nothing to hit ground targets with
   if (t === 'J20' && mode === 'strike') return false;
   return mode !== 'recon';
 }
@@ -119,6 +119,10 @@ export interface StationDef {
   baySag?: number;
   /** the part of the bay's opening after which the store starts on its way out (0.35 when left out): later where the doors must be out of its way first */
   bayFrom?: number;
+  /** the part of the bay's opening by which the store is all the way out (1 when left out): sooner where a door shuts again behind it */
+  bayTo?: number;
+  /** degrees the store, its rail and the rail's arms turn, as one piece, about the line along the jet through `armX`, `armY` on their way from `pos` to `bayOut`; the rail always faces that line */
+  baySwing?: number;
   /** degrees the stowed store's nose is turned to the left (-x), where the bay runs at a slant; gone once it is out */
   bayYaw?: number;
   /** where in the bay the launcher's arms end (x, y on the body): left out, they are of one length and move with the store */
@@ -1756,26 +1760,27 @@ const GRIPEN: AircraftSpec = {
 };
 
 // ---------------------------------------------------------------------------
-// Chengdu J-20B Mighty Dragon
+// Chengdu J-20A Mighty Dragon
 // ---------------------------------------------------------------------------
-// China's fifth-generation fighter: a long canard delta built for reach. The B
-// adds 3D thrust-vectoring WS-10C engines. Everything it fights with rides
-// inside: four PL-15s in the main bay and a PL-10 in each side bay; four wing
-// stations take more missiles or tanks. It has no gun.
+// China's fifth-generation fighter: a long canard delta built for reach. The A
+// has the raised back; its WS-10C engines vector in 3D here (no source confirms
+// that of the real jet: GUESS). Everything it fights with rides inside: four
+// PL-15s in the main bay and a PL-10 in each side bay; four wing stations take
+// more missiles or tanks. It has no gun.
 const J20: AircraftSpec = {
   type: 'J20',
-  name: 'Chengdu J-20B Mighty Dragon',
-  shortName: 'J-20B',
+  name: 'Chengdu J-20A Mighty Dragon',
+  shortName: 'J-20A',
   role: 'Fifth-generation air superiority fighter',
   crew: 1,
   description:
-    'China\'s fifth-generation fighter: a long canard delta with big all-moving canards, all-moving canted fins and caret intakes. Two WS-10C engines (about 142 kN each in afterburner) with 3D thrust vectoring take it to Mach 2 and 66,000 ft, on more internal fuel than any fighter here but the MiG-31. Four PL-15s in the main bay and a PL-10 in each side bay (the side bays swing the missile out into the airflow); four wing stations for six more missiles or two tanks. KLJ-5 AESA radar and an electro-optical targeting system under the chin. No gun.',
-  lengthFt: 68.6,
+    'China\'s fifth-generation fighter: a long canard delta with big all-moving canards, all-moving canted fins and diverterless intakes. Two WS-10C engines (about 142 kN each in afterburner) with 3D thrust vectoring take it to Mach 2 and 66,000 ft, on more internal fuel than any fighter here but the MiG-31. Four PL-15s in the main bay and a PL-10 in each side bay (the side bays swing the missile out into the airflow); four wing stations for six more missiles or two tanks. KLJ-5 AESA radar and an electro-optical targeting system under the chin. No gun.',
+  lengthFt: 69.2,
   wingspanFt: 42.7,
-  heightFt: 14.6,
-  length: 20.9,
+  heightFt: 15.4,
+  length: 21.1,
   span: 13.0,
-  height: 4.45,
+  height: 4.68,
   emptyMass: 19400,
   internalFuel: 12000,
   maxTakeoff: 37000,
@@ -1829,16 +1834,16 @@ const J20: AircraftSpec = {
     port: [0, 0, -9],
   },
   stations: [
-    { id: 1, label: 'LW OB', pos: [-4.9, -0.36, 3.9], allowed: [PL10, PL15], mount: 'pylon', hang: -0.13 },
-    { id: 2, label: 'LW IB', pos: [-3.3, -0.36, 2.9], allowed: [PL15, PL10, TANK], mount: 'pylon', hang: -0.11 },
-    { id: 3, label: 'L SIDE BAY', pos: [-1.38, -0.5, -1.5], allowed: [PL10], mount: 'internal', bay: 'left', bayOut: [-1.95, -0.86, -1.5] },
-    { id: 4, label: 'MAIN BAY 1', pos: [-0.45, -0.42, -0.3], allowed: [PL15], mount: 'internal', bay: 'main', bayOut: [-0.45, -0.98, -0.3] },
-    { id: 5, label: 'MAIN BAY 2', pos: [-0.15, -0.5, -0.3], allowed: [PL15], mount: 'internal', bay: 'main', bayOut: [-0.15, -1.06, -0.3] },
-    { id: 6, label: 'MAIN BAY 3', pos: [0.15, -0.5, -0.3], allowed: [PL15], mount: 'internal', bay: 'main', bayOut: [0.15, -1.06, -0.3] },
-    { id: 7, label: 'MAIN BAY 4', pos: [0.45, -0.42, -0.3], allowed: [PL15], mount: 'internal', bay: 'main', bayOut: [0.45, -0.98, -0.3] },
-    { id: 8, label: 'R SIDE BAY', pos: [1.38, -0.5, -1.5], allowed: [PL10], mount: 'internal', bay: 'right', bayOut: [1.95, -0.86, -1.5] },
-    { id: 9, label: 'RW IB', pos: [3.3, -0.36, 2.9], allowed: [PL15, PL10, TANK], mount: 'pylon', hang: -0.11 },
-    { id: 10, label: 'RW OB', pos: [4.9, -0.36, 3.9], allowed: [PL10, PL15], mount: 'pylon', hang: -0.13 },
+    { id: 1, label: 'LW OB', pos: [-4.55, -0.3, 3.05], allowed: [PL10, PL15], mount: 'pylon', hang: 0.145 },
+    { id: 2, label: 'LW IB', pos: [-3.1, -0.33, 1.6], allowed: [PL15, PL10, TANK], mount: 'pylon', hang: 0.11 },
+    { id: 3, label: 'L SIDE BAY', pos: [-1.384, -0.237, -1.86], allowed: [PL10], mount: 'internal', bay: 'left', bayOut: [-1.78, -0.8, -1.86], bayFrom: 0.3, bayTo: 0.72, baySwing: 112.8, armX: -1.395, armY: -0.65 },
+    { id: 4, label: 'MAIN BAY 1', pos: [-0.8, -0.68, -1.05], allowed: [PL15], mount: 'internal', bay: 'main', bayOut: [-0.8, -1.26, -1.05], armX: -0.8, armY: -0.46 },
+    { id: 5, label: 'MAIN BAY 2', pos: [-0.3, -0.68, -1.05], allowed: [PL15], mount: 'internal', bay: 'main', bayOut: [-0.3, -1.26, -1.05], armX: -0.3, armY: -0.46 },
+    { id: 6, label: 'MAIN BAY 3', pos: [0.3, -0.68, -1.05], allowed: [PL15], mount: 'internal', bay: 'main', bayOut: [0.3, -1.26, -1.05], armX: 0.3, armY: -0.46 },
+    { id: 7, label: 'MAIN BAY 4', pos: [0.8, -0.68, -1.05], allowed: [PL15], mount: 'internal', bay: 'main', bayOut: [0.8, -1.26, -1.05], armX: 0.8, armY: -0.46 },
+    { id: 8, label: 'R SIDE BAY', pos: [1.384, -0.237, -1.86], allowed: [PL10], mount: 'internal', bay: 'right', bayOut: [1.78, -0.8, -1.86], bayFrom: 0.3, bayTo: 0.72, baySwing: 112.8, armX: 1.395, armY: -0.65 },
+    { id: 9, label: 'RW IB', pos: [3.1, -0.33, 1.6], allowed: [PL15, PL10, TANK], mount: 'pylon', hang: 0.11 },
+    { id: 10, label: 'RW OB', pos: [4.55, -0.3, 3.05], allowed: [PL10, PL15], mount: 'pylon', hang: 0.145 },
   ],
   loadouts: [
     {
@@ -1871,9 +1876,9 @@ const J20: AircraftSpec = {
   // a conventional signature (no stealth advantage in the game)
   rcs: 7,
   irSignature: 1.05,
-  gear: { nose: -5.9, main: 1.85, track: 1.95, height: 2.3 },
+  gear: { nose: -4.76, main: 1.968, track: 1.862, height: 2.1 },
   hitRadius: 5.9,
-  paint: { top: '#7a828a', bottom: '#8e959c', accent: '#5c636a' },
+  paint: { top: '#82878c', bottom: '#4e5764', accent: '#9caab4' },
 };
 
 // ---------------------------------------------------------------------------
@@ -2146,7 +2151,7 @@ export function enemyTypesFor(player: AircraftType): AircraftType[] {
   return COMBAT_TYPES.filter((t) => t !== player);
 }
 
-/** Whether the jet has a gun (the J-20B has none, so it sits out GUNS ONLY matches). */
+/** Whether the jet has a gun (the J-20A has none, so it sits out GUNS ONLY matches). */
 export function hasGun(t: AircraftType): boolean {
   return SPECS[t].gun.rounds > 0;
 }

@@ -117,7 +117,7 @@ export class TeamBattleMode extends GameMode {
       let b: Aircraft;
       if (i === 0) b = p;
       else {
-        // (in GUNS ONLY only jets with a gun: the J-20B has none)
+        // (in GUNS ONLY only jets with a gun: the J-20A has none)
         const type: AircraftType = cfg.teamAllies === 'same' && (cfg.duelRules !== 'guns' || hasGun(p.type)) ? p.type : randPick(typesForRules(COMBAT_TYPES, cfg.duelRules));
         b = new Aircraft(type, 'blue', BLUE_NAMES[i]);
         b.paint = this.paintFor(b);

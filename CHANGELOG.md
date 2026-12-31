@@ -3,6 +3,17 @@
 Every update gets a version number and notes here. The game shows the same
 notes under **NOTES** in the menu.
 
+## v7.47.0 (2026-12-31)
+
+### Air Combat: The J-20A, rebuilt
+
+- **Improved: J-20A**
+  - The J-20B is now called J-20A, as the real jet is, and is rebuilt from nose to tail: the wide nose and raised back, intakes that hide the fans, saw-toothed nozzles, two-tone grey paint, and detailed landing gear and cockpit.
+- **Improved: J-20A weapon bays**
+  - A main bay with folding doors, and side missiles that swing out on a rail before the door shuts behind them.
+- **Fixed: Su-57 nose**
+  - The nose now comes to a smooth point instead of looking cut off.
+
 ## v7.46.0 (2026-12-31)
 
 ### Air Combat: The MiG-31, rebuilt

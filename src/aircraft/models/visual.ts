@@ -129,6 +129,8 @@ export interface GearLeg {
   turn?: { o: THREE.Object3D | null; axis: THREE.Vector3; angle: number; from: number; hide?: THREE.Object3D };
   /** with `flush`: a door that is an air brake as well (MiG-31), and how far it opens as one with the wheels home (deg) */
   brake?: number;
+  /** with `flush`: how much further the door swings while the legs pass it, up or down (deg) (J-20) */
+  wide?: number;
   /** in sight behind such doors while the brakes are out: the legs, the bays */
   seen?: boolean;
 }
@@ -262,13 +264,13 @@ export class AirframeVisual {
   /** how fast each is swinging (nozzles with a `servo`) */
   private nozzleVel: number[] = [];
   /** weapons-bay doors (F-22): hinged panels that follow the aircraft's bay door positions */
-  bayDoors: { pivot: THREE.Object3D; axis: THREE.Vector3; bay: WeaponBay | 'gun'; maxDeg: number; /** the part of the bay's opening after which this door is fully open (1 when left out) */ done?: number; /** rods from the bay to this door (gear.ts, doorRod), laid out as it moves */ rods?: THREE.Object3D[] }[] = [];
+  bayDoors: { pivot: THREE.Object3D; axis: THREE.Vector3; bay: WeaponBay | 'gun'; maxDeg: number; /** the part of the bay's opening after which this door is fully open (1 when left out) */ done?: number; /** a door that shuts again behind what came out: the part of the bay's opening after which it swings back */ shut?: number; /** rods from the bay to this door (gear.ts, doorRod), laid out as it moves */ rods?: THREE.Object3D[] }[] = [];
   /** the dark bay interiors, shown only while their doors are open */
   bayCavities: { mesh: THREE.Object3D; bay: WeaponBay | 'gun' }[] = [];
   /** how far the gun's door is up (it follows the aircraft's, and swings even where that one jumps: replays, other players' jets) */
   private gunDoor = 0;
   /** stores in the bays: hidden when shut, lowered on their launchers as the doors open */
-  private bayStores: { id: number; g: THREE.Object3D; bay: WeaponBay; from: THREE.Vector3; to: THREE.Vector3; sag: number; start: number; yaw: number }[] = [];
+  private bayStores: { id: number; g: THREE.Object3D; /** the store itself, without its launcher */ store: THREE.Object3D; bay: WeaponBay; from: THREE.Vector3; to: THREE.Vector3; sag: number; start: number; end: number; yaw: number; /** the line it swings about (StationDef.baySwing), and by how much */ x: number; y: number; swing: number }[] = [];
   private firedStations = new Set<number>();
   /** thrust-vectoring nozzle gimbals (Su-35S) */
   vectoring: { pivot: THREE.Object3D; side: -1 | 1 }[] = [];
@@ -1152,7 +1154,7 @@ export class AirframeVisual {
         }
         g.visible = false;
         const p = st.def.pos;
-        this.bayStores.push({ id: st.def.id, g, bay: st.def.bay, from: new THREE.Vector3(p[0], p[1], p[2]), to: new THREE.Vector3(o[0], o[1], o[2]), sag: st.def.baySag ?? 0, start: st.def.bayFrom ?? 0.35, yaw: (st.def.bayYaw ?? 0) * DEG });
+        this.bayStores.push({ id: st.def.id, g, store, bay: st.def.bay, from: new THREE.Vector3(p[0], p[1], p[2]), to: new THREE.Vector3(o[0], o[1], o[2]), sag: st.def.baySag ?? 0, start: st.def.bayFrom ?? 0.35, end: st.def.bayTo ?? 1, x: st.def.armX ?? 0, y: st.def.armY ?? 0, swing: (st.def.baySwing ?? 0) * Math.sign(o[0]) * DEG, yaw: (st.def.bayYaw ?? 0) * DEG });
         g.position.set(p[0], p[1], p[2]);
         this.body.add(g);
         this.stationMeshes.set(st.def.id, g);
@@ -1331,16 +1333,25 @@ export class AirframeVisual {
       if (up) this.gunDoor += clamp(ac.gunDoor - this.gunDoor, -dt / GUN_DOOR_CLOSE_S, dt / up);
       const at = (bay: WeaponBay | 'gun') => (bay === 'gun' ? this.gunDoor : bd[bay]);
       for (const d of this.bayDoors) {
-        d.pivot.quaternion.setFromAxisAngle(d.axis, smoothstep(0, d.done ?? 1, at(d.bay)) * d.maxDeg * DEG);
+        d.pivot.quaternion.setFromAxisAngle(d.axis, (smoothstep(0, d.done ?? 1, at(d.bay)) - (d.shut ? smoothstep(d.shut, 1, at(d.bay)) : 0)) * d.maxDeg * DEG);
         if (d.rods) for (const r of d.rods) { r.visible = at(d.bay) > 0.01; if (r.visible) doorRod(r, d.pivot); }
       }
       for (const c of this.bayCavities) c.mesh.visible = at(c.bay) > 0.01;
       for (const b of this.bayStores) {
         const k = bd[b.bay];
-        b.g.visible = k > 0.02 && !this.firedStations.has(b.id);
+        // (a rail that swings out goes back in empty)
+        const gone = this.firedStations.has(b.id);
+        b.store.visible = !gone;
+        b.g.visible = k > 0.02 && (!gone || b.swing !== 0);
         if (!b.g.visible) continue;
-        const t = smoothstep(b.start, 1, k);
+        const t = smoothstep(b.start, b.end, k);
         b.g.position.lerpVectors(b.from, b.to, t);
+        if (b.swing) {
+          const a = b.swing * (1 - t), x = b.to.x - b.x, y = b.to.y - b.y;
+          b.g.position.x = b.x + x * Math.cos(a) - y * Math.sin(a);
+          b.g.position.y = b.y + x * Math.sin(a) + y * Math.cos(a);
+          b.g.rotation.z = Math.atan2(x, -y) + a;
+        }
         b.g.position.y -= b.sag * 4 * t * (1 - t);
         b.g.rotation.y = b.yaw * (1 - t);
         for (const o of b.g.children) if (o.userData.rodTo) doorRod(o, b.g);

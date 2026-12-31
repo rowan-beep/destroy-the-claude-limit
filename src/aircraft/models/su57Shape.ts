@@ -239,7 +239,7 @@ const oval = ([, x, y, w, h, n]: (typeof BENDS)[number], a: number, out = 0): P2
 /** the duct's outside at `z` behind its first bend, `out` from its skin, at `a` radians from outboard up */
 export const ductAt = (z: number, a: number, out = 0): P2 => { const j = z < BENDS[1][0] ? 0 : 1, k = ease(Math.min(1, Math.max(0, (z - BENDS[j][0]) / (BENDS[j + 1][0] - BENDS[j][0])))), p = oval(BENDS[j], a, out), q = oval(BENDS[j + 1], a, out); return [mix(p[0], q[0], k), mix(p[1], q[1], k)]; };
 
-const TIP_P: P2 = [0, -0.33];
+const TIP_P: P2 = [0, -0.297];
 /** the upper skin from the sharp edge or the crease in to the middle, or to the glass */
 const roofRow = keep((z: number): P2[] => { if (z <= NOSE_Z + 1e-6) return topR(z).map((): P2 => [...TIP_P]); const w = glassX(z), r = topR(z), R = last(r)[0]; return r.map(([x]): P2 => { const q = w + (x / (R || 1)) * (R - w); return [q, lineY(r, q)]; }).reverse(); });
 
@@ -264,7 +264,7 @@ export const metalZ = (a: number) => 4.63 + 0.4 * ease((Math.sin((a * Math.PI) /
 export function hull(): Hull {
   const g: THREE.BufferGeometry[] = [], dark: THREE.BufferGeometry[] = [];
   const corners = [...GLASS_Z, -7.437, -7.43, -7.42, -7.4, -7.37, ...[0, 0.25, 0.45, 0.62, 0.75, 0.85, 0.92, 0.97, 0.992].map((t) => mix(GLASS_REAR, GLASS_Z[1], t))];
-  const zn = [NOSE_Z, -9.995, -9.98, -9.96, -9.93, -9.89, -9.84, -9.78, ...grid(-9.7, ROOT_Z, 0.09, corners)], zm = grid(ROOT_Z, PART_Z, 0.1, [-3.6, LEV.zr, LEV.z2, -1.6, SLIT_Z, 0.139, ...MEET]);
+  const zn = [NOSE_Z, -9.9993, -9.998, -9.996, -9.993, -9.989, -9.983, -9.975, -9.963, -9.945, -9.92, -9.89, -9.84, -9.78, ...grid(-9.7, ROOT_Z, 0.09, corners)], zm = grid(ROOT_Z, PART_Z, 0.1, [-3.6, LEV.zr, LEV.z2, -1.6, SLIT_Z, 0.139, ...MEET]);
   // the nose: its upper side out to the sharp edge, its lower side from the keel to it
   g.push(sheet(zn.map((z) => put(roofRow(z), z))), sheet(zn.map((z) => put(z <= NOSE_Z + 1e-6 ? lowR(z).map((): P2 => [...TIP_P]) : lowR(z), z))));
   // the back, the glove beside it, the belly

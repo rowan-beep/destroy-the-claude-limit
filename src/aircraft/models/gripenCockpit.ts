@@ -183,7 +183,7 @@ function frames(l: Lists): void {
 }
 
 /** the seat: pan and back, the headbox with its pad, the straps, the tubes and fittings behind */
-function seat(l: Lists): void {
+export function seat(l: Pick<Lists, 'hood' | 'black' | 'metal' | 'cloth' | 'olive' | 'strap' | 'yellow' | 'red' | 'white'>): void {
   const { hood, black, metal, cloth, olive, strap, yellow, red, white } = l;
   // the pan with its sides and cushion
   black.push(prism([[-3.27, FLOOR + 0.01], [-3.27, 0.05], [-2.93, 0.045], [-2.86, 0.045], [-2.71, 0.06], [-2.78, FLOOR + 0.01]], -0.19, 0.19));

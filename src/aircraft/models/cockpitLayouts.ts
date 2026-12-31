@@ -195,12 +195,12 @@ export const COCKPIT_LAYOUTS: Record<AircraftType, CockpitLayout> = {
     frame: 0x2c3236,
     seat: 0x3a3c36,
     glare: 0x16181a,
-    seatKind: 'k36',
-    label: 'J-20B',
+    seatKind: 'mk16',
+    label: 'J-20A',
     lockShoot: false,
     stick: 'center',
     grip: 'us',
-    gear: { px: -0.195, py: 0.335 },
+    gear: { px: -0.33, py: 0.31 },
     displays: [
       {
         def: {
@@ -217,8 +217,8 @@ export const COCKPIT_LAYOUTS: Record<AircraftType, CockpitLayout> = {
         },
         px: 0,
         py: 0.17,
-        sw: 0.46,
-        sh: 0.19,
+        sw: 0.5,
+        sh: 0.21,
         bezel: 'touch',
       },
       // the narrow portrait displays either side of it

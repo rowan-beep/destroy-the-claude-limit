@@ -156,11 +156,11 @@ export const VAPOR_PROFILES: Record<AircraftType, VaporProfile> = {
       { path: [[1.2, -4.0, 0.3, 0.27], [1.3, -1.5, 0.7, 0.74], [1.2, 1.5, 0.9, 0.81]], onset: 0.36, tear: [0.1, 0.5] },
     ],
     vortices: [
-      { path: [[1.85, 0.1, -1], [2.25, 0.4, 1], [2.7, 0.65, 3.8], [3.0, 0.9, 6.6]], onset: 0.06, strength: 0.8, width: [0.21, 0.83], life: 1.23 },
+      { path: [[2.1, 0.1, -1], [2.45, 0.4, 1], [2.8, 0.65, 3.8], [3.0, 0.9, 6.6]], onset: 0.06, strength: 0.8, width: [0.21, 0.83], life: 1.23 },
     ],
     tip: { strength: 0.75, onset: 0.2, life: 3.2 },
     tail: { height: 0.18, onset: 0.3, thread: 0.75 },
-    fin: [1.2, 2.4, 5.6], cone: { aft: 0.03, size: 1 },
+    fin: [1.9, 3.5, 5.8], cone: { aft: 0.03, size: 1 },
   },
   // the body lifts as much as the wing: one blanket from the extensions back over the engines, torn at the tail
   SU35: {

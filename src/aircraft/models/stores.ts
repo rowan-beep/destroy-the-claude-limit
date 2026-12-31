@@ -367,6 +367,21 @@ function gripenTank(): THREE.BufferGeometry {
   return paintBands(join([flat, ...like]), grey, [[-1.79, -1.775, line], [-0.74, -0.728, line], [0.88, 0.892, line], [1.32, 1.332, line], [2.375, 2.39, new THREE.Color('#747b7f')]]);
 }
 
+/** The J-20's tank: long, both ends drawn out to a point, a small fin on either side of its tail (length and thickness fitted on a photograph of a jet with four of them from below; GUESS: the fins' outline). */
+function j20Tank(): THREE.BufferGeometry {
+  const L = 6.4, R = curve([[-3.2, 0.008], [-2.95, 0.085], [-2.5, 0.19], [-1.9, 0.29], [-1.2, 0.36], [-0.5, 0.38], [0.8, 0.38], [1.6, 0.35], [2.3, 0.27], [2.85, 0.17], [3.12, 0.1], [3.2, 0.05]]);
+  const g = lathe(stations(-L / 2, L / 2, 48, 0.15, 0.12).map((z) => [Math.max(0.004, R(z)), z] as P2), 40, 0, 0, true, true), flat = g.index ? g.toNonIndexed() : g;
+  const fins = [-1, 1].map((s) => {
+    const o = new THREE.Shape(([[0.1, 3.02], [0.24, 2.36], [0.5, 2.74], [0.5, 3.0]] as P2[]).map(([x, z]) => new THREE.Vector2(s * x, -z)));
+    const q = new THREE.ExtrudeGeometry(o, { depth: 0.014, bevelEnabled: false }).rotateX(-Math.PI / 2).translate(0, -0.007, 0);
+    for (const k of Object.keys(q.attributes)) if (!(k in flat.attributes)) q.deleteAttribute(k);
+    for (const k of Object.keys(flat.attributes)) if (!(k in q.attributes)) q.setAttribute(k, new THREE.BufferAttribute(new Float32Array(q.attributes.position.count * flat.attributes[k].itemSize), flat.attributes[k].itemSize));
+    return q;
+  });
+  const line = new THREE.Color('#3f464e');
+  return paintBands(join([flat, ...fins]), new THREE.Color('#4f5861'), [[-1.2, -1.186, line], [-0.5, -0.486, line], [0.8, 0.814, line], [1.6, 1.614, line]]);
+}
+
 function x15Tank(): THREE.BufferGeometry {
   const L = 6.9, r = 0.42;
   const R = curve([[-3.45, 0.01], [-3.1, 0.15], [-2.5, 0.31], [-1.7, r], [2.4, r], [3.0, 0.34], [3.38, 0.2], [3.45, 0.06]]);
@@ -500,6 +515,7 @@ export function storeGeometry(t: StoreType, jet?: string, far = false, flying = 
   if (t === 'TANK' && jet === 'X15') return (cache['X15TANK'] ??= x15Tank());
   if (t === 'TANK' && jet === 'TYPHOON') return (cache['TYPHOONTANK'] ??= typhoonTank());
   if (t === 'TANK' && jet === 'GRIPEN') return (cache['GRIPENTANK'] ??= gripenTank());
+  if (t === 'TANK' && jet === 'J20') return (cache['J20TANK'] ??= j20Tank());
   const key = t;
   if (cache[key]) return cache[key]!;
   const g =

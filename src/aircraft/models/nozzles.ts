@@ -2064,94 +2064,58 @@ function f414gShape(s: NozzleSpec, open: number): { outer: THREE.BufferGeometry;
 }
 
 // ---------------------------------------------------------------------------
-// J-20B: Shenyang WS-10C, axisymmetric thrust vectoring (the J-20B update builds the jet)
+// J-20A: Shenyang WS-10C with the saw-toothed petals
 // ---------------------------------------------------------------------------
 
 /**
- * From the photos (J-20s with WS-10Cs at Zhuhai 2021, magnified; a WS-10C kit's parts): where the
- * body's round engine shroud ends round each nozzle its edge is SAW-TOOTHED; the nozzle itself is
- * DARK charcoal, sixteen narrow outer flaps each dotted with a grid of LIGHT FASTENERS, closing a
- * little, and its EXIT is SERRATED: every flap ends in a rounded tooth, a crown of teeth round the
- * rim. Inside, dark, a ring flame holder with radial gutters round the cone. `shroud` is the radius
- * of the body's engine shroud there (the saw-toothed band is laid over it).
+ * From photographs of jets with this engine (61622 at Zhuhai in 2026; one overhead with its burners lit; one with its gear down at Changchun in
+ * 2025), and from the parts of a kit of it: out of the body's saw-toothed sleeve come twenty petals in two pieces, a short front one of bare,
+ * browned metal and a long dark one that laps out from under its toothed edge. Each petal has a fold down its middle, rows of fasteners, pale
+ * edges, and ends in a point. Inside them, a hand's breadth in, a second ring of twenty pale, sooty tiles; ahead of these the flaps that close
+ * the throat, a ribbed pipe, and a flame holder of radial gutters round the turbine's cone.
+ * GUESS: how far the petals close; the throat; how deep the flame holder stands.
  */
-export function nozzleJ20B(p: NozzlePlace & { shroud: number }): BuiltNozzle {
-  const L = p.z1 - p.z0;
-  const N = 16;
-  const mat = skin('J20B', {
-    metal: 0.35,
-    rough: 0.58,
-    len: L,
-    streak: 0.2,
-    dots: [{ v0: 0.2, v1: L - 0.08, pitch: 0.055, cols: 2, w: (TAU * p.r0) / N, r: 0.005, k: 0.22 }],
-  });
-  return morphing(p, (s) => ws10Shape(s, N, p.shroud), mat);
+export function nozzleJ20A(p: NozzlePlace): BuiltNozzle {
+  const mat = skin('J20A', { metal: 0.4, rough: 0.5, len: p.z1 - p.z0, streak: 0.3, dots: [{ v0: 0.3, v1: 0.94, pitch: 0.155, cols: 2, w: 0.165, r: 0.0052, k: 0.3 }, { v0: 0.15, v1: 0.25, pitch: 0.055, cols: 3, w: 0.17, r: 0.0036, k: -0.55 }] });
+  return morphing(p, (s, open) => ws10Shape(s, open), mat, [WS_TIP[0] / p.r1, WS_TIP[1] / p.r1]);
 }
 
-function ws10Shape(s: NozzleSpec, N: number, shroud: number): { outer: THREE.BufferGeometry; inner: THREE.BufferGeometry } {
-  const L = s.z1 - s.z0;
-  const per = dense(8);
-  const out = new Shell(s.cx, s.cy, N * per);
-  // (the body's own grey, lighter than the nozzle: the teeth stand out against the flaps as in the photos)
-  const paint: RGB = [0.2, 0.21, 0.22];
-  // the body shroud's saw-toothed edge: a band at the shroud's radius, its end cut in teeth (one per
-  // flap, points aft), then stepping down onto the flaps along the same zig-zag
-  const zB = 0.14, tooth = 0.07;
-  const uB = zB / L;
-  // (0 at a tooth's point, mid-flap; -tooth at the notches between)
-  const zig = (f: number) => -tooth * Math.abs(2 * f - 1);
-  const rowsB = [0, uB * 0.4, uB];
-  for (const u of rowsB)
-    for (let i = 0; i < N; i++)
-      for (let k = 0; k < per; k++) {
-        const f = k / per;
-        out.at(((i + f) / N) * TAU, shroud, s.z0 + L * u + (u === uB ? zig(f) : 0), paint, i + f, L * u, 0);
-      }
-  // the step down onto the flaps, along the teeth
-  for (const kr of [0.995, 0.955])
-    for (let i = 0; i < N; i++)
-      for (let k = 0; k < per; k++) {
-        const f = k / per;
-        out.at(((i + f) / N) * TAU, shroud * kr, s.z0 + zB + zig(f) - (kr < 0.97 ? 0.004 : 0), kr < 0.97 ? grey(0.03) : mul(paint, 0.6), i + f, zB, 0);
-      }
-  // the flaps: from just inside the teeth, dark charcoal, converging a little, ending in rounded teeth
-  const charcoal: RGB = [0.06, 0.06, 0.065];
-  const u0 = (zB + 0.01) / L;
-  const ex = flaps(out, s, {
-    n: N,
-    per,
-    u0,
-    u1: 1,
-    rows: dense(9),
-    r: (u) => {
-      const t = (u - u0) / (1 - u0);
-      return lerp(s.r0 * 0.985, s.r1, t * 0.7 + t * t * 0.3);
-    },
-    flat: 0.55,
-    dr: (f) => (f < 0.04 ? -0.004 : 0.003 * f),
-    dz: (f, u) => (u < u0 + 0.001 ? zig(f) + 0.004 : tipCut(0.065 * Math.pow(1 - Math.sin(Math.PI * f), 1.3), 0.065, L, u)),
-    col: (u, f, i) => mul(charcoal, (0.9 + 0.2 * hash(i + 41)) * (f < 0.04 ? 0.45 : 1) * (1 - 0.3 * sst(0.85, 1, u))),
-  });
-  lipRoll(out, s, ex, [
-    [0.99, 0.005, grey(0.05)],
-    [0.965, -0.004, grey(0.035)],
-  ]);
-  // inside: dark flaps and seals, the can with a ring holder and radial gutters
-  const zl = s.z1 - 0.07;
-  const rLip = s.r1 * 0.95, rTh = s.r1 * 0.87;
-  const div = interior(s, {
-    n: N * 2,
-    per: dense(3),
-    rLip,
-    rThroat: rTh,
-    depth: 0.32,
-    rows: dense(4),
-    zLip: zl,
-    flat: 0.6,
-    col: (f, i, t) => grey((i % 2 ? 0.024 : 0.034) * (f < 0.08 ? 0.5 : 1) * (1 - 0.35 * t)),
-  });
-  const can = burnerCan(s, rTh, div.z, { spokes: 20, spokeR: 0.9, rings: [0.5], cone: 0.03 });
-  return { outer: out.geometry(), inner: merge([div.geo, ...can]) };
+/** the petals' points (m from the axis), shut and open; how many; the points across one of them, close together at its pale edges */
+const WS_TIP: P2 = [0.405, 0.515], WS_N = 20, WS_ACROSS = [0, 0.025, 0.05, 0.17, 0.33, 0.5, 0.67, 0.83, 0.95, 0.975] as const;
+
+function ws10Shape(s: NozzleSpec, open: number): { outer: THREE.BufferGeometry; inner: THREE.BufferGeometry } {
+  const L = s.z1 - s.z0, tip = lerp(WS_TIP[0], WS_TIP[1], open), at = dense(10) >= 10 ? WS_ACROSS : [0, 0.05, 0.27, 0.5, 0.73, 0.95], per = at.length, out = new Shell(s.cx, s.cy, WS_N * per), ridge = (f: number) => 1 - Math.abs(2 * f - 1);
+  type Row = { z: number; r: number; fold?: number; saw?: number; w?: number; c: (f: number, i: number) => RGB };
+  /** a ring of points: `fold` stands the petals' middles out, `saw` lets their edges stay back behind them (both in m) */
+  const ring = (sh: Shell, { z, r, fold = 0, saw = 0, w = 1, c }: Row, turn = 0) => { for (let i = 0; i < WS_N; i++) for (let k = 0; k < per; k++) { const f = at[k]; sh.at(((i + f + turn) / WS_N) * TAU, r * plate(f, WS_N, 0.7) + fold * ridge(f), s.z0 + z - saw * (1 - ridge(f)), c(f, i), i + f, z, w); } };
+
+  // the short front pieces: bare metal, browned and streaked
+  const J = 0.27, rj = lerp(0.545, 0.553, open), tan = (f: number, i: number) => mul(mix([0.3, 0.282, 0.258], [0.235, 0.212, 0.186], hash(i + 3)), f < 0.03 || f > 0.96 ? 0.45 : 0.92 + 0.16 * hash(i * 3.1 + 1)), dark = () => grey(0.02);
+  ring(out, { z: 0, r: s.r0 + 0.01, c: dark });
+  for (const [z, k] of [[0.004, 0.3], [0.1, 0.4], [0.15, 0.8], [0.2, 1], [0.25, 1], [J, 0.9]]) ring(out, { z, r: lerp(s.r0 - 0.006, rj, z / J), fold: 0.006 * (z / J), saw: 0.032 * clamp01((z - 0.1) / 0.17), c: (f, i) => mul(tan(f, i), k) });
+  ring(out, { z: J, r: rj - 0.004, fold: 0.006, saw: 0.032, c: dark });
+  ring(out, { z: J - 0.004, r: rj - 0.009, fold: 0.006, saw: 0.032, c: dark });
+  // the long rear ones
+  const r1 = (u: number) => lerp(rj - 0.008, tip, 0.72 * u + 0.28 * u * u), SAW = 0.085, tone = (f: number, i: number, u: number): RGB => (f < 0.04 || f > 0.97 ? mul([0.3, 0.29, 0.272], 1 - 0.55 * u * hash(i + 9)) : mul(mix([0.07, 0.07, 0.075], [0.052, 0.049, 0.047], hash(i * 1.7 + 5)), (0.9 + 0.25 * hash(i + 41)) * (1 - 0.3 * sst(0.8, 1, u))));
+  for (const u of [0, 0.03, 0.12, 0.25, 0.4, 0.55, 0.7, 0.8, 0.88, 0.94, 1]) ring(out, { z: lerp(J, L, u), r: r1(u), fold: 0.006 + 0.009 * sst(0, 0.3, u), saw: lerp(0.032, SAW, clamp01((u - 0.6) / 0.4)), c: (f, i) => tone(f, i, u) });
+  // their thin ends, and back in along their inner sides
+  const sooty = (k: number) => (f: number): RGB => mul([0.05, 0.046, 0.043], k * (f < 0.04 || f > 0.96 ? 0.4 : 1));
+  for (const [dz, dr, k, fold] of [[0.0015, -0.003, 3.2, 0.015], [-0.001, -0.0065, 1.6, 0.015], [-0.05, -0.012, 0.7, 0.012], [-0.16, -0.026, 0.4, 0.004]]) ring(out, { z: L + dz, r: r1(1 + dz / (L - J)) + dr, fold, saw: SAW * clamp01(1 + dz / 0.3), w: 0, c: sooty(k) });
+
+  const rt = tip - 0.046;
+  ring(out, { z: L - 0.3, r: rt + 0.002, w: 0, c: sooty(0.2) });
+
+  // the pale tiles: they start a hand's breadth in and lean in towards the throat; between them their dark joints
+  const inn = new Shell(s.cx, s.cy, WS_N * per, false), rh = lerp(0.3, 0.418, open), T0 = L - 0.075, T1 = L - 0.5;
+  const tile = (u: number) => (f: number, i: number): RGB => { const d = f < 0.03 || f > 0.96, b = 0.75 + 0.5 * hash(i * 2.3 + Math.floor(u * 5) * 7.7); return mul(mix([0.315, 0.268, 0.232], [0.075, 0.063, 0.055], sst(0.05, 0.95, u + 0.25 * (b - 1))), (d ? 0.28 : 1) * b); };
+  ring(inn, { z: T0 - 0.3, r: rt + 0.012, c: dark }, 0.5);
+  ring(inn, { z: T0 - 0.002, r: rt + 0.005, saw: 0.03, c: () => [0.1, 0.085, 0.074] }, 0.5);
+  for (const u of [0, 0.04, 0.2, 0.4, 0.6, 0.8, 1]) ring(inn, { z: lerp(T0, T1, u), r: lerp(rt, rh, 0.45 * u + 0.55 * u * u), fold: -0.004, saw: 0.03 * clamp01(1 - u / 0.3), c: tile(u) }, 0.5);
+  // the flaps that close the throat, and the pipe's end
+  const pipe = 0.462;
+  for (const u of [0.02, 0.35, 0.7, 1]) ring(inn, { z: T1 - 0.26 * u, r: lerp(rh, pipe, 1 - (1 - u) ** 1.6), fold: -0.006 * (1 - u), c: (f, i) => mul([0.05, 0.043, 0.039], (f < 0.03 || f > 0.96 ? 0.5 : 1) * (0.85 + 0.3 * hash(i + 17)) * (1 - 0.35 * u)) }, 0.5);
+  const can = burnerCan(s, pipe, s.z0 + T1 - 0.262, { spokes: 20, spokeR: 0.93, rings: [0.42, 0.72], liner: dense(9), cone: 0.03, coneSize: 0.3, holderAt: 0.17 });
+  return { outer: out.geometry(), inner: merge([inn.geometry(), ...can]) };
 }
 
 // ---------------------------------------------------------------------------

@@ -143,6 +143,16 @@ test('Su-57: the nose widens without a dip, wing and tailplane run parallel, the
   for (let z = 0.7; z < 3.3; z += 0.13) for (let x = 2.1; x < 2.42; x += 0.004) assert.ok(Math.abs(F.lowY(x + 0.004, z) - F.lowY(x, z)) < 0.012, 'a step under the jet at x ' + x.toFixed(3) + ', z ' + z.toFixed(2));
 });
 
+test('Su-57: the nose runs into a small round point, not a cut-off end', async () => {
+  const F = await import('../../src/aircraft/models/su57Shape');
+  const size = (d: number) => { const p = F.outline(F.NOSE_Z + d), y = p.map((q) => q[1]); return [Math.max(...y) - Math.min(...y), 2 * Math.max(...p.map((q) => q[0]))]; };
+  // (height and width a little behind the tip; it was 11 cm high right at its end)
+  for (const [d, most] of [[0.002, 0.03], [0.01, 0.045], [0.05, 0.11], [0.1, 0.18]]) for (const s of size(d)) assert.ok(s > 0 && s < most, `${s.toFixed(3)} m across, ${d} m behind the tip`);
+  // it widens ever more slowly: no shoulder and no hollow
+  let was = Infinity;
+  for (let d = 0.05; d < 0.75; d += 0.05) { const grown = size(d + 0.05)[0] - size(d)[0]; assert.ok(grown > 0 && grown < was + 0.003, `the nose's outline bends the wrong way ${d.toFixed(2)} m behind the tip`); was = grown; }
+});
+
 test('Su-57: no looking through the jet: not at the intakes, the nozzles, the slots of the flaps or the shut belly', async () => {
   const j = await jet(), F = await import('../../src/aircraft/models/su57Shape');
   pose(j, { gearPos: 0 });

@@ -1,7 +1,7 @@
 // Air-to-air missile performance data: AIM-120D AMRAAM and AIM-9X Block II
 // for the US / European jets, R-77M and R-74M for the Su-35S, and Meteor and
 // MICA IR for the Rafale, the R-37M for the MiG-31BM, IRIS-T for the
-// Gripen E (which also carries the Meteor), and PL-15 and PL-10 for the J-20B.
+// Gripen E (which also carries the Meteor), and PL-15 and PL-10 for the J-20A.
 
 export type MissileType = 'AIM120D' | 'AIM9X' | 'R77M' | 'R74M' | 'METEOR' | 'MICAIR' | 'R37M' | 'IRIST' | 'PL15' | 'PL10';
 /** Satellite-guided bombs: each jet's own family (see BOMBS). */
@@ -300,7 +300,7 @@ export const MISSILES: Record<MissileType, MissileSpec> = {
     smoke: 0.55,
     length: 4.0,
     diameter: 0.203,
-    description: 'Long-range active-radar missile of the J-20B, with an AESA seeker, a two-way datalink and a dual-pulse motor. Small clipped tail fins so four fit in the main weapons bay. Reaches further than the AIM-120D and R-77M: about 80 NM from high and fast. J-20B only.',
+    description: 'Long-range active-radar missile of the J-20A, with an AESA seeker, a two-way datalink and a dual-pulse motor. Small clipped tail fins so four fit in the main weapons bay. Reaches further than the AIM-120D and R-77M: about 80 NM from high and fast. J-20A only.',
   },
   PL10: {
     type: 'PL10',
@@ -328,7 +328,7 @@ export const MISSILES: Record<MissileType, MissileSpec> = {
     smoke: 0.5,
     length: 3.0,
     diameter: 0.16,
-    description: 'Imaging-infrared dogfight missile with thrust vectoring and long body strakes, fired from the side bays of the J-20B: the rail swings the missile out into the airflow before it leaves. High off-boresight through the helmet sight. J-20B only.',
+    description: 'Imaging-infrared dogfight missile with thrust vectoring and long body strakes, fired from the side bays of the J-20A: the rail swings the missile out into the airflow before it leaves. High off-boresight through the helmet sight. J-20A only.',
   },
 };
 

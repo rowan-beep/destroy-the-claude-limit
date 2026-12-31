@@ -113,8 +113,6 @@ function joints(C: Coat): void {
   ring(-8.19, 0.0085, false);
   ring(-7.86, 0.0085, true);
   for (const s of both(0)) {
-    // the radome's lightning strips
-    for (const [y0, y1, z1] of [[0.12, -0.08, -9.3], [0.0, -0.14, -9.2], [-0.5, -0.42, -9.2]] as const) C.line('S', s, [[-8.12, y0], [z1, y1]], 0.006, THIN);
     // panels on the nose's sides
     C.line('S', s, [[-6.75, 0.24], [-6.83, 0.02], [-7.8, 0.0]], 0.0065, THIN);
     dots('S', s, [[-6.72, 0.24], [-6.79, 0.05]]);

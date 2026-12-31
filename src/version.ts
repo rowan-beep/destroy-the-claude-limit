@@ -39,6 +39,18 @@ const note = (h: string, ...d: string[]): Note => ({ h, d });
 
 export const RELEASES: Release[] = [
   {
+    version: '7.47.0',
+    date: '2026-12-31',
+    air: {
+      title: 'The J-20A, rebuilt',
+      notes: [
+        improved('J-20A', 'The J-20B is now called J-20A, as the real jet is, and is rebuilt from nose to tail: the wide nose and raised back, intakes that hide the fans, saw-toothed nozzles, two-tone grey paint, and detailed landing gear and cockpit.'),
+        improved('J-20A weapon bays', 'A main bay with folding doors, and side missiles that swing out on a rail before the door shuts behind them.'),
+        fixed('Su-57 nose', 'The nose now comes to a smooth point instead of looking cut off.'),
+      ],
+    },
+  },
+  {
     version: '7.46.0',
     date: '2026-12-31',
     air: {

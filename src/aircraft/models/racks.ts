@@ -6,7 +6,7 @@
 // jet, a station with no skin data) falls back to the generic pylons in stores.ts.
 
 import * as THREE from 'three';
-import { join, colorize, roundBox, rod, P2, loftProfile, stations } from './kit';
+import { join, colorize, roundBox, rod, tube, P2, loftProfile, stations } from './kit';
 import type { AircraftSpec, StationDef, StoreType } from '../specs';
 import { storeCenterX, storeCenterY, storeRadius, storeRoll, hungOnRack, onShoulder, PYLON_DROP, STORM_TANK_R } from './stores';
 
@@ -476,6 +476,10 @@ const RACKS: Partial<Record<string, RackStyle>> = {
   // The outer pylon the smallest, the inner the longest.
   // (long slim pale rails, pointed at both ends, 2.35 m each: a photograph of an armed jet from below, Air Data News, July 2026)
   SU57: { len: 2.35, front: 1.2, heavyLen: 2.35, heavyFront: 1.2, half: 0.075, nose: 0.35, tail: 0.35, noseCut: 0.5, keel: 0.8, launcher: 'ru', lauLen: [2.75, 2.5], lauAft: 0.05, lauH: 0.13, over: 0.3, pylon: '#b3bab8', rail: '#c3c8c4' },
+  // J-20 (photos: a jet with four tanks and one with eight missiles, both from below, late 2025): two pylons a wing.
+  // The photographs give their places; the pylons themselves hide behind what hangs on them (GUESS: their outline,
+  // kept behind the leading edge and cut away under the slat that droops 25 degrees ahead of its hinge).
+  J20: { flap: [-1.7139, 1.1422, 0.4363], len: 2.95, front: 0.3, heavyLen: 2.95, heavyFront: 0.3, half: 0.065, nose: 0.4, tail: 0.45, noseCut: 0.4, keel: 0.85, launcher: 'us', lauLen: [3.0, 2.5], lauAft: 0.1, lauW: 0.11, lauH: 0.11, rake: 0.3, by: [{ min: 4.4, max: 4.7, s: { len: 2.75, front: 0.05, heavyLen: 2.75, heavyFront: 0.05 } }], pylon: '#4f5861', rail: '#5d666e' },
   // X-15A-2 (photo: the jet under the B-52's wing with its tanks fitted, Air Force museum archive): the two
   // drop tanks right under the side fairings, almost touching them, on short attachments; black like the jet.
   X15: { len: 2.2, front: 1.0, heavyLen: 2.4, heavyFront: 1.2, half: 0.06, nose: 0.4, tail: 0.3, noseCut: 0.3, keel: 0.9, launcher: 'us', lauLen: [2.6, 2.4], lauAft: 0, over: 0.3, pylon: '#1d1e21', rail: '#2a2c30' },
@@ -494,6 +498,7 @@ export function bayLauncher(spec: AircraftSpec, def: StationDef, store: StoreTyp
   const r = storeRadius(store);
   const parts: THREE.BufferGeometry[] = [];
   const side = def.bay !== 'main';
+  if (def.baySwing !== undefined) return swingRail(parts, def, r);
   const ru = RU_STORE.has(store) || spec.type === 'SU57';
   let ytop: number;
   if (side) ytop = spec.type === 'SU57' ? lauRU(parts, r, 1.4, 0.32, true, 0.62) : ru ? lauRU(parts, r, 2.2, 0.1, true) : lauUS(parts, r, 2.3, 0.05, 0.09, 0.075);
@@ -531,12 +536,31 @@ export function bayLauncher(spec: AircraftSpec, def: StationDef, store: StoreTyp
   return join(parts);
 }
 
+/** where the arms of a rail that swings out go through the skin, along the jet (the J-20's three small flaps under its side bays) */
+export const SWING_ARMS = [-2.07, -1.265, -0.515];
+/**
+ * The J-20's side launcher: a rail on three bent arms that turn about a line low in the bay (`armX`, `armY`). Out, they reach over the bay's
+ * lower edge and down to the rail, so that the door can shut behind them. Drawn in the store's own frame, the rail on top.
+ */
+function swingRail(parts: THREE.BufferGeometry[], def: StationDef, r: number): THREE.BufferGeometry {
+  const o = def.bayOut!, s = Math.sign(o[0]), px = def.armX! * s, py = def.armY!, ox = o[0] * s, turn = Math.atan2(ox - px, py - o[1]);
+  const rail = C('#8f9699'), arm = C('#c3c7c8'), top = lauUS(parts, r, 2.35, 0.2, 0.085, 0.07);
+  for (const g of parts) paint(g, rail);
+  // (a place on the jet, right side, with the store out)
+  const own = (x: number, y: number, z: number) => { const dx = x - ox, dy = y - o[1], c = Math.cos(turn), q = Math.sin(turn); return v3(s * (dx * c + dy * q), dy * c - dx * q, z - o[2]); };
+  for (const z of SWING_ARMS) {
+    parts.push(paint(tube([own(px, py, z), own(1.435, -0.57, z), own(1.49, -0.53, z), own(1.535, -0.54, z), own(1.59, -0.59, z), own(1.615, -0.665, z), v3(0, top - 0.005, z - o[2])], 0.016, 10, 28), arm));
+    parts.push(paint(rod(own(px, py, z - 0.032), own(px, py, z + 0.032), 0.019, 0.019, 14), arm), paint(rb(0.05, 0.034, 0.11, 0.008).translate(0, top + 0.012, z - o[2]), arm));
+  }
+  return join(parts);
+}
+
 /**
  * The arms of a launcher whose bay is too shallow for arms of one length: each runs from the launcher's back (store's frame) to a fixed place in the
  * bay (body frame), a sleeve with a ram in it, drawn one metre long and laid out anew as the launcher moves (gear.ts, doorRod).
  */
 export function bayArms(def: StationDef, store: StoreType): { g: THREE.BufferGeometry; at: [number, number, number]; to: [number, number, number] }[] {
-  if (def.armX === undefined || def.armY === undefined || !def.bay) return [];
+  if (def.armX === undefined || def.armY === undefined || !def.bay || def.baySwing !== undefined) return [];
   const y = storeRadius(store) + (def.bay === 'main' ? 0.05 : 0.09), lean = def.bay === 'main' ? 0.24 : 0;
   return [-0.45, 0.45].map((dz) => ({
     g: join([paint(rod(v3(0, 0, 0), v3(0, 0.52, 0), 0.017, 0.017, 12), C('#c9cccd')), paint(rod(v3(0, 0.5, 0), v3(0, 1, 0), 0.026, 0.026, 12), C('#aeb2b2'))]),
@@ -1287,6 +1311,13 @@ const SKIN: Partial<Record<string, Record<number, Skin>>> = {
     6: { x: 0.46, z: -2.16, y: [-0.713, -0.707, -0.729, -0.749, -0.768, -0.797, -0.819, -0.841, -0.862] },
     7: { x: 3.42, z: 2.25, y: [null, 0.352, 0.303, 0.291, 0.288, 0.285, 0.286, 0.287, 0.288] },
     8: { x: 4.65, z: 2.95, y: [null, null, 0.197, 0.16, 0.163, 0.164, 0.167, 0.173, 0.168] },
+  },
+  // (the J-20's from j20Shape.ts's own wing, 17 samples: its pylons start under the leading edge)
+  J20: {
+    1: { x: -4.55, z: 3.05, y: [null, null, null, null, null, null, null, null, 0.195, 0.173, 0.157, 0.147, 0.143, 0.145, 0.151, 0.158, 0.168] },
+    2: { x: -3.1, z: 1.6, y: [null, null, null, null, null, null, null, null, 0.24, 0.194, 0.149, 0.121, 0.112, 0.106, 0.105, 0.108, 0.113] },
+    9: { x: 3.1, z: 1.6, y: [null, null, null, null, null, null, null, null, 0.24, 0.194, 0.149, 0.121, 0.112, 0.106, 0.105, 0.108, 0.113] },
+    10: { x: 4.55, z: 3.05, y: [null, null, null, null, null, null, null, null, 0.195, 0.173, 0.157, 0.147, 0.143, 0.145, 0.151, 0.158, 0.168] },
   },
   X15: {
     1: { x: -0.95, z: 0.6, y: [-0.439, -0.439, -0.44, -0.44, -0.44, -0.44, -0.44, -0.44, -0.44] },

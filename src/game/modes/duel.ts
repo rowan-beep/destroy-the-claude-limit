@@ -27,7 +27,7 @@ export class DuelMode extends GameMode {
     const cfg = h.config;
     const p = h.createPlayer();
     // the enemy may only be one of the two aircraft the player did not choose
-    // (in GUNS ONLY only jets with a gun: the J-20B has none)
+    // (in GUNS ONLY only jets with a gun: the J-20A has none)
     const pool = typesForRules(enemyTypesFor(p.type), cfg.duelRules);
     const enemyType = pool.includes(cfg.enemyType) ? cfg.enemyType : randPick(pool);
     const e = new Aircraft(enemyType, 'red', 'BANDIT 1-1');

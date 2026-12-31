@@ -136,7 +136,7 @@ export class FreeForAllMode extends GameMode {
         a = h.createPlayer();
         this.loadout(a, true);
       } else {
-        // (in GUNS ONLY only jets with a gun: the J-20B has none)
+        // (in GUNS ONLY only jets with a gun: the J-20A has none)
         const pool = typesForRules(COMBAT_TYPES, cfg.duelRules);
         const type: AircraftType = cfg.ffaJets === 'same' && (cfg.duelRules !== 'guns' || hasGun(cfg.aircraft)) ? cfg.aircraft : randPick(pool);
         a = new Aircraft(type, 'red', names[n++]);
