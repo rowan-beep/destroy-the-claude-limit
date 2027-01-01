@@ -3,6 +3,17 @@
 Every update gets a version number and notes here. The game shows the same
 notes under **NOTES** in the menu.
 
+## v7.48.0 (2027-01-01)
+
+### Air Combat: The SR-71A, rebuilt
+
+- **Improved: SR-71A**
+  - The Blackbird is rebuilt from nose to tail after photographs of the real jet: sharp chines that run into the wing, two cockpits full of round dials with the crew in pressure suits, tiled nozzles, and three-wheel landing gear with detailed bays.
+- **New: SR-71A inlets**
+  - The inlet spikes now slide back as you pass Mach 1.6, and small doors round the engines hang open at low speed and shut as you go supersonic.
+- **Improved: SR-71A cockpit**
+  - The real dark hood with small windows is round the pilot, so you see less than through the old bubble canopy.
+
 ## v7.47.0 (2026-12-31)
 
 ### Air Combat: The J-20A, rebuilt

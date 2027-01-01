@@ -39,6 +39,18 @@ const note = (h: string, ...d: string[]): Note => ({ h, d });
 
 export const RELEASES: Release[] = [
   {
+    version: '7.48.0',
+    date: '2027-01-01',
+    air: {
+      title: 'The SR-71A, rebuilt',
+      notes: [
+        improved('SR-71A', 'The Blackbird is rebuilt from nose to tail after photographs of the real jet: sharp chines that run into the wing, two cockpits full of round dials with the crew in pressure suits, tiled nozzles, and three-wheel landing gear with detailed bays.'),
+        added('SR-71A inlets', 'The inlet spikes now slide back as you pass Mach 1.6, and small doors round the engines hang open at low speed and shut as you go supersonic.'),
+        improved('SR-71A cockpit', 'The real dark hood with small windows is round the pilot, so you see less than through the old bubble canopy.'),
+      ],
+    },
+  },
+  {
     version: '7.47.0',
     date: '2026-12-31',
     air: {

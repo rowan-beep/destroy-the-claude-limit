@@ -249,6 +249,12 @@ export class AirframeVisual {
   /** intake fronts that tilt down about their hinge (one morph target each), and how far they are (0..1) */
   inletMorphs: THREE.Mesh[] = [];
   private inletK = -1;
+  /** inlet spikes that slide back by `by` (m) from Mach 1.6 to Mach 3.2, and how far back they are (SR-71A) */
+  spikes: { o: THREE.Object3D; by: THREE.Vector3 }[] = [];
+  private spikeK = 0;
+  /** doors in the engines' nacelles that the air pushes open below about Mach 1.1, and how far shut they are (SR-71A) */
+  reliefs: { o: THREE.Object3D; axis: THREE.Vector3 }[] = [];
+  private reliefK = 0;
   /** airframes that brake by splaying both rudders outward (Su-35S): how far, 0..1 */
   rudderBrake = 0;
   /** a jet that slows down with its control surfaces instead of brake panels: how far each kind swings with the air brake out (degrees, on top of what it does anyway) */
@@ -301,6 +307,10 @@ export class AirframeVisual {
   canopyBows: number[] = [];
   /** parts hidden in cockpit view (so the camera can sit inside) */
   hideInCockpit: THREE.Object3D[] = [];
+  /** parts of the airframe close round the pilot's head, which the cockpit draws in the view from the seat (the world's camera starts beyond them) */
+  seatParts: { g: THREE.BufferGeometry; m: THREE.Material }[] = [];
+  /** the panes seen from the seat (null: a shell over the canopy's sections) */
+  seatGlass: THREE.BufferGeometry | null = null;
   private insignia: THREE.Object3D[] = [];
   /** the airframe's livery paint material (shared with every jet of its type) */
   paintMat: THREE.MeshStandardMaterial | null = null;
@@ -674,6 +684,7 @@ export class AirframeVisual {
       for (const p of this.speedbrake.more ?? []) rigid.add(p.pivot);
     }
     for (const m of this.movers) rigid.add(m.pivot);
+    for (const s of [...this.spikes, ...this.reliefs]) rigid.add(s.o);
     for (const g of this.vectoring) rigid.add(g.pivot);
     for (const d of this.bayDoors) rigid.add(d.pivot);
     for (const n of this.nozzles) if (n.parent) rigid.add(n.parent);
@@ -978,6 +989,8 @@ export class AirframeVisual {
     v.speedbrake = this.speedbrake ? { ...this.speedbrake, pivot: M(this.speedbrake.pivot), more: this.speedbrake.more?.map((p) => ({ pivot: M(p.pivot), axis: p.axis.clone() })), strut: this.speedbrake.strut && { ...this.speedbrake.strut, barrel: M(this.speedbrake.strut.barrel), rod: M(this.speedbrake.strut.rod) }, show: this.speedbrake.show?.map(M) } : null;
     v.movers = this.movers.map((m) => ({ ...m, pivot: M(m.pivot), axis: m.axis.clone(), show: m.show.map(M), k: 0 }));
     v.inletMorphs = this.inletMorphs.map(M);
+    v.spikes = this.spikes.map((s) => ({ o: M(s.o), by: s.by.clone() }));
+    v.reliefs = this.reliefs.map((d) => ({ o: M(d.o), axis: d.axis.clone() }));
     v.rudderBrake = this.rudderBrake;
     v.surfaceBrake = this.surfaceBrake;
     v.splitBrake = this.splitBrake && { ...this.splitBrake, links: this.splitBrake.links.map((l) => ({ fork: M(l.fork), arms: l.arms.map((a) => ({ ...a, o: M(a.o) })) })) };
@@ -995,6 +1008,8 @@ export class AirframeVisual {
     v.windscreenArchZ = this.windscreenArchZ;
     v.canopyBows = this.canopyBows;
     v.hideInCockpit = this.hideInCockpit.map(M);
+    v.seatParts = this.seatParts;
+    v.seatGlass = this.seatGlass;
     v.detail = this.detail.map(M);
     v.lodMeshes = this.lodMeshes.map(M);
     v.pilots = this.pilots.map((r) => ({ ...r, stick: M(r.stick), upper: M(r.upper), fore: M(r.fore), head: M(r.head), throttle: M(r.throttle), lUpper: M(r.lUpper), lFore: M(r.lFore), p: 0, r: 0, hy: 0, hp: 0, t: 0.75, time: 0 }));
@@ -1526,6 +1541,15 @@ export class AirframeVisual {
         m.pivot.quaternion.setFromAxisAngle(m.axis, Math.max(0, a));
         for (const o of m.show) o.visible = m.k > 0.01;
       }
+    }
+    if (this.spikes.length) {
+      // (an actuator moves them: some five seconds from end to end)
+      this.spikeK += clamp(clamp((fm.mach - 1.6) / 1.6, 0, 1) - this.spikeK, -dt / 5, dt / 5);
+      for (const s of this.spikes) s.o.position.copy(s.by).multiplyScalar(this.spikeK);
+    }
+    if (this.reliefs.length) {
+      this.reliefK += clamp(smoothstep(1.05, 1.4, fm.mach) - this.reliefK, -dt / 1.5, dt / 1.5);
+      for (const d of this.reliefs) d.o.quaternion.setFromAxisAngle(d.axis, (1 - this.reliefK) * 18 * DEG);
     }
     if (this.inletMorphs.length) {
       // the intake fronts: down with the gear and as the nose comes up, level at speed, up with the engines stopped

@@ -103,6 +103,8 @@ export interface CockpitLayout {
   lightning?: boolean;
   /** one piece of glass from end to end (the F-22's): no bow and no mirrors, and the rail follows the glass's foot all the way */
   oneGlass?: boolean;
+  /** the colour of the crew's suit (default olive) */
+  suit?: number;
   /** the panel's outline: the usual one with the knee notch, or the X-15's arched top */
   panelShape?: 'std' | 'arch';
   /** language of the lit legends (master caution, fire) */
@@ -813,17 +815,21 @@ export const COCKPIT_LAYOUTS: Record<AircraftType, CockpitLayout> = {
   // the HSI under it; left of it the triple display indicator (KEAS, Mach, altitude in counters), the
   // airspeed and the altimeter; right of it angle of attack, climb and g; down the right side the two
   // J58s' gauges in pairs (RPM, EGT, nozzle, fuel flow); centre stick, the Lockheed SR-1 seat.
+  // (its hoods' own inside frames the windows, so there is no bow to draw)
   SR71: {
+    oneGlass: true,
+    suit: 0x8f7238,
+    tubMax: 0.4,
     panelDist: 0.66,
-    panelDrop: 0.3,
+    panelDrop: 0.35,
     panelTilt: 0.32,
-    panelHalfWidth: 0.4,
+    panelHalfWidth: 0.385,
     panelHeight: 0.42,
-    glareDrop: 0.24,
-    glareLip: 0.1,
+    glareDrop: 0.3,
+    glareLip: 0.045,
     hud: { dist: 0.6, halfW: 0.12, top: 0.08, bottom: -0.15, style: 'none' },
     consoleDrop: 0.5,
-    tub: 0x2a2c2e,
+    tub: 0x5c6472,
     panel: 0x161819,
     console: 0x1d1f21,
     frame: 0x1c1e20,
@@ -836,7 +842,7 @@ export const COCKPIT_LAYOUTS: Record<AircraftType, CockpitLayout> = {
     gear: { px: -0.355, py: 0.255 },
     displays: [
       { def: { id: 'adi', kind: 'gauge', gauge: 'adi', w: 256, h: 256, hz: 20 }, px: 0, py: 0.12, sw: 0.11, sh: 0.11, bezel: 'plain' },
-      { def: { id: 'hsi', kind: 'gauge', gauge: 'hdg', w: 256, h: 256, hz: 12 }, px: 0, py: 0.27, sw: 0.1, sh: 0.1, bezel: 'plain' },
+      { def: { id: 'hsi', kind: 'gauge', gauge: 'hdg', w: 256, h: 256, hz: 12 }, px: 0, py: 0.23, sw: 0.1, sh: 0.1, bezel: 'plain' },
       { def: { id: 'tdi', kind: 'gauge', gauge: 'tdi', w: 256, h: 256, hz: 8 }, px: -0.14, py: 0.1, sw: 0.085, sh: 0.085, bezel: 'plain' },
       { def: { id: 'kias', kind: 'gauge', gauge: 'kias', w: 256, h: 256, hz: 12 }, px: -0.14, py: 0.205, sw: 0.065, sh: 0.065, bezel: 'plain' },
       { def: { id: 'alt', kind: 'gauge', gauge: 'alt', w: 256, h: 256, hz: 12 }, px: -0.14, py: 0.295, sw: 0.065, sh: 0.065, bezel: 'plain' },
@@ -855,7 +861,7 @@ export const COCKPIT_LAYOUTS: Record<AircraftType, CockpitLayout> = {
       { def: { id: 'noz2', kind: 'gauge', gauge: 'noz2', w: 256, h: 256, hz: 8 }, px: 0.32, py: 0.24, sw: 0.055, sh: 0.055, bezel: 'plain' },
       { def: { id: 'ff1', kind: 'gauge', gauge: 'ff1', w: 256, h: 256, hz: 8 }, px: 0.24, py: 0.315, sw: 0.055, sh: 0.055, bezel: 'plain' },
       { def: { id: 'ff2', kind: 'gauge', gauge: 'ff2', w: 256, h: 256, hz: 8 }, px: 0.32, py: 0.315, sw: 0.055, sh: 0.055, bezel: 'plain' },
-      { def: { id: 'cau', kind: 'dwp', w: 256, h: 384, hz: 4 }, px: -0.33, py: 0.35, sw: 0.045, sh: 0.065, bezel: 'plain' },
+      { def: { id: 'cau', kind: 'dwp', w: 256, h: 384, hz: 4 }, px: -0.295, py: 0.34, sw: 0.045, sh: 0.065, bezel: 'plain' },
     ],
   },
   // From the photos (MiG-31BM front cockpits): TURQUOISE panels, tub and consoles; most of the panel

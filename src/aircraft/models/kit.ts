@@ -686,6 +686,8 @@ export interface SkinBox {
   /** top / bottom canvases cover x, z in [-half, half] x [z0, z0 + 2 half] */
   half: number;
   z0: number;
+  /** ... or x [z0, z0 + deep], on canvases that much taller than wide, for a jet far longer than its span */
+  deep?: number;
   /** side canvas covers z0..z0+len, y0..y0+height */
   len: number;
   y0: number;
@@ -721,8 +723,9 @@ export class Livery {
       c.height = h;
       return c;
     };
-    this.top = mk(topPx, topPx);
-    this.bot = mk(botPx, botPx);
+    const tall = box.deep ? box.deep / (2 * box.half) : 1;
+    this.top = mk(topPx, Math.round(topPx * tall));
+    this.bot = mk(botPx, Math.round(botPx * tall));
     const sh = Math.round((sidePx * box.height) / box.len / 64) * 64;
     this.side = mk(sidePx, Math.max(256, sh));
     this.sideR = mk(sidePx, Math.max(256, sh));
@@ -849,6 +852,10 @@ export interface SkinParams {
   shadeLift?: number;
   /** the skin is coated all over: no rows of fasteners show at the frames and stringers */
   coated?: boolean;
+  /** how much of the worn paint along the edges shows its grey primer (1 if not given; on a black jet even a little of it looks like confetti) */
+  chips?: number;
+  /** how much the sheen varies from place to place (1 if not given; on a black jet, which shows little but its sheen, it makes a patchwork) */
+  uneven?: number;
   /**
    * fins that stand beside the body at the same length and height, so that both would show the same piece of the side sheets: outside x,
    * behind z and above y the paint is read `dz` along and `dy` up from its place (the livery draws the fins there);
@@ -873,6 +880,7 @@ uniform sampler2D skinBot;
 uniform sampler2D skinSide;
 uniform sampler2D skinSideR;
 uniform vec4 skinBox;   // half, z0, len, y0
+uniform float skinDeep; // how far back the top and bottom canvases reach
 uniform float skinH;    // side height
 uniform vec3 paintTop;
 uniform vec3 paintBot;
@@ -899,6 +907,8 @@ uniform vec3 finFrom;     // the fins' own piece of the side sheets: outside x (
 uniform vec2 finMove;     // and how far off it lies, along and up
 uniform vec4 plainIn;     // the plain wall inside an intake: inside x (0 = off), from z, to z, below y
 uniform vec2 plainAt;     // where its paint is found on the side sheets
+uniform float uneven;      // how much the sheen varies from place to place
+uniform float chips;       // how much of the primer shows where the paint is worn
 uniform float fastRows;    // rows of fasteners at the frames and stringers (0 = coated over)
 uniform float aoLift;     // how light the deepest shade stays (0 = as worked out)
 uniform float camoSpine;  // 1 = the F-16's single patch over the back (spineMask) instead of the mottled ones
@@ -980,7 +990,7 @@ const SKIN_FRAG = /* glsl */ `
     float ws = wT + wB + wS + 1e-5;
     wT /= ws; wB /= ws; wS /= ws;
     float hs = skinBox.x;
-    vec2 uT = vec2( ( vSkin.x + hs ) / ( 2.0 * hs ), 1.0 - ( vSkin.z - skinBox.y ) / ( 2.0 * hs ) );
+    vec2 uT = vec2( ( vSkin.x + hs ) / ( 2.0 * hs ), 1.0 - ( vSkin.z - skinBox.y ) / skinDeep );
     vec2 uB = vec2( ( hs - vSkin.x ) / ( 2.0 * hs ), uT.y );
     float us = ( vSkin.z - skinBox.y ) / skinBox.z;
     vec2 uS = vec2( us, ( vSkin.y - skinBox.w ) / skinH );
@@ -1120,7 +1130,7 @@ const SKIN_FRAG = /* glsl */ `
     vec3 cell = floor( vSkin * vec3( 0.85, 1.1, 0.6 ) + vec3( 0.37, 0.71, 0.13 ) );
     float ph = fract( sin( dot( cell, vec3( 12.9898, 78.233, 37.719 ) ) ) * 43758.5453 );
     wear *= 0.965 + 0.07 * ph;
-    skinRough = ( n2 - 0.5 ) * 0.12 + ( n1 - 0.5 ) * 0.08 + dark * 0.12 + ( ph - 0.5 ) * 0.1;
+    skinRough = ( ( n2 - 0.5 ) * 0.12 + ( n1 - 0.5 ) * 0.08 + ( ph - 0.5 ) * 0.1 ) * uneven + dark * 0.12;
     // streaks of dirt and fluid drawn back along the airflow (long along the jet, thin across)
     float fl = skinNoise( vec3( vSkin.x * 7.0, vSkin.y * 7.0, vSkin.z * 0.45 ) + 3.0 );
     float fl2 = skinNoise( vec3( vSkin.x * 19.0, vSkin.y * 19.0, vSkin.z * 0.9 ) - 5.0 );
@@ -1236,7 +1246,7 @@ const SKIN_FRAG = /* glsl */ `
     if ( markA > 0.0 ) lift = mix( lift, 1.0, markA );
     diffuseColor.rgb *= ( base * ( 1.0 - m.a ) + m.rgb ) * brightness * wear * lift;
     // (the primer is a colour of its own, so it shows on light and dark jets alike)
-    diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.25, 0.26, 0.24 ), chipAmt * 0.75 );
+    diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.25, 0.26, 0.24 ), chipAmt * 0.75 * chips );
   }
 `;
 
@@ -1316,6 +1326,7 @@ export function skinMaterial(p: SkinParams): THREE.MeshStandardMaterial {
     skinSide: { value: tex.side },
     skinSideR: { value: tex.sideR },
     skinBox: { value: new THREE.Vector4(b.half, b.z0, b.len, b.y0) },
+    skinDeep: { value: b.deep ?? 2 * b.half },
     skinH: { value: p.livery.sideH },
     paintTop: { value: p.top.clone() },
     paintBot: { value: p.bottom.clone() },
@@ -1338,6 +1349,8 @@ export function skinMaterial(p: SkinParams): THREE.MeshStandardMaterial {
     aoSize: { value: new THREE.Vector3(1, 1, 1) },
     aoOn: { value: 0 },
     fastRows: { value: p.coated ? 0 : 1 },
+    chips: { value: p.chips ?? 1 },
+    uneven: { value: p.uneven ?? 1 },
     aoLift: { value: p.shadeLift ?? 0 },
     aoOpen: { value: new THREE.Vector4(...(p.openSide ?? [0, 0, 0, 0])) },
     finFrom: { value: p.finSheet ? new THREE.Vector3(p.finSheet.inner ? -p.finSheet.x : p.finSheet.x, p.finSheet.z, p.finSheet.y) : new THREE.Vector3() },
@@ -1370,7 +1383,7 @@ function applySkin(mat: THREE.MeshStandardMaterial, uniforms: Record<string, THR
       .replace('#include <aomap_fragment>', '#include <aomap_fragment>\n' + SKIN_AO)
       .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + SKIN_BOUNCE);
   };
-  mat.customProgramCacheKey = () => 'skin-v19';
+  mat.customProgramCacheKey = () => 'skin-v20';
   void id;
 }
 

@@ -204,7 +204,7 @@ export class Coat {
   }
   /** a picture `w` by `h` metres round a place, its first direction turned by `turn` from the view's own; drawn in pixels, `q` to the metre */
   picture(view: string, s: Side, a: number, b: number, w: number, h: number, turn: number, draw: (g: G, q: number) => void): void {
-    const side = view === 'S' || view === 'F' || view === 'G', q = 560, c = document.createElement('canvas');
+    const side = view === 'S' || view === 'F' || view === 'G' || view === 'N', q = 560, c = document.createElement('canvas');
     c.width = Math.ceil(w * q);
     c.height = Math.ceil(h * q);
     const p = c.getContext('2d')!;

@@ -22,7 +22,8 @@ import { loft, Section } from './builder';
 import { lathe, join, strip, roundBox, P2 } from './kit';
 import { partMaterials } from './parts';
 
-export type AircrewStyle = 'us' | 'eu' | 'ru';
+/** `ps`: the full pressure suit of the SR-71's crews */
+export type AircrewStyle = 'us' | 'eu' | 'ru' | 'ps';
 
 export interface PilotRig {
   /** stick pivot (rotates with the pilot's inputs), in the pilot frame */
@@ -181,7 +182,7 @@ function helmetPaint(style: AircrewStyle): THREE.CanvasTexture {
   c.width = 1024;
   c.height = 512;
   const g = c.getContext('2d')!;
-  const base = { us: '#7a8187', eu: '#4f5558', ru: '#e6e6df' }[style];
+  const base = { us: '#7a8187', eu: '#4f5558', ru: '#e6e6df', ps: '#ececea' }[style];
   g.fillStyle = base;
   g.fillRect(0, 0, 1024, 512);
   // subtle paint mottle
@@ -215,7 +216,7 @@ function helmetPaint(style: AircrewStyle): THREE.CanvasTexture {
       g.fillStyle = '#c9ccce';
       g.fillRect(X(u0), Y(0.6), X(u0 + 0.06) - X(u0), Y(0.46) - Y(0.6));
     }
-  } else {
+  } else if (style === 'ru') {
     // ZSh-7: white shell with the grey lower band
     g.fillStyle = '#b9bcb8';
     g.fillRect(0, Y(0.42), 1024, Y(0.3) - Y(0.42));
@@ -264,10 +265,10 @@ function kit(style: AircrewStyle): Kit {
   let k = kits.get(style);
   if (k) return k;
   const M = (color: number, roughness: number, metalness = 0) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
-  const suit = { us: 0x5d624a, eu: 0x575e4b, ru: 0x505748 }[style];
-  const gsuit = { us: 0x6a6547, eu: 0x4e5440, ru: 0x484e42 }[style];
-  const glove = { us: 0x7b6750, eu: 0x2a2928, ru: 0x2c2b29 }[style];
-  const shellColor = { us: 0x7a8187, eu: 0x4f5558, ru: 0xe6e6df }[style];
+  const suit = { us: 0x5d624a, eu: 0x575e4b, ru: 0x505748, ps: 0x8f7238 }[style];
+  const gsuit = { us: 0x6a6547, eu: 0x4e5440, ru: 0x484e42, ps: 0x8f7238 }[style];
+  const glove = { us: 0x7b6750, eu: 0x2a2928, ru: 0x2c2b29, ps: 0x7d6a3e }[style];
+  const shellColor = { us: 0x7a8187, eu: 0x4f5558, ru: 0xe6e6df, ps: 0xececea }[style];
   const nomex: FabricOptions = { weave: 0.0024, bump: 0.35, rough: 0.14, wear: 0.16 };
   const webbing: FabricOptions = { weave: 0.0036, bump: 0.55, rough: 0.1, wear: 0.1 };
   const leather: FabricOptions = { weave: 0, bump: 0.22, rough: 0.16, wear: 0.2 };
@@ -455,6 +456,15 @@ function hose(path: THREE.Curve<THREE.Vector3>, r: number, ribs: number, segs = 
 // build
 // ---------------------------------------------------------------------------
 
+/** the pressure suit's helmet: one round white shell, its whole face a visor in a dark frame, sitting on a metal ring */
+function pressureHelmet(add: (g: THREE.BufferGeometry, m: THREE.Material, parent?: THREE.Object3D) => THREE.Mesh, head: THREE.Object3D, hc: THREE.Vector3, K: Kit): void {
+  const P = Math.PI, ball = (r: number, p0: number, p1: number, t0: number, t1: number) => strip(new THREE.SphereGeometry(1, 40, 16, p0 * P, (p1 - p0) * P, t0 * P, (t1 - t0) * P).scale(0.146 * r, 0.156 * r, 0.16 * r).translate(hc.x, hc.y - 0.01, hc.z));
+  add(join([ball(1, 0, 2, 0, 0.3), ball(1, 1.9, 3.1, 0.3, 0.9), ball(1, 1.1, 1.9, 0.67, 0.9)]), K.shellPlain, head);
+  add(ball(0.985, 1.09, 1.91, 0.29, 0.69), K.visor, head);
+  add(join([ball(1.02, 1.09, 1.91, 0.28, 0.315), ball(1.02, 1.09, 1.91, 0.655, 0.69), ball(1.02, 1.085, 1.125, 0.28, 0.69), ball(1.02, 1.875, 1.915, 0.28, 0.69), ...[-1, 1].map((s) => strip(new THREE.CylinderGeometry(0.028, 0.032, 0.02, 20).rotateZ(P / 2).translate(hc.x + s * 0.146, hc.y - 0.01, hc.z - 0.01)))]), K.shellDark, head);
+  add(strip(new THREE.CylinderGeometry(0.112, 0.118, 0.036, 36).translate(hc.x, hc.y - 0.152, hc.z + 0.012)), K.fitting, head);
+}
+
 export interface PilotOptions {
   style: AircrewStyle;
   /** centre stick between the knees, or a side stick on the right console */
@@ -628,7 +638,7 @@ export function addPilot(v: AirframeVisual, eye: THREE.Vector3, recline: number,
   fits.push(strip(roundBox(0.045, 0.035, 0.03, 0.008).translate(-0.07, -0.42, -0.04)));
   add(join(fits), K.fitting);
   // patches: the name tag, the flag on the left shoulder, the squadron patch on the right
-  const flag = o.style === 'us'
+  const flag = o.style === 'us' || o.style === 'ps'
     ? [[0xb22234], [0xffffff], [0xb22234], [0xffffff], [0xb22234], [0xffffff], [0xb22234]]
     : o.style === 'eu' ? [[0x006aa7], [0xfecc02], [0x006aa7]] : [[0xffffff], [0x0039a6], [0xd52b1e]];
   const patches: THREE.BufferGeometry[] = [
@@ -700,6 +710,8 @@ export function addPilot(v: AirframeVisual, eye: THREE.Vector3, recline: number,
 
   // helmet: the shell (painted, with UVs for its markings), the lower half open at the face
   const hc = H(0, 0.015, 0.085);
+  if (o.style === 'ps') pressureHelmet(add, head, hc, K);
+  else {
   const crown = new THREE.SphereGeometry(1, 48, 24, 0, Math.PI * 2, 0, Math.PI * 0.53);
   crown.scale(0.128, 0.142, 0.15);
   crown.translate(hc.x, hc.y, hc.z);
@@ -800,6 +812,7 @@ export function addPilot(v: AirframeVisual, eye: THREE.Vector3, recline: number,
   visor.scale(0.14, 0.155, 0.162);
   visor.translate(hc.x, hc.y, hc.z);
   add(strip(visor), K.visor, head);
+  }
 
   // --- arms: the left on the throttle, the right on the stick; both posed every frame --------------
   const armParts = (upper: THREE.Object3D, fore: THREE.Object3D, L1: number, L2: number, watch: boolean) => {

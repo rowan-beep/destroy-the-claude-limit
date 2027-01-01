@@ -272,7 +272,8 @@ test('F-22A: from the seat the side walls stand inside the glass, with no bow ac
   // (the wall beside the pilot, under the 6 cm rail along the glass's foot)
   assert.ok(L.tubMax! < glassX(v.cockpitEye.z) - 0.02, 'the wall stands outside the glass');
   assert.equal(v.canopyBows.length, 0);
-  assert.ok(Object.entries(COCKPIT_LAYOUTS).every(([k, l]) => k === 'F22' || !l.oneGlass), 'another jet lost its bow');
+  // (the SR-71's hood frames its windows by itself)
+  assert.ok(Object.entries(COCKPIT_LAYOUTS).every(([k, l]) => k === 'F22' || k === 'SR71' || !l.oneGlass), 'another jet lost its bow');
 });
 
 test('F-22A: the duct bends twice, so no straight line leads from the mouth to the fan', async () => {

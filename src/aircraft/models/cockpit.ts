@@ -339,7 +339,7 @@ export class Cockpit {
       metal: this.mat(std(0x8c9298, 0.35, 0.8)),
       seat: this.mat(std(L.seat, 0.85, 0.1)),
       cushion: this.mat(std(0xffffff, 0.95, 0.0, tex(cushionTexture(0x39452f)))),
-      suit: this.mat(std(0x444c3b, 0.95, 0.0)),
+      suit: this.mat(std(this.layout.suit ?? 0x444c3b, 0.95, 0.0)),
       boot: this.mat(std(0x1a1a1a, 0.7, 0.05)),
       glove: this.mat(std(0x3a3226, 0.9, 0.0)),
       stripe: this.mat(std(0xffffff, 0.6, 0.1, stripes)),
@@ -1433,6 +1433,7 @@ export class Cockpit {
 
   private buildCanopyFrame(M: ReturnType<Cockpit['makeMaterials']>): void {
     const v = this.v;
+    for (const p of v.seatParts) this.addStatic(p.g.clone(), p.m);
     const can = v.canopySections;
     if (!can.length) return;
     const eye = this.eye;
@@ -1478,7 +1479,12 @@ export class Cockpit {
       this.root.add(back);
     }
     // faint inner canopy glass for glare and reflections
-    const shell = loft(can, 32, 6);
+    const shell = v.seatGlass?.clone() ?? loft(can, 32, 6);
+    if (v.seatGlass) {
+      const p = shell.getAttribute('position'), uv = new Float32Array(p.count * 2);
+      for (let i = 0; i < p.count; i++) { uv[i * 2] = p.getZ(i) / 3; uv[i * 2 + 1] = (p.getY(i) + Math.abs(p.getX(i))) / 1.5; }
+      shell.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    }
     if (this.layout.lightning) {
       // (without its underside, that would mirror the sun below the sills)
       const p = shell.getAttribute('position'), ix = shell.index!, keep: number[] = [];

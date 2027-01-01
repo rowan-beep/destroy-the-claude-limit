@@ -1276,7 +1276,7 @@ const SR71: AircraftSpec = {
   // chines, iron-ferrite paint and cusped edges: a small return for a 32 m jet
   rcs: 0.8,
   irSignature: 1.6,
-  gear: { nose: -10.5, main: 1.0, track: 2.55, height: 2.15 },
+  gear: { nose: -10.64, main: 0.92, track: 2.549, height: 1.93 },
   hitRadius: 9,
   paint: { top: '#17191c', bottom: '#1b1d20', accent: '#b8332a' },
 };

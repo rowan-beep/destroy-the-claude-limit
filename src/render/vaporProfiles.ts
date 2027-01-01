@@ -202,14 +202,14 @@ export const VAPOR_PROFILES: Record<AircraftType, VaporProfile> = {
   SR71: {
     g: [1.9, 4.2], aoa: 0.7, density: 0.6, veil: 0.4,
     sheet: null,
-    plumes: [{ path: [[5.9, 0.6, 0.25, 0.14], [6.4, 3.5, 0.55, 0.32], [6.8, 7, 0.7, 0.32], [7.0, 9.8, 0.6, 0.2]], onset: 0.3, tear: [0.1, 0.9] }],
+    plumes: [{ path: [[5.35, -1.1, 0.25, 0.14], [6.0, 1.9, 0.55, 0.32], [6.7, 5.3, 0.7, 0.32], [7.0, 8.2, 0.6, 0.2]], onset: 0.3, tear: [0.1, 0.9] }],
     vortices: [
-      { path: [[1.5, 0.08, -11], [1.85, 0.3, -5], [2.3, 0.6, 1], [2.6, 0.9, 9.4]], onset: 0.12, strength: 0.7, width: [0.17, 0.77], life: 2.08 },
-      { path: [[5.6, 0.1, -1.4], [6.2, 0.3, 3], [6.6, 0.5, 9]], onset: 0.2, strength: 0.6, width: [0.15, 0.66], life: 1.95 },
+      { path: [[1.6, 0.08, -12.6], [1.75, 0.3, -6.6], [2.2, 0.6, -0.6], [2.6, 0.9, 7.8]], onset: 0.12, strength: 0.7, width: [0.17, 0.77], life: 2.08 },
+      { path: [[5.3, 0.1, -1.5], [6.1, 0.3, 1.8], [6.7, 0.5, 7.4]], onset: 0.2, strength: 0.6, width: [0.15, 0.66], life: 1.95 },
     ],
     tip: { strength: 0.5, onset: 0.25, life: 3.2 },
     tail: NO_TAIL,
-    fin: [3.6, 5.4, -2], cone: { aft: 0.08, size: 0.85 },
+    fin: [3.6, 4.5, 3.9], cone: { aft: 0.08, size: 0.85 },
   },
   // tiny thick wings on a rocket: next to nothing
   X15: {

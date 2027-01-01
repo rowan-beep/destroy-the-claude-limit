@@ -1731,91 +1731,68 @@ function d30Shape(s: NozzleSpec, open: number, rim: (ang: number) => number): { 
 // ---------------------------------------------------------------------------
 
 /**
- * From the photos (an SR-71 dead astern at the Air Force Museum, a nacelle opened up to show the
- * ejector, its port engine exhaust): each black nacelle ends in a BIG round EJECTOR -- a ring of
- * thirty-odd narrow free-floating trailing-edge flaps, finely CORRUGATED lengthwise, of burnt
- * bronze-brown metal (not the black paint), closing a little toward a softly scalloped rim. Inside
- * is a big dark annulus, and deep in it the much smaller PRIMARY nozzle of the engine itself, its
- * afterburner liner showing as a target of tight concentric tan RINGS.
+ * From photographs of four SR-71As from behind (Udvar-Hazy, Evergreen, Duxford, the Air Force Museum): the black nacelle ends in the EJECTOR's twelve wide plates,
+ * hinged at their front and swinging freely in the air stream, each with a small catch at both corners of its edge. Inside they are laid with rows of small corrugated tiles
+ * of burnt metal, brown and blue. Then a bright hoop, the dark ring of openings through which outside air comes in, and deep inside the engine's own, much smaller
+ * nozzle, which opens with the burner; through that its pipe, hoop after hoop, down to the four pale rings of the flame holder and the turbine's cone.
  */
 export function nozzleSr71(p: NozzlePlace): BuiltNozzle {
-  const L = p.z1 - p.z0;
-  const mat = skin('SR71', { metal: 0.6, rough: 0.5, len: L, streak: 0.3, ribs: [4, 0.28] });
-  return morphing(p, (s) => j58Shape(s), mat);
+  const mat = skin('SR71', { metal: 0.3, rough: 0.6, len: p.z1 - p.z0, streak: 0.3 });
+  return morphing(p, (s, open) => j58Shape(s, open), mat, J58_RIM.map((r) => r / p.r1) as [number, number]);
 }
 
-function j58Shape(s: NozzleSpec): { outer: THREE.BufferGeometry; inner: THREE.BufferGeometry } {
-  const L = s.z1 - s.z0;
-  const N = 32, per = dense(6);
-  const out = new Shell(s.cx, s.cy, N * per);
-  const bronze: RGB = [0.24, 0.19, 0.14];
-  // where the black nacelle ends, a narrow dark band
-  flaps(out, s, {
-    n: N,
-    per,
-    u0: 0,
-    u1: 0.08,
-    rows: [0, 0.07, 0.076, 0.08],
-    r: (u) => s.r0 * (u >= 0.079 ? 0.985 : 1.002),
-    col: () => grey(0.03),
-  });
-  // the ejector flaps: narrow, corrugated, closing a little, their ends softly scalloped
-  const ex = flaps(out, s, {
-    n: N,
-    per,
-    u0: 0.084,
-    u1: 1,
-    rows: dense(8),
-    r: (u) => {
-      const t = (u - 0.084) / (1 - 0.084);
-      return lerp(s.r0 * 0.985, s.r1, t * 0.6 + t * t * 0.4);
-    },
-    flat: 0.5,
-    dr: (f) => (f < 0.04 ? -0.006 : 0.0025 * Math.sin(f * Math.PI * 6)),
-    dz: (f, u) => tipCut(0.03 * (1 - Math.sin(Math.PI * f)), 0.03, L, u),
-    col: (u, f, i) => {
-      const k = (0.85 + 0.3 * hash(i * 7 + 2)) * (f < 0.04 ? 0.4 : 1) * (1 - 0.25 * sst(0.75, 1, u));
-      return mul(mix(bronze, [0.2, 0.18, 0.17], hash(i + 50) * 0.5), k);
-    },
-  });
-  lipRoll(out, s, ex, [
-    [0.992, 0.004, grey(0.08)],
-    [0.978, -0.004, grey(0.05)],
-  ]);
-  // inside: the ejector's dark bore, the annulus, the primary nozzle's lip and its ringed liner
-  const inner: THREE.BufferGeometry[] = [];
-  const zB = s.z1 - 0.004;
-  const rB = s.r1 * 0.978;
-  const zP = s.z1 - 0.45;
-  const rP = s.r0 * 0.56;
-  const bore = lathe(
-    [
-      [rB, zB],
-      [lerp(rB, s.r0 * 0.93, 0.6), zB - 0.2],
-      [s.r0 * 0.93, zP - 0.02],
-    ],
-    48,
-    s.cx,
-    s.cy,
-  );
-  inner.push(solid(bore, grey(0.022), false));
-  // the annulus' floor (facing aft) between the bore and the primary nozzle
-  const ann = new THREE.RingGeometry(rP * 1.02, s.r0 * 0.935, 48, 1);
-  ann.translate(s.cx, s.cy, zP - 0.02);
-  inner.push(solid(ann, grey(0.012), false));
-  // the primary nozzle: a short tube standing out of it, its lip catching a little light
-  inner.push(solid(lathe([[rP * 1.02, zP - 0.03], [rP * 1.03, zP - 0.005], [rP * 1.0, zP], [rP * 0.97, zP - 0.01]], 48, s.cx, s.cy), [0.11, 0.09, 0.07], false));
-  // its liner: a target of tight concentric rings, tan going dark
-  const zF = s.floor ?? s.z0;
-  for (let k = 0; k < 9; k++) {
-    const z = lerp(zP - 0.02, zF + 0.03, k / 8);
-    const g = new THREE.TorusGeometry(rP * (0.965 - k * 0.005), 0.009, 4, 48);
-    g.translate(s.cx, s.cy, z);
-    const t = 1 - k / 9;
-    inner.push(solid(g, [0.3 * t + 0.04, 0.21 * t + 0.03, 0.13 * t + 0.02], false));
+/** the plates' edge: its radius pushed in by the air stream, and blown out; the engine's own nozzle shut and open. GUESS: how far either moves */
+const J58_RIM: P2 = [0.682, 0.735], J58_OWN: P2 = [0.43, 0.585];
+
+function j58Shape(s: NozzleSpec, open: number): { outer: THREE.BufferGeometry; inner: THREE.BufferGeometry } {
+  const L = s.z1 - s.z0, F = 12, per = dense(12), n = F * per, TURN = Math.PI / 2, out = new Shell(s.cx, s.cy, n);
+  // --- outside: flat plates, each lapping over the next, dark and a little brown
+  const plateR = (f: number, u: number) => lerp(s.r0, s.r1, u) * plate(f, F, 0.75 * sst(0, 0.12, u)) + (u > 0.03 && f < 0.5 / per ? -0.005 : 0);
+  const tone = (i: number, f: number, u: number): RGB => mul(mix([0.0135, 0.0128, 0.0123], [0.0185, 0.0165, 0.0152], hash(i * 5 + 3)), (f < 0.5 / per && u > 0.03 ? 0.4 : 1) * (0.92 + 0.16 * hash(i * 3 + 1)) * (1 + 0.25 * sst(0.9, 1, u)));
+  const ring = (u: number, dr: number, k: number) => { for (let i = 0; i < n; i++) { const q = Math.floor(i / per), f = (i % per) / per; out.at((i / n) * TAU + TURN, plateR(f, u) + dr, s.z0 + u * L, mul(tone(q, f, u), k), f, u * L); } };
+  for (const [u, dr, k] of [[0, 0, 0.9], [0.012, -0.001, 0.6], [0.016, -0.009, 0.25], [0.026, -0.009, 0.25], [0.03, 0, 1]]) ring(u, dr, k);
+  for (const u of [0.06, 0.12, 0.25, 0.4, 0.55, 0.7, 0.85, 0.95, 0.992]) ring(u, 0, 1);
+  ring(1, -0.004, 1.5); ring(1.001, -0.016, 1.2); ring(0.994, -0.022, 0.6);
+  const on: THREE.BufferGeometry[] = [], inn: THREE.BufferGeometry[] = [], tilt = Math.atan2(s.r0 - s.r1, L);
+  for (let i = 0; i < F; i++) {
+    const a = (i / F) * TAU + TURN, flat = Math.cos(Math.PI / F);
+    // the catches at the plates' corners, standing out behind the edge; the hinges along the front, two to a plate; a low rib down the middle of each
+    for (const e of [-0.022, 0.022]) on.push(boxAt(s, a + e, s.r1 - 0.012, s.z1 + 0.004, 0.009, 0.02, 0.05, grey(0.2)));
+    for (const e of [0.25, 0.75]) on.push(boxAt(s, a + (e / F) * TAU, lerp(s.r0, s.r1, 0.03) * 0.983, s.z0 + 0.03 * L, 0.07, 0.012, 0.05, grey(0.02), true, tilt));
+    on.push(boxAt(s, a + (0.5 / F) * TAU, lerp(s.r0, s.r1, 0.52) * lerp(1, flat, 0.75) - 0.003, s.z0 + 0.52 * L, 0.012, 0.006, 0.84 * L, [0.0175, 0.0162, 0.0152], true, tilt));
   }
-  inner.push(...burnerCan({ ...s, r0: rP / 0.84 }, rP * 0.97, zP - 0.01, { spokes: 8, spokeCol: 0.03, spokeR: 0.8, rings: [0.45], ringCol: 0.035, cone: 0.03 }));
-  return { outer: out.geometry(), inner: merge(inner) };
+  // --- inside the plates: six rows of tiles, four across, each row lying a little over the one in front of it; their ends are wavy
+  const R = 6, D = 0.95, wall = new Shell(s.cx, s.cy, n, false), HOOP = 0.712, tile = (d: number) => lerp(s.r1 - 0.024, HOOP + 0.006, d / D);
+  const face = (k: number, d: number, dr: number, sh: number, wavy: number) => {
+    for (let i = 0; i < n; i++) {
+      const q = Math.floor(i / per), f = (i % per) / per, c = (f * 4) % 1, seam = f < 0.5 / per, edge = c < 0.3, h = hash(q * 31 + k * 7 + Math.floor(f * 4));
+      const metal = mix([0.066, 0.049, 0.04], [0.049, 0.051, 0.057], sst(0.35, 0.75, 0.6 * hash(q * 13 + 5) + 0.4 * h)), lit = seam ? 2.1 : edge ? 1.3 : 0.8 + 0.35 * h;
+      wall.at((i / n) * TAU + TURN, tile(d) * plate(f, F, 0.6) - dr - (seam ? 0.006 : edge ? 0.005 : 0), s.z1 - d - wavy * Math.abs(Math.sin(f * 4 * Math.PI)), mul(metal, lit * sh));
+    }
+  };
+  for (let k = 0; k < R; k++) { const a = 0.004 + (k / R) * D, b = 0.004 + ((k + 1) / R) * D, w = k ? 0.014 : 0; face(k, a, 0, 0.45, w); face(k, a + 0.004, 0.007, 1.5, w); face(k, lerp(a, b, 0.5), 0.004, 1, 0.007); face(k, b - 0.001, 0, 0.8, k < R - 1 ? 0.014 : 0); }
+  // the bright hoop, the dark ring behind it, the openings with the beams across, the floor in which the engine's nozzle sits
+  const round = (r: number, d: number, c: RGB) => { for (let i = 0; i < n; i++) wall.at((i / n) * TAU + TURN, r, s.z1 - d, c); };
+  for (const [r, d, k] of [[HOOP, 0.965, 0.2], [HOOP - 0.014, 0.97, 0.3], [HOOP - 0.018, 0.985, 0.24], [HOOP - 0.014, 1, 0.1], [HOOP - 0.008, 1.02, 0.03], [HOOP - 0.004, 1.2, 0.022], [HOOP + 0.09, 1.21, 0.012], [HOOP + 0.1, 1.62, 0.007], [0.66, 1.64, 0.02], [0.64, 1.5, 0.05], [0.62, 1.492, 0.07]]) round(r, d, [k, k * 0.95, k * 0.88]);
+  inn.push(wall.geometry());
+  for (let i = 0; i < F; i++) { const a = ((i + 0.5) / F) * TAU; inn.push(boxAt(s, a, HOOP - 0.03, s.z1 - 1.41, 0.05, 0.1, 0.44, grey(0.05), false), boxAt(s, a, HOOP - 0.036, s.z1 - 1.41, 0.07, 0.008, 0.44, grey(0.085), false)); }
+  // --- the engine's own nozzle: a ring of leaves, blue and straw from the heat; its edge moves with the burner
+  const own = lerp(J58_OWN[0], J58_OWN[1], open), ze = s.z1 - lerp(1.44, 1.5, open), zh = s.z1 - 1.92, rh = 0.605, NF = 24, pf = dense(4), m = NF * pf, leaf = new Shell(s.cx, s.cy, m, false);
+  const leaves = (r: number, z: number, k: number) => { for (let i = 0; i < m; i++) { const q = Math.floor(i / pf), e = i % pf === 0; leaf.at((i / m) * TAU, r * (e ? 0.992 : 1), z, mul(mix([0.1, 0.075, 0.045], [0.05, 0.06, 0.08], hash(q * 7 + 2)), k * (e ? 0.45 : 0.85 + 0.3 * hash(q)))); } };
+  leaves(0.655, s.z1 - 1.55, 0.3); leaves(lerp(0.65, own, 0.5) + 0.01, lerp(s.z1 - 1.55, ze, 0.6), 0.9); leaves(own + 0.016, ze - 0.008, 1.3); leaves(own + 0.006, ze, 1.9); leaves(own, ze - 0.006, 1.2); leaves(lerp(own, rh, 0.5), lerp(ze, zh, 0.5), 0.5); leaves(rh, zh, 0.25);
+  inn.push(leaf.geometry());
+  // its pipe: hoop after hoop
+  const H = 11, zf = s.z1 - 2.62, pipe: P2[] = [[rh, zh]];
+  for (let k = 0; k < H; k++) { const a = lerp(zh, zf - 0.1, k / H), b = lerp(zh, zf - 0.1, (k + 1) / H); pipe.push([rh - 0.016, lerp(a, b, 0.35)], [rh - 0.016, lerp(a, b, 0.6)], [rh - 0.002, lerp(a, b, 0.98)]); }
+  inn.push(solid(lathe(pipe, dense(48), s.cx, s.cy), [0.033, 0.03, 0.027], false));
+  for (let k = 0; k < H; k++) inn.push(solid(new THREE.TorusGeometry(rh - 0.018, 0.0045, 4, dense(48)).translate(s.cx, s.cy, lerp(zh, zf - 0.1, (k + 0.48) / H)), [0.034, 0.031, 0.028], false));
+  // the flame holder: four rings, pale from the heat, on thin bars; the turbine's cone behind them, and the dark
+  for (const r of [0.552, 0.456, 0.373, 0.287]) inn.push(solid(new THREE.TorusGeometry(r, 0.018, 7, dense(48)).translate(s.cx, s.cy, zf), [0.3, 0.27, 0.235], false));
+  for (let i = 0; i < 24; i++) inn.push(boxAt(s, ((i + 0.5) / 24) * TAU, i % 2 ? 0.46 : 0.29, zf - 0.02, 0.012, i % 2 ? 0.1 : 0.17, 0.03, grey(0.07), false));
+  inn.push(solid(lathe([[0.002, zf + 0.06], [0.06, zf + 0.045], [0.15, zf - 0.03], [0.225, zf - 0.13], [0.25, zf - 0.2]], dense(32), s.cx, s.cy), [0.05, 0.046, 0.042], false));
+  const back = new THREE.CircleGeometry(rh + 0.01, 48).translate(s.cx, s.cy, zf - 0.1);
+  inn.push(solid(back, grey(0.008), false));
+  return { outer: merge([out.geometry(), ...on]), inner: merge(inn) };
 }
 
 // ---------------------------------------------------------------------------
