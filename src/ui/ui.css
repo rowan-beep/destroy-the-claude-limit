@@ -763,10 +763,10 @@ body.touch-mode .weapon-bar { bottom: auto; top: calc(96px + env(safe-area-inset
 .mm-pill:hover { border-color: rgba(255, 170, 60, 0.5); }
 .mm-pill.on { background: var(--mm-acc); border-color: var(--mm-acc); color: #1a0e03; }
 .mm-range { width: 100%; accent-color: var(--mm-acc); }
-.mm-times { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.mm-times { display: grid; grid-template-columns: 1fr 1.2fr 1fr 1.42fr 1fr 1fr; gap: 5px; }
 .mm-time { display: flex; flex-direction: column; gap: 5px; padding: 0 0 6px; background: rgba(255, 255, 255, 0.03); border: 1px solid var(--mm-line); border-radius: 6px; overflow: hidden; cursor: pointer; color: var(--mm-ink); }
 .mm-time-sw { height: 30px; display: block; }
-.mm-time-l { font-size: 8.5px; font-weight: 700; letter-spacing: 0.04em; white-space: nowrap; }
+.mm-time-l { font-size: 8.5px; font-weight: 700; letter-spacing: 0.02em; white-space: nowrap; }
 .mm-time.on { border-color: var(--mm-acc); box-shadow: 0 0 0 1px var(--mm-acc); }
 .mm-cm-k { font-size: 18px; font-weight: 800; letter-spacing: 0.16em; color: var(--mm-acc2); margin: 2px 0 2px; }
 .mm-cms { display: flex; flex-direction: column; gap: 5px; margin: 10px 0 4px; }

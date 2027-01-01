@@ -5,10 +5,9 @@
 
 import * as THREE from 'three';
 import { SHADOW_ONLY } from '../../render/layers';
-import { NIGHT, keepLightsVisible } from '../../render/night';
+import { isNight, lampPoints } from '../../render/night';
 import { BEAM_DOWN } from '../../render/landingLights';
 import { darkness } from '../../render/fireLights';
-import { getSoftDotTexture } from '../../render/textures';
 import type { Aircraft } from '../aircraft';
 import type { WeaponBay, StoreType } from '../specs';
 import { GUN_DOOR_CLOSE_S } from '../specs';
@@ -189,31 +188,37 @@ export interface Nozzle {
 
 const GLOW_VERT = /* glsl */ `
 varying vec2 vUv;
+varying float vIn;
 #include <common>
 #include <logdepthbuf_pars_vertex>
 void main() {
   vUv = uv;
   vec4 mvPosition = modelViewMatrix * vec4( position, 1.0 );
+  vIn = dot( normalize( normalMatrix * normal ), normalize( - mvPosition.xyz ) );
   gl_Position = projectionMatrix * mvPosition;
   #include <logdepthbuf_vertex>
 }
 `;
 
-// Nozzle exit glow for distant jets (the lit burner can is a detail part,
-// hidden far away): white-hot centre, glowing rim.
+// The nozzle's inside for distant jets (the burner can is a detail part, hidden far away). In the burner: white-hot
+// centre, glowing rim. Without it, in the dark: the dull orange ring of the turbine round its dark cone, which
+// stands deep in the pipe, so it is lost from sight as soon as you no longer look up the pipe.
 const GLOW_FRAG = /* glsl */ `
 uniform float intensity;
+uniform float ember;
 uniform vec3 cHot;
 uniform vec3 cMid;
 varying vec2 vUv;
+varying float vIn;
 #include <common>
 #include <logdepthbuf_pars_fragment>
 void main() {
   #include <logdepthbuf_fragment>
   float r = length( vUv - 0.5 ) * 2.0;
   vec3 col = mix( cHot * 2.0, cMid, smoothstep( 0.0, 0.85, r ) );
-  float a = ( 1.0 - smoothstep( 0.3, 1.0, r ) ) * intensity;
-  gl_FragColor = vec4( col * a, 1.0 );
+  float a = ( 1.0 - smoothstep( 0.3, 1.0, r ) ) * intensity * smoothstep( 0.0, 0.3, vIn );
+  float ring = ( 0.15 + 0.85 * smoothstep( 0.12, 0.35, r ) ) * ( 1.0 - smoothstep( 0.55, 0.95, r ) );
+  gl_FragColor = vec4( col * a + vec3( 0.9, 0.24, 0.04 ) * ring * ember * smoothstep( 0.55, 0.95, vIn ), 1.0 );
 }
 `;
 
@@ -284,7 +289,7 @@ export class AirframeVisual {
   readonly stationMeshes = new Map<number, THREE.Object3D>();
   /** stores with a detailed near model and a light far one (the missiles), swapped with the jet's LOD */
   private storeLods: { mesh: THREE.Mesh; hi: THREE.BufferGeometry; lo: THREE.BufferGeometry }[] = [];
-  private flames: { layers: { mesh: THREE.Mesh; mat: THREE.ShaderMaterial }[]; glow: THREE.Mesh; aspect: number; len: number; ab: number; dry: number; heat: number; kick: number; /** how hot the metal inside is, 0..1 */ hot: number }[] = [];
+  private flames: { layers: { mesh: THREE.Mesh; mat: THREE.ShaderMaterial }[]; glow: THREE.Mesh; aspect: number; len: number; ab: number; dry: number; heat: number; kick: number; /** how hot the metal inside is, 0..1 */ hot: number; /** how much of its own glow shows in the dark */ ember: number }[] = [];
   /** how sharply its flames curve just now, right and up (1/m) */
   private curve = new THREE.Vector2();
   /** this jet's own lit nozzle-interior materials, and the engine each one belongs to */
@@ -509,18 +514,17 @@ export class AirframeVisual {
         new THREE.ShaderMaterial({
           vertexShader: GLOW_VERT,
           fragmentShader: GLOW_FRAG,
-          uniforms: { intensity: { value: 0 }, cHot: col(look.fire), cMid: col(look.pipe) },
+          uniforms: { intensity: { value: 0 }, ember: { value: 0 }, cHot: col(look.fire), cMid: col(look.pipe) },
           transparent: true,
           depthWrite: false,
           blending: THREE.AdditiveBlending,
-          side: THREE.DoubleSide,
         }),
       );
       glow.position.copy(n.pos).add(new THREE.Vector3(0, 0, -0.3));
       if (n.aspect) glow.scale.set(n.aspect, 1 / n.aspect, 1);
       glow.renderOrder = 19;
       parent.add(glow);
-      this.flames.push({ layers, glow, aspect: n.aspect ?? 1, len: look.len, ab: 0, dry: 0, heat: 0, kick: 0, hot: 0 });
+      this.flames.push({ layers, glow, aspect: n.aspect ?? 1, len: look.len, ab: 0, dry: 0, heat: 0, kick: 0, hot: 0, ember: 0 });
     }
   }
 
@@ -1055,7 +1059,7 @@ export class AirframeVisual {
       });
       const glow = M(f.glow);
       glow.material = (f.glow.material as THREE.Material).clone();
-      return { layers, glow, aspect: f.aspect, len: f.len, ab: 0, dry: 0, heat: 0, kick: 0, hot: 0 };
+      return { layers, glow, aspect: f.aspect, len: f.len, ab: 0, dry: 0, heat: 0, kick: 0, hot: 0, ember: 0 };
     });
     // this jet's own lit nozzle interiors: one material per engine, so each
     // can follows its own burner and knows where its axis is
@@ -1432,10 +1436,13 @@ export class AirframeVisual {
         ab: abI, kick: f.kick, radius: this.nozzles[i].radius * this.nozzleExit(i), aspect: f.aspect,
         thin, rocket: !!this.ac.spec.rocket, time: this.t + i * 1.7, dark, near: this.detailOn, curveX: this.curve.x, curveY: this.curve.y,
       });
-      // distant jets: the lit burner can is hidden with the other small parts
-      // on a pitch black night the hot nozzle glows at any power (all you can see of a jet)
-      const nightGlow = NIGHT.dark ? eng * (0.35 + 0.65 * dry) : 0;
-      (f.glow.material as THREE.ShaderMaterial).uniforms.intensity.value = Math.max(nightGlow, this.detailOn ? 0 : clamp(abI * 1.4 + dry * 0.1, 0, 1.6));
+      // on a pitch black night the hot engine glows at any power. Near by the nozzle's own inside shows it
+      // (burnerMaterial); distant jets, whose burner cans are hidden with the other small parts, have a disc for it
+      f.ember = (this.ac.spec.rocket ? 0 : eng) * (0.22 + 0.78 * dry ** 1.5) * dark ** 6;
+      const gu = (f.glow.material as THREE.ShaderMaterial).uniforms;
+      gu.intensity.value = this.detailOn ? 0 : clamp(abI * 1.4 + dry * 0.1, 0, 1.6);
+      gu.ember.value = this.detailOn ? 0 : f.ember;
+      f.glow.visible = gu.intensity.value + gu.ember.value > 0.001;
     }
     for (const bm of this.burners) {
       const f = this.flames[this.burnerOf.get(bm) ?? 0];
@@ -1443,6 +1450,7 @@ export class AirframeVisual {
       bu.burn.value = f ? f.ab + 0.35 * f.kick : burnSum / Math.max(1, this.flames.length);
       bu.heat.value = f ? f.hot : bu.burn.value;
       bu.dry.value = f ? f.dry : drySum / Math.max(1, this.flames.length);
+      bu.night.value = f ? f.ember : 0;
       bu.burnTime.value = this.t;
     }
 
@@ -1453,9 +1461,9 @@ export class AirframeVisual {
       if (l.kind === 'strobe') l.mesh.visible = strobeOn && alive;
       else l.mesh.visible = alive;
     }
-    if (NIGHT.dark && !this.navGlow && this.navLights.length) this.buildNavGlow();
+    if (isNight() && !this.navGlow && this.navLights.length) this.buildNavGlow();
     if (this.navGlow) {
-      const show = NIGHT.dark && alive && !this.insideView;
+      const show = isNight() && alive && !this.insideView;
       this.navGlow.visible = show;
       this.strobeGlow!.visible = show && strobeOn;
     }
@@ -1466,7 +1474,7 @@ export class AirframeVisual {
     this.root.updateMatrixWorld(true);
     const inv = this.root.matrixWorld.clone().invert();
     const v = new THREE.Vector3();
-    const mk = (kinds: string[], size: number): THREE.Points => {
+    const mk = (kinds: string[], minPx: number): THREE.Points => {
       const pos: number[] = [];
       const col: number[] = [];
       for (const l of this.navLights) {
@@ -1479,20 +1487,15 @@ export class AirframeVisual {
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
       g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-      const pts = new THREE.Points(
-        g,
-        keepLightsVisible(
-          new THREE.PointsMaterial({ size, sizeAttenuation: true, vertexColors: true, map: getSoftDotTexture(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }),
-        ),
-      );
+      const pts = new THREE.Points(g, lampPoints({ lens: 0.05, minPx }));
       pts.frustumCulled = false;
       pts.visible = false;
       this.root.add(pts);
       return pts;
     };
-    // (small: a lamp is a bright point. What it lights up shows round it: see lamps)
-    this.navGlow = mk(['red', 'green', 'formation'], 0.3);
-    this.strobeGlow = mk(['strobe'], 0.45);
+    // (points for the eye far off only. Near by there is the lamp's own glass, and what it lights up round it: see lamps)
+    this.navGlow = mk(['red', 'green', 'formation'], 0.8);
+    this.strobeGlow = mk(['strobe'], 1.3);
   }
 
   /** Parts seen only while something is open (the speedbrake's strut and well, the hook's bay). */

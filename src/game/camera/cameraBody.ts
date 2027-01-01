@@ -136,8 +136,8 @@ export function evOf(n: number, t: number, iso: number): number {
  * is between you and the sun). `backlit` is 0..1.
  */
 export function sceneLight(tod: TimeOfDay, gloom: number, viewPitch: number, sunAngle: number, dark: boolean): { sky: number; subject: number; ref: number; backlit: number } {
-  const base: Record<TimeOfDay, number> = { dawn: 11.5, morning: 14, noon: 15, afternoon: 14.5, dusk: 11.5 };
-  let ref = base[tod] - gloom * 3;
+  const base: Record<TimeOfDay, number> = { dawn: 11.5, morning: 14, noon: 15, afternoon: 14.5, dusk: 11.5, night: 4 };
+  let ref = base[tod] - gloom * (tod === 'night' ? 1 : 3);
   if (dark) ref = 3;
   const backlit = Math.pow(Math.max(0, Math.cos(sunAngle)), 8);
   const sky = ref + 0.3 - 0.4 * Math.max(0, Math.sin(viewPitch)) + 2.4 * backlit;
@@ -216,7 +216,7 @@ export function solveExposure(s: CameraSettings, light: { sky: number; subject: 
 
 /** the colour temperature of the light (K) */
 export function sceneKelvin(tod: TimeOfDay, gloom: number): number {
-  const k: Record<TimeOfDay, number> = { dawn: 3600, morning: 4900, noon: 5600, afternoon: 5200, dusk: 3400 };
+  const k: Record<TimeOfDay, number> = { dawn: 3600, morning: 4900, noon: 5600, afternoon: 5200, dusk: 3400, night: 4300 };
   return k[tod] + gloom * 1200;
 }
 

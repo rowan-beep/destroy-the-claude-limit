@@ -4,12 +4,12 @@
 // Static structures only -- there are no ground vehicles in this theater.
 
 import * as THREE from 'three';
-import { keepLightsVisible } from '../render/night';
-import { bakeLamps, FIELD_LAMPS, lampStrength, litByLamps, type GroundLamp } from '../render/lampLight';
+import { lampPoints } from '../render/night';
+import { bakeLamps, FIELD_LAMPS, lampFixtures, lampStrength, litByLamps, type GroundLamp } from '../render/lampLight';
 import { darkness } from '../render/fireLights';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { AIRFIELDS, AirfieldDef, activeMap } from './islands';
-import { makePavementTexture, makeTextTexture, getSoftDotTexture } from '../render/textures';
+import { makePavementTexture, makeTextTexture } from '../render/textures';
 
 import { RUNWAY_Y } from './airfieldMeshes.consts';
 export { RUNWAY_Y };
@@ -359,10 +359,14 @@ export class AirfieldView {
 
     // rotating beacon on the tower
     this.beacon = new THREE.Mesh(
-      new THREE.SphereGeometry(0.8, 8, 6),
+      new THREE.SphereGeometry(0.22, 10, 8),
       new THREE.MeshBasicMaterial({ color: f.team === 'blue' ? 0x66aaff : 0xff5544 }),
     );
     this.beacon.position.set(540, 37, 760);
+    const bc = new THREE.BufferGeometry();
+    bc.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0], 3));
+    bc.setAttribute('color', new THREE.Float32BufferAttribute(f.team === 'blue' ? [0.4, 0.66, 1] : [1, 0.33, 0.26], 3));
+    this.beacon.add(new THREE.Points(bc, lampPoints({ lens: 0.4, minPx: 1.5, reach: 6 })));
     g.add(this.beacon);
 
     // --- lighting ---------------------------------------------------------
@@ -394,21 +398,12 @@ export class AirfieldView {
     lg.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
     this.lights = new THREE.Points(
       lg,
-      keepLightsVisible(
-        new THREE.PointsMaterial({
-          size: 2.2,
-          sizeAttenuation: true,
-          vertexColors: true,
-          map: getSoftDotTexture(),
-          transparent: true,
-          depthWrite: false,
-          blending: THREE.AdditiveBlending,
-          opacity: 0.9,
-          toneMapped: false,
-        }),
-      ),
+      lampPoints({ lens: 0.3, reach: 2.2 }),
     );
     g.add(this.lights);
+    // the lamps themselves: a stake with a small glass dome on it
+    const fix = lampFixtures(pts, cols, RUNWAY_Y - 0.2);
+    g.add(new THREE.Mesh(fix.stakes, m.struct), new THREE.Mesh(fix.domes, new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false })));
 
     // PAPI: 4 boxes left of the near threshold, 300 m in
     for (let i = 0; i < 4; i++) {

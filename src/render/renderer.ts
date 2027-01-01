@@ -561,7 +561,9 @@ export class GameRenderer {
     const nu = this.nightPass.uniforms;
     this.nightPass.enabled = NIGHT.dark || NIGHT.nvg;
     updateLights();
-    nu.dark.value = NIGHT.dark ? 1 : 0;
+    this.finalPass.uniforms.moonlit.value = NIGHT.moon && !NIGHT.dark && !NIGHT.nvg ? 1 : 0;
+    // (goggles in moonlight need half the gain they need without)
+    nu.dark.value = NIGHT.dark ? 1 : NIGHT.moon && NIGHT.nvg ? 0.35 : 0;
     nu.nvg.value = NIGHT.nvg ? 1 : 0;
     nu.tube.value = NIGHT.tube ? 1 : 0;
     nu.time.value = performance.now() / 1000;

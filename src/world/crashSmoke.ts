@@ -67,7 +67,7 @@ export class CrashFires {
   update(dt: number, cam: THREE.Vector3): void {
     dt = Math.min(dt, 0.1);
     this.time += dt;
-    const night = NIGHT.dark ? 0.1 : 1;
+    const night = NIGHT.dark ? 0.1 : NIGHT.moon ? 0.35 : 1;
     for (const e of this.emitters) {
       const dx = e.x - cam.x, dy = e.y - cam.y, dz = e.z - cam.z;
       const d2 = dx * dx + dy * dy + dz * dz;

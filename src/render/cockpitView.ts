@@ -9,7 +9,7 @@ import type { Cockpit } from '../aircraft/models/cockpit';
 import type { Aircraft } from '../aircraft/aircraft';
 import { loadSettings } from '../core/settings';
 import { cockpitFire, FIRE_DECAY } from './fireLights';
-import { NIGHT } from './night';
+import { isNight, NIGHT } from './night';
 import { DasMirror, dasMask } from './dasView';
 import { REVERSED_Z } from './renderer';
 
@@ -47,6 +47,9 @@ function sunGlare(): THREE.Mesh {
 }
 
 const _up = new THREE.Vector3();
+
+/** how bright the panel's own soft light is at night. GUESS: by eye, so the switches can be read and the stars still seen */
+const NIGHT_PANEL = 1;
 
 export class CockpitView {
   readonly scene = new THREE.Scene();
@@ -169,13 +172,20 @@ export class CockpitView {
     this.scene.environment = worldScene.environment;
     this.scene.environmentIntensity = worldScene.environmentIntensity * 1.05;
     // low sun: the panel floodlights come on
-    const dark = NIGHT.dark ? 1 : Math.min(1, Math.max(0, (0.22 - env.sunDir.y) / 0.3));
-    this.flood.intensity = dark * 0.5;
+    const dark = Math.min(1, Math.max(0, (0.22 - env.sunDir.y) / 0.3));
+    this.flood.intensity = isNight() ? 0 : dark * 0.5;
+    // at night the panel's light is soft and comes from all round: one lamp by the glare shield lit the canopy bow,
+    // and hung as a glow in the glass before the stars
+    if (isNight()) {
+      this.hemi.intensity = Math.max(this.hemi.intensity, NIGHT_PANEL);
+      this.hemi.color.setRGB(0.82, 0.84, 0.9);
+      this.hemi.groundColor.setRGB(0.4, 0.38, 0.36);
+    }
     cockpitFire(worldScene, ac.fm.pos, _up.set(0, 1, 0).applyQuaternion(ac.fm.quat), this.fire);
     this.fire.position.sub(mainCam.position);
     // sun glare, blocked by the frames (and fading out below the horizon / behind terrain)
     const up = Math.min(1, Math.max(0, (env.sunDir.y + 0.02) / 0.08));
-    const target = up * this.sunVisible;
+    const target = NIGHT.moon ? 0 : up * this.sunVisible;
     this.glareAmt += (target - this.glareAmt) * 0.15;
     const g = this.glare;
     g.visible = this.glareAmt > 0.01;

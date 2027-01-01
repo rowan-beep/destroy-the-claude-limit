@@ -66,6 +66,8 @@ export function burnerMaterial(look: PlumeLook = PLUMES.f110): THREE.MeshStandar
     burn: { value: 0 },
     heat: { value: 0 },
     dry: { value: 0 },
+    /** how much of the hot engine's own glow an eye used to the dark sees, 0 by day */
+    night: { value: 0 },
     burnTime: { value: 0 },
     /** the exit, and the end of the tube */
     zExit: { value: 0 },
@@ -92,6 +94,7 @@ export function burnerMaterial(look: PlumeLook = PLUMES.f110): THREE.MeshStandar
 uniform float burn;
 uniform float heat;
 uniform float dry;
+uniform float night;
 uniform float burnTime;
 uniform float zExit;
 uniform float zDeep;
@@ -127,6 +130,21 @@ float bvn( vec3 p ) {
     // (at military power only a faint glow deep in the can: in daylight photos the inside of a
     // nozzle reads dark, the flame holders grey against the black can)
     totalEmissiveRadiance += mix( cLip, cPipe, h ) * dry * ( 0.0003 + 0.003 * h * h );
+    if ( night > 0.002 ) {
+      // in the dark: no light of a flame, but hot metal. At the far end of the pipe the turbine's vanes glow a dull
+      // orange round its dark cone, the flame holders stand black before them, and the pipe takes a little of it
+      vec2 g = ( vBurnP.xy - axisR.xy ) * vec2( 1.0 / flatK, flatK ) / axisR.z;
+      float gr = length( g ) / fireR, end = smoothstep( 0.62, 1.0, h );
+      float turn = atan( g.y, g.x ) * 30.0;
+      float vane = 1.0 - 0.45 * ( 0.5 + 0.5 * cos( turn ) ) * ( 1.0 - smoothstep( 0.6, 2.5, length( vec2( dFdx( g.x ), dFdy( g.y ) ) ) * 30.0 / max( gr, 0.1 ) ) );
+      float core = smoothstep( 0.1, 0.3, gr );
+      float dim = 0.0;
+      #ifdef USE_COLOR
+        dim = step( 0.035, vColor.r ) * smoothstep( 0.55, 0.75, h );
+      #endif
+      vec3 ember = mix( vec3( 1.0, 0.1, 0.008 ), vec3( 1.0, 0.23, 0.032 ), end * night );
+      totalEmissiveRadiance += ember * night * ( 0.1 * h * h * h * h + 0.27 * end * ( 0.06 + 0.94 * core ) * ( 1.2 - 0.75 * min( gr, 1.0 ) ) * vane ) * ( 1.0 - 0.75 * dim );
+    }
     if ( burn + heat > 0.002 ) {
       float b = clamp( burn, 0.0, 1.3 ), b1 = min( b, 1.0 );
       vec2 sq = vec2( 1.0 / flatK, flatK ) / axisR.z;
@@ -178,7 +196,7 @@ float bvn( vec3 p ) {
       )
       .replace('#include <opaque_fragment>', 'outgoingLight = outgoingLight * fireT + fireE;\n#include <opaque_fragment>');
   };
-  m.customProgramCacheKey = () => 'nozzle-burner-v8';
+  m.customProgramCacheKey = () => 'nozzle-burner-v9';
   return m;
 }
 

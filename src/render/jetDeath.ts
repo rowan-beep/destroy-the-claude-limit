@@ -162,7 +162,7 @@ export class JetDeathFx {
   private shock(p: THREE.Vector3, r1: number, life: number, flat: boolean, a0: number): void {
     if (this.shells.length > 8) return;
     // (nothing lights it on a black night)
-    if (!flat) a0 *= NIGHT.dark ? 0.05 : 1;
+    if (!flat) a0 *= NIGHT.dark ? 0.05 : NIGHT.moon ? 0.15 : 1;
     const mat = shellMaterial(flat, a0);
     const mesh = new THREE.Mesh(flat ? this.ring : this.sphere, mat);
     mesh.position.copy(p);

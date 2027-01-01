@@ -6,39 +6,68 @@
 // round view of the goggle tube, outside the jet it fills the screen.
 
 import * as THREE from 'three';
+import { getSoftDotTexture } from './textures';
 
 export const NIGHT = {
   /** the PITCH BLACK weather option */
   dark: false,
+  /** the time of day is night: a moon and stars (PITCH BLACK over it puts them out) */
+  moon: false,
   /** night-vision goggles on */
   nvg: false,
   /** looking through the goggles from the cockpit (the round tube view) */
   tube: false,
 };
 
-/** Shared by every light-point material: the smallest a light may shrink to on screen (px). */
-export const LIGHT_MIN_PX = { value: 1.2 };
+/** is it dark enough that lamps are what you see of things: night, or PITCH BLACK */
+export const isNight = (): boolean => NIGHT.dark || NIGHT.moon;
+
+/** Shared by every light-point material: how big a lamp far away is on a screen 1080 lines high (px), and whether it pales with distance. */
+export const LIGHT_MIN_PX = { value: 2.4 };
+const LIGHT_PALE = { value: 1 };
 const LIGHT_MATS = new Set<THREE.PointsMaterial>();
 
 /** Per frame: in a pitch-black night the lights are what the eye adapts to, so they burn brighter. */
 export function updateLights(): void {
-  LIGHT_MIN_PX.value = NIGHT.dark ? 3 : 0;
-  const k = NIGHT.dark ? 3 : 1;
+  LIGHT_MIN_PX.value = NIGHT.dark ? 3.4 : NIGHT.moon ? 3 : 2.4;
+  LIGHT_PALE.value = isNight() ? 0 : 1;
+  const k = NIGHT.dark ? 3 : NIGHT.moon ? 1.6 : 1;
   for (const m of LIGHT_MATS) m.color.setScalar(k);
 }
 
 /**
- * Runway, deck and ship lights are points sized in metres, so far off they shrink below
- * a pixel and vanish; real lights stay a bright dot however far away they are. This
- * keeps them at least LIGHT_MIN_PX across (larger in a pitch-black night).
+ * Lamps of runways, decks and jets, as the eye has them from far off: each a hard little point, however far away.
+ * A point never grows into a ball of light: as soon as the lamp itself is big enough to be seen it fades out, and
+ * what is left is the lamp (its glass) and the light it throws on what is round it.
+ *  lens: how wide the lamp's glass is (m). minPx: how big the point is, over LIGHT_MIN_PX.
+ *  reach: by day and at dusk a lamp pales where a disc this wide (m) would be smaller than its point (0: never).
  */
-export function keepLightsVisible(mat: THREE.PointsMaterial): THREE.PointsMaterial {
+export function lampPoints(o: { lens: number; minPx?: number; reach?: number }): THREE.PointsMaterial {
+  const mat = new THREE.PointsMaterial({
+    size: o.lens, sizeAttenuation: true, vertexColors: true, map: getSoftDotTexture(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
+  });
   LIGHT_MATS.add(mat);
+  const px = { value: o.minPx ?? 1 }, reach = { value: o.reach ?? 0 };
   mat.onBeforeCompile = (sh) => {
-    sh.uniforms.lightMinPx = LIGHT_MIN_PX;
-    sh.vertexShader = 'uniform float lightMinPx;\n' + sh.vertexShader.replace('#include <fog_vertex>', 'gl_PointSize = max( gl_PointSize, lightMinPx );\n#include <fog_vertex>');
+    Object.assign(sh.uniforms, { lightMinPx: LIGHT_MIN_PX, lightPale: LIGHT_PALE, lampPx: px, lampReach: reach });
+    sh.vertexShader =
+      'uniform float lightMinPx;\nuniform float lightPale;\nuniform float lampPx;\nuniform float lampReach;\nvarying float vLamp;\n' +
+      sh.vertexShader.replace(
+        '#include <fog_vertex>',
+        `{
+  // (scale is half the picture's height)
+  float perM = scale * projectionMatrix[ 1 ][ 1 ] / max( - mvPosition.z, 0.01 );
+  float dot0 = lightMinPx * lampPx * scale / 540.0;
+  dot0 = max( dot0, 1.5 );
+  gl_PointSize = dot0;
+  vLamp = 1.0 - smoothstep( 0.8, 1.6, size * perM / dot0 );
+  if ( lampReach > 0.0 ) vLamp *= mix( 1.0, clamp( lampReach * perM / dot0, 0.0, 1.0 ), lightPale );
+}
+#include <fog_vertex>`,
+      );
+    sh.fragmentShader = 'varying float vLamp;\n' + sh.fragmentShader.replace('#include <map_particle_fragment>', '#include <map_particle_fragment>\ndiffuseColor.a *= vLamp;');
   };
-  mat.customProgramCacheKey = () => 'lightMinPx';
+  mat.customProgramCacheKey = () => 'lamp-points';
   return mat;
 }
 

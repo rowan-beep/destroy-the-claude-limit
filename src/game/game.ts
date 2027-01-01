@@ -349,6 +349,8 @@ export class Game implements ModeHost {
     this.world.bakeLighting(this.renderer.renderer);
     await breathe();
     this.sim.sunDir.copy(this.world.env.sunDir);
+    // (heat seekers go for the sun, not for the moon: to them it is below the horizon)
+    if (cfg.timeOfDay === 'night') this.sim.sunDir.set(0, -1, 0);
     this.sim.humidity = humidityOf(this.world.weather.kind);
     this.hookEvents();
     this.player = null;

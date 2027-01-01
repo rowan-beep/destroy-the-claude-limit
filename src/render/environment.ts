@@ -7,6 +7,7 @@ import { sunShadowBias } from './shadowSide';
 import { updateAirLight } from './airLight';
 import { clamp01, lerp, smoothstep } from '../core/math';
 import { FOG_SUN, FOG_SUN_COLOR } from './fog';
+import { TERRAIN_LIGHT } from './terrainLight';
 import { NIGHT } from './night';
 
 /**
@@ -19,7 +20,7 @@ export const SUN_VIEW_COLOR = new Float32Array([1, 0.9, 0.75]);
 
 const SRGB = THREE.SRGBColorSpace;
 
-export type TimeOfDay = 'dawn' | 'morning' | 'noon' | 'afternoon' | 'dusk';
+export type TimeOfDay = 'dawn' | 'morning' | 'noon' | 'afternoon' | 'dusk' | 'night';
 
 interface TodPreset {
   sunElev: number; // degrees
@@ -32,7 +33,12 @@ interface TodPreset {
   hemiGround: [number, number, number];
   hemiIntensity: number;
   haze: number;
+  /** night: the "sun" is the moon. How bright the air, the clouds and the haze are against day (linear), and the moon's glow in them */
+  night?: { air: number; glow: number };
 }
+
+/** what is grey by day, by moonlight */
+const MOONLIT = new THREE.Color(0.55, 0.85, 1.5);
 
 const PRESETS: Record<TimeOfDay, TodPreset> = {
   dawn: {
@@ -95,6 +101,20 @@ const PRESETS: Record<TimeOfDay, TodPreset> = {
     hemiIntensity: 0.8,
     haze: 1.4,
   },
+  // a clear night with a full moon, as an eye used to the dark has it. GUESS: every number, by eye
+  night: {
+    sunElev: 30,
+    sunAzim: 150,
+    sunColor: [0.8, 0.88, 1.0],
+    sunIntensity: 1.25,
+    zenith: [0.035, 0.055, 0.125],
+    horizon: [0.13, 0.18, 0.28],
+    hemiSky: [0.55, 0.67, 0.9],
+    hemiGround: [0.16, 0.18, 0.24],
+    hemiIntensity: 0.6,
+    haze: 0.9,
+    night: { air: 0.06, glow: 0.05 },
+  },
 };
 
 const SKY_VERT = /* glsl */ `
@@ -120,6 +140,9 @@ uniform float horizonDip;
 uniform float space;
 /** height of the glowing blue band of air along the horizon (in sin(elevation)) */
 uniform float limbW;
+/** 1: a night sky, with the moon where the sun would be. And how many of its stars come through the weather */
+uniform float moon;
+uniform float stars;
 varying vec3 vDir;
 #include <common>
 #include <logdepthbuf_pars_fragment>
@@ -127,6 +150,36 @@ float starHash( vec3 p ) {
   p = fract( p * 0.3183099 + 0.1 );
   p *= 17.0;
   return fract( p.x * p.y * p.z * ( p.x + p.y + p.z ) );
+}
+float skyNoise( vec3 p ) {
+  vec3 i = floor( p ), f = fract( p );
+  f = f * f * ( 3.0 - 2.0 * f );
+  return mix( mix( mix( starHash( i ), starHash( i + vec3( 1, 0, 0 ) ), f.x ), mix( starHash( i + vec3( 0, 1, 0 ) ), starHash( i + vec3( 1, 1, 0 ) ), f.x ), f.y ),
+              mix( mix( starHash( i + vec3( 0, 0, 1 ) ), starHash( i + vec3( 1, 0, 1 ) ), f.x ), mix( starHash( i + vec3( 0, 1, 1 ) ), starHash( i + vec3( 1, 1, 1 ) ), f.x ), f.y ), f.z );
+}
+/** the stars of a night seen through the air: many faint ones, few bright ones, and the band of the Milky Way */
+vec3 nightStars( vec3 d, float y ) {
+  vec3 pole = normalize( vec3( 0.55, 0.35, -0.76 ) );
+  float off = dot( d, pole );
+  float cloud = skyNoise( d * 5.0 ) * 0.6 + skyNoise( d * 13.0 ) * 0.4;
+  float band = exp( - off * off * 26.0 );
+  vec3 c = vec3( 0.5, 0.58, 0.8 ) * band * smoothstep( 0.25, 0.85, cloud ) * 0.011;
+  // (on the faces of a cube round the eye, in squares half a degree wide)
+  vec3 a = abs( d );
+  vec3 q = a.y > a.x && a.y > a.z ? vec3( d.xz / a.y, d.y > 0.0 ? 1.0 : 2.0 ) : a.x > a.z ? vec3( d.yz / a.x, d.x > 0.0 ? 3.0 : 4.0 ) : vec3( d.xy / a.z, d.z > 0.0 ? 5.0 : 6.0 );
+  vec2 sp = q.xy * 110.0, id = floor( sp );
+  vec3 cell = vec3( id, q.z * 37.0 );
+  float h = starHash( cell ), rare = 0.955 - 0.04 * band;
+  if ( h > rare ) {
+    // (a star is never smaller than a pixel, or it would flicker as the view turns)
+    float size = clamp( length( fwidth( sp ) ) * 0.75, 0.05, 0.26 );
+    vec2 at = id + 0.5 + 0.44 * ( vec2( starHash( cell + 7.1 ), starHash( cell + 13.7 ) ) - 0.5 );
+    float mag = ( h - rare ) / ( 1.0 - rare );
+    vec3 hue = mix( vec3( 1.0, 0.8, 0.6 ), vec3( 0.7, 0.82, 1.0 ), smoothstep( 0.1, 0.6, starHash( cell + 21.9 ) ) );
+    c += hue * smoothstep( size, size * 0.2, length( sp - at ) ) * ( 0.035 + 0.13 * mag * mag + 1.1 * pow( mag, 14.0 ) );
+  }
+  // (the haze low down swallows them)
+  return c * smoothstep( 0.0, 0.3, y );
 }
 void main() {
   #include <logdepthbuf_fragment>
@@ -161,13 +214,30 @@ void main() {
       float k = smoothstep( 0.0, max( limbW * 2.5, 0.02 ), -y );
       spc = mix( vec3( 0.62, 0.76, 0.95 ), groundHaze * 0.55 + vec3( 0.02, 0.06, 0.16 ), k );
     }
-    col = mix( col, spc, space );
+    col = mix( col, moon > 0.5 && y < 0.0 ? col : mix( spc, spc * 0.03, moon ), space );
   }
+  if ( stars > 0.0 && y > 0.0 ) col += nightStars( d, y ) * stars;
   float sd = max( dot( d, sunDir ), 0.0 );
   col += sunColor * ( pow( sd, 6.0 ) * 0.22 + pow( sd, 64.0 ) * 0.35 );
-  col += sunColor * smoothstep( 0.99965, 0.99985, sd ) * 18.0;
+  if ( moon > 0.5 ) {
+    // the moon: a full one, twice as wide as the real one (a screen shows it smaller than the eye remembers it), its seas
+    // grey, its rim as bright as its middle, and a thin ring of light in the air round it
+    float R = 0.0091;
+    vec3 right = normalize( cross( sunDir, vec3( 0.0, 1.0, 0.0 ) ) ), up = cross( right, sunDir );
+    vec2 m = vec2( dot( d, right ), dot( d, up ) ) / R;
+    float r = length( m ), edge = clamp( fwidth( r ), 0.02, 0.5 );
+    if ( sd > 0.9 && r < 1.6 ) {
+      vec3 on = vec3( m, sqrt( max( 0.0, 1.0 - r * r ) ) );
+      float sea = smoothstep( 0.42, 0.68, skyNoise( on * 1.9 + vec3( 3.1, 7.7, 1.3 ) ) * 0.72 + skyNoise( on * 5.0 + 4.0 ) * 0.28 );
+      float fine = skyNoise( on * 11.0 );
+      vec3 face = vec3( 0.95, 0.96, 0.92 ) * ( 0.86 - 0.42 * sea + 0.16 * ( fine - 0.5 ) );
+      float lit = max( sunColor.r, max( sunColor.g, sunColor.b ) ) / 0.05;
+      col = mix( col, face * 1.25, ( 1.0 - smoothstep( 1.0 - edge, 1.0 + edge, r ) ) * clamp( lit, 0.0, 1.0 ) );
+    }
+    col += sunColor * ( pow( sd, 900.0 ) * 1.6 + pow( sd, 9000.0 ) * 3.0 );
+  } else col += sunColor * smoothstep( 0.99965, 0.99985, sd ) * 18.0;
   // a low sun paints the horizon around it warm (sunrise / sunset band)
-  float lowSun = 1.0 - smoothstep( 0.04, 0.45, sunDir.y );
+  float lowSun = moon > 0.5 ? 0.0 : 1.0 - smoothstep( 0.04, 0.45, sunDir.y );
   vec2 hd = normalize( d.xz + vec2( 1e-5 ) );
   float toward = pow( max( dot( hd, normalize( sunDir.xz + vec2( 1e-5 ) ) ), 0.0 ), 3.0 );
   col += sunColor * toward * lowSun * ( 1.0 - smoothstep( 0.0, 0.3, abs( y ) ) ) * 0.35;
@@ -204,6 +274,8 @@ export class Environment {
         horizonDip: { value: 0 },
         space: { value: 0 },
         limbW: { value: 0.05 },
+        moon: { value: 0 },
+        stars: { value: 0 },
       },
       side: THREE.BackSide,
       depthWrite: false,
@@ -251,6 +323,8 @@ export class Environment {
   setTimeOfDay(tod: TimeOfDay): void {
     this.tod = tod;
     const p = (this.preset = PRESETS[tod]);
+    NIGHT.moon = !!p.night;
+    TERRAIN_LIGHT.tlMoon.value = p.night ? 1 : 0;
     const el = (p.sunElev * Math.PI) / 180;
     const az = (p.sunAzim * Math.PI) / 180;
     this.sunDir.set(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el)).normalize();
@@ -262,7 +336,8 @@ export class Environment {
     this.baseHaze = p.haze;
     const u = this.skyMat.uniforms;
     (u.sunDir.value as THREE.Vector3).copy(this.sunDir);
-    (u.sunColor.value as THREE.Color).setRGB(...p.sunColor, SRGB);
+    (u.sunColor.value as THREE.Color).setRGB(...p.sunColor, SRGB).multiplyScalar(p.night?.glow ?? 1);
+    u.moon.value = p.night ? 1 : 0;
   }
 
   /** Visibility multiplier from the weather setting (1 = default). */
@@ -302,14 +377,18 @@ export class Environment {
     const alt = Math.max(0, camPos.y);
     // Sky darkens toward deep blue with altitude (thin air at 50,000 ft).
     const a = smoothstep(0, 16000, alt);
-    this.zenithColor.setRGB(lerp(p.zenith[0], 0.03, a), lerp(p.zenith[1], 0.1, a), lerp(p.zenith[2], 0.36, a), SRGB);
+    // (at night all of it is as much darker)
+    const air = p.night?.air ?? 1;
+    if (p.night) this.zenithColor.setRGB(...p.zenith, SRGB).multiplyScalar(1 - 0.5 * a);
+    else this.zenithColor.setRGB(lerp(p.zenith[0], 0.03, a), lerp(p.zenith[1], 0.1, a), lerp(p.zenith[2], 0.36, a), SRGB);
     this.horizonColor.setRGB(...p.horizon, SRGB);
     const hz = smoothstep(4000, 18000, alt);
-    this.horizonColor.lerp(new THREE.Color().setRGB(0.5, 0.64, 0.86, SRGB), hz * 0.6);
+    this.horizonColor.lerp(new THREE.Color().setRGB(0.5, 0.64, 0.86, SRGB).multiplyScalar(air), hz * 0.6);
     if (grey > 0 || flash > 0) {
       // overcast sky: flat grey, darker the heavier the weather
       const g = 0.62 - 0.3 * wx.gloom;
-      const cloudGrey = new THREE.Color().setRGB(g, g * 1.02, g * 1.07, SRGB);
+      const cloudGrey = new THREE.Color().setRGB(g, g * 1.02, g * 1.07, SRGB).multiplyScalar(air);
+      if (p.night) cloudGrey.multiply(MOONLIT);
       this.zenithColor.lerp(cloudGrey.clone().multiplyScalar(0.85), grey);
       this.horizonColor.lerp(cloudGrey, grey);
       if (flash > 0) {
@@ -321,7 +400,8 @@ export class Environment {
     (u.zenithColor.value as THREE.Color).copy(this.zenithColor);
     (u.horizonColor.value as THREE.Color).copy(this.horizonColor);
     // no sun disc or glow through the cloud
-    (u.sunColor.value as THREE.Color).setRGB(...p.sunColor, SRGB).multiplyScalar(1 - 0.97 * under);
+    (u.sunColor.value as THREE.Color).setRGB(...p.sunColor, SRGB).multiplyScalar((1 - 0.97 * under) * (p.night?.glow ?? 1));
+    u.stars.value = p.night ? (1 - under) * (1 - 0.8 * this.inCloud) * (1 - dustLow) * (0.25 + 0.75 * wx.vis) : 0;
     (u.groundHaze.value as THREE.Color).copy(this.horizonColor).multiplyScalar(0.82);
     // Horizon dips below the horizontal as altitude increases (geometric dip).
     u.horizonDip.value = Math.sqrt((2 * alt) / 6371000) * 0.9;
@@ -334,7 +414,7 @@ export class Environment {
     this.fog.color.copy(this.horizonColor);
     if (wx.dust > 0) {
       // the haze turns the colour of the sand, and the sky with it, most near the ground
-      const ochre = new THREE.Color().setRGB(0.74, 0.6, 0.43, SRGB);
+      const ochre = new THREE.Color().setRGB(0.74, 0.6, 0.43, SRGB).multiplyScalar(air);
       const k = wx.dust * (0.35 + 0.65 * (1 - smoothstep(1500, 3200, camPos.y)));
       this.fog.color.lerp(ochre, 0.85 * k);
       (u.horizonColor.value as THREE.Color).lerp(ochre, 0.7 * k);
@@ -348,7 +428,7 @@ export class Environment {
     SUN_VIEW[0] = this.sunDir.x;
     SUN_VIEW[1] = this.sunDir.y;
     SUN_VIEW[2] = this.sunDir.z;
-    SUN_VIEW[3] = NIGHT.dark ? 0 : smoothstep(-1.5, 3, p.sunElev) * (1 - under);
+    SUN_VIEW[3] = NIGHT.dark || p.night ? 0 : smoothstep(-1.5, 3, p.sunElev) * (1 - under);
     const sc = this.skyMat.uniforms.sunColor.value as THREE.Color;
     const scm = Math.max(1e-3, sc.r, sc.g, sc.b);
     SUN_VIEW_COLOR[0] = sc.r / scm;
@@ -364,7 +444,10 @@ export class Environment {
     // at the far limb of the Earth
     const thin = Math.max(0.07, Math.exp(-Math.max(0, camPos.y - 10000) / 15000));
     this.fog.density = (1 / 85000) * this.baseHaze * this.hazeScale * murk * thin + this.inCloud * (1 / 260);
-    if (this.inCloud > 0) this.fog.color.lerp(new THREE.Color().setRGB(0.78, 0.8, 0.84, SRGB).multiplyScalar(1 - 0.4 * wx.gloom), this.inCloud);
+    if (this.inCloud > 0) {
+      const white = new THREE.Color().setRGB(0.78, 0.8, 0.84, SRGB).multiplyScalar((1 - 0.4 * wx.gloom) * air);
+      this.fog.color.lerp(p.night ? white.multiply(MOONLIT) : white, this.inCloud);
+    }
 
     if (NIGHT.dark) this.goDark();
     this.scene.environmentIntensity = this.skyGloss();
@@ -397,6 +480,7 @@ export class Environment {
     (u.horizonColor.value as THREE.Color).copy(sky);
     (u.groundHaze.value as THREE.Color).copy(sky);
     (u.sunColor.value as THREE.Color).setRGB(0, 0, 0);
+    u.stars.value = 0;
     this.fog.color.copy(sky);
     FOG_SUN[3] = 0;
     FOG_SUN_COLOR[0] = FOG_SUN_COLOR[1] = FOG_SUN_COLOR[2] = 0;
@@ -427,13 +511,15 @@ export class Environment {
     const wx = this.weather;
     const grey = Math.max(wx.deckSolid * (0.55 + 0.45 * wx.gloom), wx.gloom * 0.25);
     const g = 0.62 - 0.3 * wx.gloom;
-    const cloud = new THREE.Color().setRGB(g, g * 1.02, g * 1.07, THREE.SRGBColorSpace);
+    const air = p.night?.air ?? 1;
+    const cloud = new THREE.Color().setRGB(g, g * 1.02, g * 1.07, THREE.SRGBColorSpace).multiplyScalar(air);
+    if (p.night) cloud.multiply(MOONLIT);
     const top = new THREE.Color().setRGB(...p.zenith, THREE.SRGBColorSpace).lerp(cloud.clone().multiplyScalar(0.85), grey);
     const mid = new THREE.Color().setRGB(...p.horizon, THREE.SRGBColorSpace).lerp(cloud, grey);
-    const sunCol = new THREE.Color().setRGB(...p.sunColor, THREE.SRGBColorSpace).multiplyScalar(1 - 0.95 * wx.deckSolid);
+    const sunCol = new THREE.Color().setRGB(...p.sunColor, THREE.SRGBColorSpace).multiplyScalar((1 - 0.95 * wx.deckSolid) * (p.night?.glow ?? 1));
     this.scene.environmentIntensity = this.skyGloss();
     const d = this.sunDir;
-    const key = [top.getHexString(), mid.getHexString(), sunCol.getHexString(), d.x.toFixed(3), d.y.toFixed(3), d.z.toFixed(3)].join();
+    const key = [this.preset.night ? 'n' : '', top.getHexString(), mid.getHexString(), sunCol.getHexString(), d.x.toFixed(3), d.y.toFixed(3), d.z.toFixed(3)].join();
     if (key === this.envKey && this.envTarget) {
       this.scene.environment = this.envTarget.texture;
       return;
@@ -458,6 +544,7 @@ export class Environment {
       this.envScene.add(new THREE.Mesh(new THREE.SphereGeometry(10, 32, 16), this.envMat));
     }
     const u = this.envMat.uniforms;
+    (u.bot.value as THREE.Color).setRGB(0.36, 0.3, 0.26, THREE.SRGBColorSpace).multiplyScalar(air);
     (u.top.value as THREE.Color).copy(top);
     (u.mid.value as THREE.Color).copy(mid);
     (u.sunDir.value as THREE.Vector3).copy(d);
@@ -473,6 +560,7 @@ export class Environment {
   /** How bright the ambient scene is (used for cloud shading). */
   get daylight(): number {
     if (NIGHT.dark) return 0;
+    if (this.preset.night) return 0.1;
     return clamp01(this.preset.sunElev / 30) * 0.6 + 0.4;
   }
 }

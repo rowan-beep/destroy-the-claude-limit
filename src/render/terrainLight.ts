@@ -25,6 +25,8 @@ export const TERRAIN_LIGHT = {
   csArea: { value: new THREE.Vector4(0, 0, 1, 0) },
   /** cloud base height: terrain above it gets no cloud shadow */
   csBase: { value: 2200 },
+  /** 1 on a moonlit night: the land's colours are nearly lost to the eye */
+  tlMoon: { value: 0 },
 };
 
 /** GLSL declarations + helpers; `xz` is the world position. */
@@ -34,6 +36,11 @@ uniform vec4 tlGrid;
 uniform sampler2D csMap;
 uniform vec4 csArea;
 uniform float csBase;
+uniform float tlMoon;
+/** a colour as the eye has it by moonlight: nearly none, and a little blue */
+vec3 byMoonlight( vec3 c ) {
+  return mix( c, dot( c, vec3( 0.3, 0.5, 0.2 ) ) * vec3( 0.86, 1.0, 1.14 ), 0.85 * tlMoon );
+}
 vec2 terrainLight( vec2 xz, float h ) {
   if ( tlGrid.w < 0.5 ) return vec2( 1.0 );
   vec2 uv = ( ( xz + tlGrid.x ) / tlGrid.y + 0.5 ) / tlGrid.z;
@@ -193,8 +200,8 @@ export function applyTerrainLight(mat: THREE.MeshLambertMaterial): void {
         {
           vec2 tl = terrainLight( vTlWorld.xz, vTlWorld.y );
           float cs = cloudShadow( vTlWorld.xz, vTlWorld.y );
-          reflectedLight.directDiffuse *= tl.r * ( 1.0 - 0.62 * cs );
-          reflectedLight.indirectDiffuse *= ( 0.45 + 0.55 * tl.g ) * ( 1.0 - 0.18 * cs );
+          reflectedLight.directDiffuse = byMoonlight( reflectedLight.directDiffuse ) * tl.r * ( 1.0 - 0.62 * cs );
+          reflectedLight.indirectDiffuse = byMoonlight( reflectedLight.indirectDiffuse ) * ( 0.45 + 0.55 * tl.g ) * ( 1.0 - 0.18 * cs );
         }`,
       );
   };

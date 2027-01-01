@@ -634,7 +634,7 @@ export function buildF16(v: AirframeVisual): void {
     v.addNavLight(new THREE.Vector3(sx * (place.side(LIGHT_Z, LIGHT_Y) + 0.004), LIGHT_Y, LIGHT_Z), sx < 0 ? 'red' : 'green', 0.03);
     (v.body.children[v.body.children.length - 1] as THREE.Mesh).geometry = lathe([[0.0235, -0.131], [0.0255, -0.128], [0.0265, -0.06], [0.0265, -0.008], [0.0235, -0.006]], 18).scale(1.35, 1, 1);
   }
-  v.addNavLight(new THREE.Vector3(0, -0.858, 0.8), 'strobe');
+  v.addNavLight(new THREE.Vector3(0, -0.858, 0.8), 'strobe', 0.035);
   // --- landing gear: the nose leg just behind the intake's lip folds aft, its wheel turning to lie flat under the
   // duct; the mains stand out from hinges near the belly's middle and fold forward and in, tipping over on their way into the bays side by side
   buildGearSet(v, {

@@ -159,6 +159,8 @@ void main() {
   vec2 tlv = terrainLight( vWorldPos.xz, 0.0 );
   float shade = tlv.r * ( 1.0 - 0.6 * cloudShadow( vWorldPos.xz, 0.0 ) );
   spec *= shade;
+  // (by moonlight the eye sees next to no colour: the sea is dark, and blue-grey)
+  body = mix( body, dot( body, vec3( 0.25, 0.5, 0.25 ) ) * vec3( 0.34, 0.5, 0.72 ), 0.75 * tlMoon );
   vec3 water = body;
   body *= sunLit * ( 0.62 + 0.38 * shade );
 #ifdef TROPIC
@@ -320,6 +322,8 @@ export class Ocean {
     const dry = activeMap.id === 'dune';
     this.water.visible = !dry;
     this.abyss.visible = !dry;
+    // (the deep lies unlit under the sea: at night nothing shines up from it)
+    (this.abyss.material as THREE.MeshBasicMaterial).color.setRGB(0.03, 0.14, 0.26, THREE.SRGBColorSpace).multiplyScalar(this.env.tod === 'night' ? 0.05 : 1);
     if (this.patch && dry) this.patch.visible = false;
   }
 }

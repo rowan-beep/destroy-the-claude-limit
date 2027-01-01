@@ -46,6 +46,9 @@ uniform float camLift;
 uniform float camWarm;
 uniform float camMono;
 uniform float camNoise;
+// 1: a moonlit night. The eye sees next to no colour in the dark, and what it sees leans to blue;
+// what a lamp or a flame lights stays warm
+uniform float moonlit;
 #include <tonemapping_pars_fragment>
 #include <colorspace_pars_fragment>
 in vec2 vUv;
@@ -76,6 +79,10 @@ vec3 shown(vec2 uv) {
   #ifdef SRGB_TRANSFER
     c = sRGBTransferOETF(vec4(c, 1.0)).rgb;
   #endif
+  if (moonlit > 0.0) {
+    float d = dot(c, vec3(0.2126, 0.7152, 0.0722));
+    c = mix(c, d * vec3(0.86, 1.0, 1.22), 0.72 * moonlit * (1.0 - smoothstep(0.25, 0.75, d)) * (1.0 - max(smoothstep(0.01, 0.06, c.r - c.g), smoothstep(0.12, 0.25, c.r - c.b))) * smoothstep(-0.04, 0.03, c.g - c.b));
+  }
   #ifdef GRADE
     float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
     c = mix(vec3(l), c, saturation);
@@ -166,6 +173,7 @@ export class FinalPass extends Pass {
     camWarm: { value: 0 },
     camMono: { value: 0 },
     camNoise: { value: 0 },
+    moonlit: { value: 0 },
   };
   /** the airshow camera's look is on */
   camera = false;

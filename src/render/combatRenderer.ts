@@ -39,7 +39,7 @@ import { Flames } from './flames';
 import { SkinGlow } from './skinGlow';
 import { LandingLights } from './landingLights';
 import { flareBurn, flareWind, gunShot, motorFlame } from './fireShapes';
-import { NIGHT } from './night';
+import { isNight } from './night';
 
 interface MissileVis {
   mesh: THREE.Mesh;
@@ -410,7 +410,7 @@ export class CombatRenderer {
 
   /** the lamps of a jet close by on its own skin, in the dark */
   private lamps(v: AirframeVisual, dist: number): void {
-    if (!NIGHT.dark || dist > 400) return;
+    if (!isNight() || dist > 400) return;
     v.lamps((p, reach, c) => this.skin.add(p, reach, c[0], c[1], c[2]));
   }
 

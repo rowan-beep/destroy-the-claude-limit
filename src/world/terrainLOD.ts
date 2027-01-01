@@ -444,7 +444,7 @@ export function createTerrainMaterial(): THREE.MeshLambertMaterial {
   const simple = q === 'low' || q === 'medium';
   if (simple) defs.TERRAIN_SIMPLE = '';
   mat.defines = defs;
-  mat.customProgramCacheKey = () => 'terrain-v3-' + activeMap.id + (simple ? '-s' : '');
+  mat.customProgramCacheKey = () => 'terrain-v4-' + activeMap.id + (simple ? '-s' : '');
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.detailMap = { value: detail };
     if (jade) shader.uniforms.canopyMap = { value: getCanopyTexture() };
@@ -634,6 +634,7 @@ export function createTerrainMaterial(): THREE.MeshLambertMaterial {
           tBump += mix( grndH, snowH, tSnow ) * ( 1.0 - smoothstep( 600.0, 4000.0, camDist ) );
           // wet dark sand at the waterline
           diffuseColor.rgb *= mix( 0.72, 1.0, smoothstep( 0.0, 2.5, vHeight ) );
+          diffuseColor.rgb = byMoonlight( diffuseColor.rgb );
         }`,
       )
       .replace(

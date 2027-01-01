@@ -3,6 +3,15 @@
 Every update gets a version number and notes here. The game shows the same
 notes under **NOTES** in the menu.
 
+## v7.49.0 (2027-01-01)
+
+### Air Combat: Night
+
+- **New: Night**
+  - Pick NIGHT as the time of day and fly under a full moon and the stars. PITCH BLACK is still there for a night without them.
+- **Improved: Night lights**
+  - You now look into a glowing engine instead of a ball of light, and the lights on jets, runways and carrier decks are real lamps that light up what is around them.
+
 ## v7.48.0 (2027-01-01)
 
 ### Air Combat: The SR-71A, rebuilt

@@ -49,6 +49,7 @@ const TIMES: [TimeOfDay, string, string][] = [
   ['noon', 'NOON', 'linear-gradient(180deg,#2f7fe0 0%,#7fb8f2 100%)'],
   ['afternoon', 'AFTERNOON', 'linear-gradient(180deg,#4d86c9 0%,#d9c38a 80%,#e8a860 100%)'],
   ['dusk', 'DUSK', 'linear-gradient(180deg,#27244d 0%,#b1486b 55%,#f08a3c 100%)'],
+  ['night', 'NIGHT', 'radial-gradient(circle at 72% 32%,#eef2ff 0 9%,#8fa3d855 11%,#0000 34%),linear-gradient(180deg,#060a1c 0%,#14203f 70%,#2a3a5e 100%)'],
 ];
 
 const RANKS: [number, string][] = [
@@ -863,7 +864,7 @@ export class MainMenu {
   private renderTime(p: HTMLElement): void {
     el('div', 'mm-h', p, 'CONDITIONS');
     this.timePicker(p);
-    el('div', 'mm-note', p, 'Wind, turbulence and clouds change from flight to flight; the weather widget in flight shows what you have. Night falls after DUSK: runway and apron lights come on.');
+    el('div', 'mm-note', p, 'Wind, turbulence and clouds change from flight to flight; the weather widget in flight shows what you have. At DUSK the runway lights come on; NIGHT has a moon and stars. For a night without them, pick PITCH BLACK in the weather widget.');
     el('div', 'mm-note', p, `Your home base is on ${ROLES.blueHome.name}; the fight centres on ${ROLES.arena.name}; the RED coalition is based on ${ROLES.redHome.name}.`);
   }
 }

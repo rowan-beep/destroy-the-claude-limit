@@ -3,6 +3,7 @@
 // the grass and the deck take it from there with their own colours. However many lamps: one look into one map.
 
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { SUN_UNIT } from './fireLights';
 
 /** where on the ground a lamp stands (its field's own x and z), and its colour */
@@ -20,6 +21,27 @@ export function lampPool(r: number): number {
   if (r >= REACH) return 0;
   const f = 1 - (r / REACH) ** 2;
   return (f * f) / (1 + (r / CORE) ** 2) ** 1.25;
+}
+
+/**
+ * The lamps as things to look at: under each point a dark stake down to height `foot`, and on it a small dome of
+ * glass in the lamp's colour. (No stake on lamps lower than that.)
+ */
+export function lampFixtures(at: readonly number[], colors: readonly number[], foot: number): { stakes: THREE.BufferGeometry; domes: THREE.BufferGeometry } {
+  const stakes: THREE.BufferGeometry[] = [], domes: THREE.BufferGeometry[] = [];
+  const paint = (g: THREE.BufferGeometry, r: number, gr: number, b: number): THREE.BufferGeometry => {
+    const n = g.getAttribute('position').count, c = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) c.set([r, gr, b], i * 3);
+    return g.setAttribute('color', new THREE.BufferAttribute(c, 3));
+  };
+  for (let i = 0; i < at.length; i += 3) {
+    const [x, y, z] = [at[i], at[i + 1], at[i + 2]], h = y - 0.05 - foot;
+    domes.push(paint(new THREE.SphereGeometry(0.075, 10, 4, 0, Math.PI * 2, 0, Math.PI / 2).translate(x, y - 0.05, z), colors[i], colors[i + 1], colors[i + 2]));
+    if (h <= 0) continue;
+    stakes.push(paint(new THREE.CylinderGeometry(0.095, 0.095, 0.07, 10).translate(x, y - 0.085, z), 0.16, 0.15, 0.06));
+    stakes.push(paint(new THREE.CylinderGeometry(0.03, 0.03, h, 6, 1, true).translate(x, foot + h / 2, z), 0.1, 0.1, 0.1));
+  }
+  return { stakes: stakes.length ? mergeGeometries(stakes)! : new THREE.BufferGeometry(), domes: mergeGeometries(domes)! };
 }
 
 export interface LampUniforms {

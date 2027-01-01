@@ -270,7 +270,8 @@ export class CloudSystem {
     if (!this.volume.mesh.visible) CloudVolume.none();
     u.uDeck.value.set(d.base, d.top, d.solid, this.weather.cover);
     u.uSun.value.copy(e.sunDir);
-    u.uSunCol.value.copy(e.sunColor).multiplyScalar(1.34 * (1 - 0.45 * gloom) + flash * 1.5);
+    // (the moon silvers a cloud more than it lights the smoke and air below; the same strokes of lightning either way)
+    u.uSunCol.value.copy(e.sunColor).multiplyScalar((this.env.tod === 'night' ? 3.6 : 1.34) * (1 - 0.45 * gloom) + flash * (this.env.tod === 'night' ? 30 : 1.5));
     u.uShade.value.copy(e.horizon).multiplyScalar(0.62 * (1 - 0.5 * gloom) + flash);
     u.uSky.value.copy(e.zenith).lerp(e.horizon, 0.45).multiplyScalar(0.72 * (1 - 0.5 * gloom) + flash);
     this.updateDeck(cam, e, gloom);

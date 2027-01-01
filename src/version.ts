@@ -39,6 +39,17 @@ const note = (h: string, ...d: string[]): Note => ({ h, d });
 
 export const RELEASES: Release[] = [
   {
+    version: '7.49.0',
+    date: '2027-01-01',
+    air: {
+      title: 'Night',
+      notes: [
+        added('Night', 'Pick NIGHT as the time of day and fly under a full moon and the stars. PITCH BLACK is still there for a night without them.'),
+        improved('Night lights', 'You now look into a glowing engine instead of a ball of light, and the lights on jets, runways and carrier decks are real lamps that light up what is around them.'),
+      ],
+    },
+  },
+  {
     version: '7.48.0',
     date: '2027-01-01',
     air: {

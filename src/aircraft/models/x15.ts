@@ -332,7 +332,7 @@ export function buildX15(v: AirframeVisual): void {
     const m = finMatrix(0, 0.6, 0, 1);
     skin(wing({ sections: UPPER_FIN, chordPts: 28, spanSub: 5, tip: 'flat', root: 'flat', thickPos: 0.88, matrix: m }));
     const top = new THREE.Vector3(1.75, 0, 6.9).applyMatrix4(m);
-    v.addNavLight(new THREE.Vector3(top.x, top.y + 0.03, top.z), 'strobe');
+    v.addNavLight(new THREE.Vector3(top.x, top.y + 0.03, top.z), 'strobe', 0.035);
     const mb = finMatrix(0, -0.6, 180, 1);
     skin(wing({ sections: LOWER_FIN, chordPts: 24, spanSub: 4, tip: 'flat', root: 'flat', thickPos: 0.88, matrix: mb }));
   }
@@ -393,8 +393,8 @@ export function buildX15(v: AirframeVisual): void {
     blade(new THREE.Vector3(0, 0.9, 0.2), 0.12, 0.2),
     blade(new THREE.Vector3(0, -0.73, 1.5), 0.12, 0.2, new THREE.Vector3(0, -1, 0)),
   ]), pm.antenna);
-  v.addNavLight(new THREE.Vector3(-3.43, -0.2, 2.5), 'red');
-  v.addNavLight(new THREE.Vector3(3.43, -0.2, 2.5), 'green');
+  v.addNavLight(new THREE.Vector3(-3.43, -0.2, 2.5), 'red', 0.035);
+  v.addNavLight(new THREE.Vector3(3.43, -0.2, 2.5), 'green', 0.035);
 
   // --- landing gear: twin nose wheels, and two steel skids under the tail ----------------------------
   buildGearSet(v, {

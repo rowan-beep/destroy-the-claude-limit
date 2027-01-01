@@ -7,8 +7,8 @@
 // parked on deck and the white wake curling behind the ship.
 
 import * as THREE from 'three';
-import { keepLightsVisible } from './night';
-import { bakeLamps, lampStrength, lampUniforms, litByLamps } from './lampLight';
+import { lampPoints } from './night';
+import { bakeLamps, lampFixtures, lampStrength, lampUniforms, litByLamps } from './lampLight';
 import { darkness } from './fireLights';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { CARRIERS, Carrier, CarrierLayout } from '../world/carriers';
@@ -493,11 +493,12 @@ function mats() {
 }
 
 let dotTex: THREE.Texture | null = null;
-function lightMaterial(size: number, attenuate: boolean): THREE.PointsMaterial {
+/** a light that is as big on the screen from wherever it is seen (px) */
+function lightMaterial(size: number): THREE.PointsMaterial {
   dotTex ??= getSoftDotTexture();
-  const m = new THREE.PointsMaterial({
+  return new THREE.PointsMaterial({
     size,
-    sizeAttenuation: attenuate,
+    sizeAttenuation: false,
     vertexColors: true,
     map: dotTex,
     transparent: true,
@@ -505,7 +506,6 @@ function lightMaterial(size: number, attenuate: boolean): THREE.PointsMaterial {
     blending: THREE.AdditiveBlending,
     toneMapped: false,
   });
-  return attenuate ? keepLightsVisible(m) : m;
 }
 
 function points(list: [number, number, number, [number, number, number]][], mat: THREE.PointsMaterial): THREE.Points {
@@ -800,7 +800,7 @@ class CarrierView {
     this.ball = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.5), amber);
     this.ball.position.set(0, 2.2, 0.42);
     this.lens.add(this.ball);
-    this.ballGlow = points([[0, 0, 0, [1, 0.62, 0.15]]], lightMaterial(9, false));
+    this.ballGlow = points([[0, 0, 0, [1, 0.62, 0.15]]], lightMaterial(9));
     this.ball.add(this.ballGlow);
     const green = new THREE.MeshBasicMaterial({ color: 0x3dff6a, toneMapped: false });
     const gl: [number, number, number, [number, number, number]][] = [];
@@ -820,7 +820,7 @@ class CarrierView {
       this.waveOff.push(wo);
     }
     // datum glow (points in the lens frame: the helper writes (v, y, -u))
-    this.lens.add(points(gl, lightMaterial(5, false)));
+    this.lens.add(points(gl, lightMaterial(5)));
     this.root.add(this.lens);
     // deck lights: landing area edges and centreline, the drop lights down the stern, deck edge
     const lights: [number, number, number, [number, number, number]][] = [];
@@ -840,7 +840,9 @@ class CarrierView {
       const n = Math.max(1, Math.round(Math.hypot(bu - au, bv - av) / 14));
       for (let k = 0; k < n; k++) lights.push([au + ((bu - au) * k) / n, av + ((bv - av) * k) / n, 0.45, [0.35, 0.5, 1]]);
     }
-    this.lights = points(lights, lightMaterial(1.3, true));
+    this.lights = points(lights, lampPoints({ lens: 0.3, reach: 1.3 }));
+    const fix = lampFixtures(lights.flatMap(([u, v, y]) => [v, y, -u]), lights.flatMap((l) => l[3]), 0);
+    this.root.add(new THREE.Mesh(fix.stakes, m.hull), new THREE.Mesh(fix.domes, new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false })));
     const baked = bakeLamps(lights.filter((l) => l[2] > 0).map(([u, v, , c]) => [v, -u, c] as const), 0.5, 0.5);
     this.lampLight.lampMap.value = baked.map;
     this.lampLight.lampRect.value.copy(baked.rect);
@@ -855,7 +857,7 @@ class CarrierView {
         [L.island[0] + 10, L.island[3] + 0.4, 12, [0.15, 1, 0.3]],
         [-160.5, 2, -3, [1, 0.95, 0.85]],
       ],
-      lightMaterial(3.5, false),
+      lightMaterial(3.5),
     );
     this.root.add(this.farLights);
   }
