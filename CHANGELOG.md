@@ -3,6 +3,15 @@
 Every update gets a version number and notes here. The game shows the same
 notes under **NOTES** in the menu.
 
+## v7.52.0 (2027-01-02)
+
+### Air Combat: New cockpits and pilot
+
+- **Improved: Cockpits**
+  - Every jet has a detailed cockpit: its own labelled switch panels, gloved hands on stick and throttle, proper ejection seats, hoses, wiring and breakers.
+- **Improved: Pilot**
+  - The pilot looks like a real man now: smooth body and clothing with folds, proper flying gloves, and arms that follow stick and throttle.
+
 ## v7.51.0 (2027-01-02)
 
 ### Air Combat: Spinning engines

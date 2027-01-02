@@ -39,6 +39,17 @@ const note = (h: string, ...d: string[]): Note => ({ h, d });
 
 export const RELEASES: Release[] = [
   {
+    version: '7.52.0',
+    date: '2027-01-02',
+    air: {
+      title: 'New cockpits and pilot',
+      notes: [
+        improved('Cockpits', 'Every jet has a detailed cockpit: its own labelled switch panels, gloved hands on stick and throttle, proper ejection seats, hoses, wiring and breakers.'),
+        improved('Pilot', 'The pilot looks like a real man now: smooth body and clothing with folds, proper flying gloves, and arms that follow stick and throttle.'),
+      ],
+    },
+  },
+  {
     version: '7.51.0',
     date: '2027-01-02',
     air: {

@@ -2,7 +2,8 @@
 // in real flying kit -- Nomex flight suit, survival vest and harness, anti-G
 // suit chaps, gloves and boots, a helmet with its tinted visor, helmet-sight
 // mount and oxygen mask on its hose -- on the jet's ejection seat, with the
-// stick and throttle in his hands.
+// stick and throttle in his hands. His body, clothes, hands, face and helmet are
+// the soft shapes of pilotBody.ts, which the cockpit view uses too.
 //
 // Materials are procedural so they hold up at close range: the suit, gloves
 // and harness carry a woven micro-normal and roughness variation in the
@@ -21,6 +22,8 @@ import type { Aircraft } from '../aircraft';
 import { loft, Section } from './builder';
 import { lathe, join, strip, roundBox, P2 } from './kit';
 import { partMaterials } from './parts';
+import { buckle } from './cockpitFit';
+import { boot, girdle, handShape, harness, legs, legsField, mirrored, poseArm, round, sleeve, surfaceAt, trunk, trunkField, face, faceField, helmetLower, vest, vestField, wristOf, type Joints } from './pilotBody';
 
 /** `ps`: the full pressure suit of the SR-71's crews */
 export type AircrewStyle = 'us' | 'eu' | 'ru' | 'ps';
@@ -31,10 +34,8 @@ export interface PilotRig {
   upper: THREE.Object3D;
   fore: THREE.Object3D;
   shoulder: THREE.Vector3;
-  base: THREE.Vector3;
-  gripLen: number;
-  /** hand centre relative to the grip point */
-  handOff: THREE.Vector3;
+  /** the wrist of the hand on the grip, in the stick's frame */
+  wrist: THREE.Vector3;
   l1: number;
   l2: number;
   pole: THREE.Vector3;
@@ -54,7 +55,8 @@ export interface PilotRig {
   /** throttle grip at idle, and its full travel */
   tBase: THREE.Vector3;
   tTravel: THREE.Vector3;
-  tHandOff: THREE.Vector3;
+  /** the left wrist from the throttle grip */
+  tWrist: THREE.Vector3;
   lPole: THREE.Vector3;
   t: number;
   time: number;
@@ -106,7 +108,8 @@ const FABRIC_NORMAL = `
   } else {
     h = fabNoise(vFabP * 1400.0) + 0.5 * fabNoise(vFabP * 4200.0);
   }
-  float fade = clamp(1.0 - length(fwidth(vFabP)) / max(fabric.x, 0.0015) * 1.6, 0.0, 1.0);
+  float fade = clamp(1.0 - length(fwidth(vFabP)) / max(fabric.x, 0.0015) * 4.5, 0.0, 1.0);
+  fade *= fade;
   h *= fabric.y * fade;
   normal = fabPerturb(-vViewPosition, normal, vec2(dFdx(h), dFdy(h)));
 }
@@ -135,10 +138,10 @@ function applyFabric(mat: THREE.MeshStandardMaterial, o: FabricOptions): void {
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n' + FABRIC_ROUGH)
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + FABRIC_NORMAL);
   };
-  mat.customProgramCacheKey = () => 'fabric-v3';
+  mat.customProgramCacheKey = () => 'fabric-v5';
 }
 
-function fabric(color: number, roughness: number, o: FabricOptions, metalness = 0): THREE.MeshStandardMaterial {
+export function fabric(color: number, roughness: number, o: FabricOptions, metalness = 0): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ color, roughness, metalness });
   applyFabric(m, o);
   return m;
@@ -267,10 +270,10 @@ function kit(style: AircrewStyle): Kit {
   const M = (color: number, roughness: number, metalness = 0) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
   const suit = { us: 0x5d624a, eu: 0x575e4b, ru: 0x505748, ps: 0x8f7238 }[style];
   const gsuit = { us: 0x6a6547, eu: 0x4e5440, ru: 0x484e42, ps: 0x8f7238 }[style];
-  const glove = { us: 0x7b6750, eu: 0x2a2928, ru: 0x2c2b29, ps: 0x7d6a3e }[style];
+  const glove = { us: 0x3d4236, eu: 0x2a2928, ru: 0x2c2b29, ps: 0x4a4230 }[style];
   const shellColor = { us: 0x7a8187, eu: 0x4f5558, ru: 0xe6e6df, ps: 0xececea }[style];
   const nomex: FabricOptions = { weave: 0.0024, bump: 0.35, rough: 0.14, wear: 0.16 };
-  const webbing: FabricOptions = { weave: 0.0036, bump: 0.55, rough: 0.1, wear: 0.1 };
+  const webbing: FabricOptions = { weave: 0.0036, bump: 0.25, rough: 0.1, wear: 0.1 };
   const leather: FabricOptions = { weave: 0, bump: 0.22, rough: 0.16, wear: 0.2 };
   const skin = M(0x9a7560, 0.62);
   applySkinRim(skin);
@@ -279,7 +282,7 @@ function kit(style: AircrewStyle): Kit {
   k = {
     suit: fabric(suit, 0.86, nomex),
     gsuit: fabric(gsuit, 0.8, nomex),
-    vest: fabric(0x30342b, 0.78, webbing),
+    vest: fabric(style === 'ps' ? 0x7c6430 : 0x30342b, 0.78, webbing),
     strap: fabric(style === 'ru' ? 0x4a4e44 : 0x5a5e55, 0.74, webbing),
     glove: fabric(glove, 0.58, leather),
     shell,
@@ -335,48 +338,11 @@ function ellipsoid(rx: number, ry: number, rz: number, at: THREE.Vector3, w = 20
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 
 /** Loft along +y with superellipse sections (w = half width, top = front, bot = back). */
-function trunk(secs: Section[], radial = 28): THREE.BufferGeometry {
+function stack(secs: Section[], radial = 28): THREE.BufferGeometry {
   const g = loft(secs, radial, 3, true);
   // loft runs along z with "top" up: turn it so z -> up and "top" -> forward (-z)
   g.applyMatrix4(new THREE.Matrix4().makeBasis(new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 0, -1), new THREE.Vector3(0, 1, 0)));
   return strip(g);
-}
-
-/**
- * A flat webbing strap laid along a curve over the body: `w` wide, `t` thick,
- * standing off the surface along the outward direction from the torso axis.
- */
-function ribbon(pts: THREE.Vector3[], w: number, t = 0.004, n = 24): THREE.BufferGeometry {
-  const c = new THREE.CatmullRomCurve3(pts);
-  const pos: number[] = [];
-  const idx: number[] = [];
-  const P = new THREE.Vector3(), T = new THREE.Vector3(), O = new THREE.Vector3(), S = new THREE.Vector3();
-  for (let i = 0; i <= n; i++) {
-    const u = i / n;
-    c.getPointAt(u, P);
-    c.getTangentAt(u, T);
-    // outward: from the torso axis (x = 0, z = 0.1) at this height
-    O.set(P.x, 0, P.z - 0.1);
-    if (O.lengthSq() < 1e-6) O.set(0, 0, -1);
-    O.normalize();
-    S.crossVectors(T, O).normalize();
-    O.crossVectors(S, T).normalize();
-    for (const [sx, oy] of [[-0.5, 0], [0.5, 0], [0.5, 1], [-0.5, 1]] as const) {
-      pos.push(P.x + S.x * sx * w + O.x * oy * t, P.y + S.y * sx * w + O.y * oy * t, P.z + S.z * sx * w + O.z * oy * t);
-    }
-    if (i > 0) {
-      const a = (i - 1) * 4, b = i * 4;
-      // top face, both edges, underside
-      for (const [p, q] of [[3, 2], [2, 1], [0, 3], [1, 0]] as const) {
-        idx.push(a + p, b + p, b + q, a + p, b + q, a + q);
-      }
-    }
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setIndex(idx);
-  g.computeVertexNormals();
-  return g;
 }
 
 /** A small flat patch coloured per vertex (rows of colour from top to bottom). */
@@ -400,37 +366,6 @@ function patch(w: number, h: number, rows: number[][], at: THREE.Vector3, normal
 /** Like join() but keeping the vertex colours. */
 function joinColored(gs: THREE.BufferGeometry[]): THREE.BufferGeometry {
   return join(gs);
-}
-
-/** The gloved hand closed round a grip: fist, thumb over the top, gauntlet cuff. */
-function fist(): THREE.BufferGeometry {
-  const parts: THREE.BufferGeometry[] = [];
-  // palm and wrapped fingers (the fist lies across the forearm axis)
-  const palm = new THREE.SphereGeometry(1, 18, 14);
-  palm.scale(0.046, 0.05, 0.052);
-  parts.push(strip(palm));
-  // four finger segments wrapped under
-  for (let i = 0; i < 4; i++) {
-    const f = new THREE.CapsuleGeometry(0.011, 0.03, 4, 10);
-    f.rotateX(Math.PI / 2);
-    f.translate(-0.027 + i * 0.018, 0.012, -0.04);
-    parts.push(strip(f));
-  }
-  // knuckle ridge
-  const kn = new THREE.CapsuleGeometry(0.017, 0.06, 4, 10);
-  kn.rotateZ(Math.PI / 2);
-  kn.translate(0, 0.024, -0.035);
-  parts.push(strip(kn));
-  // thumb along the top of the grip
-  const th = new THREE.CapsuleGeometry(0.013, 0.045, 4, 8);
-  th.rotateX(-0.9);
-  th.translate(-0.028, 0.04, -0.012);
-  parts.push(strip(th));
-  // gauntlet cuff
-  const cuff = new THREE.CylinderGeometry(0.045, 0.042, 0.03, 14);
-  cuff.translate(0, -0.04, 0);
-  parts.push(strip(cuff));
-  return join(parts);
 }
 
 /** A ribbed hose along a curve. */
@@ -587,126 +522,61 @@ export function addPilot(v: AirframeVisual, eye: THREE.Vector3, recline: number,
   else add(strip(roundBox(0.06, 0.03, 0.08, 0.01)), pm.darkMetal, stick);
 
   // --- the pilot -----------------------------------------------------------------------------------
-  const pelvis = V(0, -0.84, 0.12);
-  const secs: Section[] = [
-    { z: 0.0, w: 0.165, top: 0.095, bot: 0.1, n: 2.4 },
-    { z: 0.1, w: 0.165, top: 0.1, bot: 0.1, n: 2.4 },
-    { z: 0.24, w: 0.152, top: 0.098, bot: 0.095, n: 2.4 },
-    { z: 0.38, w: 0.175, top: 0.118, bot: 0.1, n: 2.5 },
-    { z: 0.51, w: 0.2, top: 0.112, bot: 0.1, n: 2.6 },
-    { z: 0.585, w: 0.19, top: 0.09, bot: 0.09, n: 2.4 },
-    { z: 0.635, w: 0.1, top: 0.062, bot: 0.062, n: 2 },
-  ];
-  add(trunk(secs).translate(pelvis.x, pelvis.y, pelvis.z), K.suit);
-  // survival vest over the chest and back, LPU collar over the shoulders
-  const vest = trunk(
-    secs.slice(2, 6).map((s) => ({ ...s, w: s.w + 0.014, top: s.top + 0.016, bot: s.bot + 0.012 })),
-  ).translate(pelvis.x, pelvis.y, pelvis.z);
-  const vp: THREE.BufferGeometry[] = [vest];
-  for (const sx of [-1, 1]) {
-    // flotation collar lobe from the chest over the shoulder to the back
-    const c = new THREE.CatmullRomCurve3([V(sx * 0.06, -0.42, -0.02), V(sx * 0.13, -0.275, -0.03), V(sx * 0.15, -0.2, 0.1), V(sx * 0.12, -0.3, 0.22)]);
-    vp.push(strip(new THREE.TubeGeometry(c, 16, 0.038, 10, false)));
-    // survival vest pockets, with their flap seams
-    vp.push(strip(roundBox(0.08, 0.1, 0.04, 0.012).translate(sx * 0.1, -0.5, -0.03)));
-    vp.push(strip(roundBox(0.085, 0.025, 0.044, 0.008).translate(sx * 0.1, -0.462, -0.03)));
-    vp.push(strip(roundBox(0.06, 0.06, 0.03, 0.01).translate(sx * 0.14, -0.6, 0.0)));
-  }
-  add(join(vp), K.vest);
-  // the torso harness: shoulder straps over the chest to the lap, the lap belt,
-  // the chest strap, the leg straps round the thighs
-  const straps: THREE.BufferGeometry[] = [];
-  for (const sx of [-1, 1]) {
-    straps.push(ribbon([V(sx * 0.1, -0.24, 0.1), V(sx * 0.105, -0.3, -0.03), V(sx * 0.1, -0.42, -0.06), V(sx * 0.085, -0.56, -0.07), V(sx * 0.08, -0.7, -0.03)], 0.048, 0.006));
-    straps.push(ribbon([V(sx * 0.1, -0.24, 0.1), V(sx * 0.11, -0.3, 0.2), V(sx * 0.1, -0.42, 0.24)], 0.046, 0.006, 10));
-    const ring = new THREE.TorusGeometry(0.085, 0.012, 6, 18);
-    ring.rotateY(Math.PI / 2);
-    ring.rotateZ(0.1);
-    ring.translate(sx * 0.11, -0.8, -0.02);
-    straps.push(strip(ring));
-  }
-  straps.push(ribbon([V(-0.17, -0.72, 0.0), V(-0.09, -0.74, -0.08), V(0, -0.745, -0.1), V(0.09, -0.74, -0.08), V(0.17, -0.72, 0.0)], 0.05, 0.007));
-  straps.push(ribbon([V(-0.1, -0.44, -0.06), V(0, -0.45, -0.085), V(0.1, -0.44, -0.06)], 0.03, 0.005, 10));
-  add(join(straps), K.strap);
-  // Koch fittings, buckles and the regulator on the chest
+  const J: Joints = { hip: V(0.108, -0.795, 0.1), knee: V(0.13, -0.73, -0.36), ankle: V(0.13, (o.ankle?.[0] ?? -1.15) + 0.005, o.ankle?.[1] ?? -0.47), shoulder: V(0.208, -0.258, 0.12), neck: V(0, -0.19, 0.1), pelvis: V(0, -0.785, 0.125), chest: V(0, -0.42, 0.125) };
+  const key = `${J.ankle.y} ${J.ankle.z}`, plain = o.style === 'ps', body = trunkField(J), coat = vestField(J), leg = legsField(J, plain);
+  add(strip(trunk('out', J, 0.021)), K.suit);
+  // the survival vest with its pockets, and the life vest's collar over the shoulders
+  add(strip(vest('out', J, 0.0135)), K.vest);
+  // the harness over it: shoulder straps, chest strap, lap belt
+  const H0 = harness(J, plain, 0.0085);
+  add(join(H0.webs.map(strip)), K.strap);
   const fits: THREE.BufferGeometry[] = [];
-  for (const sx of [-1, 1]) {
-    fits.push(strip(roundBox(0.05, 0.05, 0.02, 0.006).translate(sx * 0.1, -0.36, -0.065)));
-    fits.push(strip(roundBox(0.056, 0.035, 0.022, 0.006).translate(sx * 0.085, -0.7, -0.045)));
-  }
-  fits.push(strip(roundBox(0.05, 0.04, 0.022, 0.006).translate(0, -0.745, -0.11)));
-  fits.push(strip(roundBox(0.045, 0.035, 0.03, 0.008).translate(-0.07, -0.42, -0.04)));
+  for (const q of H0.chest) fits.push(...buckle(0.05, 0.034).map((g) => strip(g.translate(q.x, q.y, q.z))));
+  for (const q of H0.hips) fits.push(...buckle(0.03, 0.05).map((g) => strip(g.rotateX(-0.81).translate(q.x, q.y, q.z))));
+  fits.push(strip(roundBox(0.06, 0.05, 0.016, 0.006).rotateX(-0.81).translate(H0.lock.x, H0.lock.y, H0.lock.z)));
   add(join(fits), K.fitting);
+  const onSuit = (x: number, y: number, z: number, n: THREE.Vector3) => surfaceAt((a, b, c) => Math.min(body(a, b, c), coat(a, b, c)), V(x, y, z), n, 0.0035);
   // patches: the name tag, the flag on the left shoulder, the squadron patch on the right
   const flag = o.style === 'us' || o.style === 'ps'
     ? [[0xb22234], [0xffffff], [0xb22234], [0xffffff], [0xb22234], [0xffffff], [0xb22234]]
     : o.style === 'eu' ? [[0x006aa7], [0xfecc02], [0x006aa7]] : [[0xffffff], [0x0039a6], [0xd52b1e]];
   const patches: THREE.BufferGeometry[] = [
-    patch(0.09, 0.03, [[0x2a1d14]], V(0.1, -0.32, -0.085), V(0, 0.25, -1)),
-    patch(0.055, 0.035, flag, V(-0.2, -0.33, 0.05), V(-1, 0.1, -0.3)),
-    patch(0.05, 0.05, [[0x1f2d5c], [0xc9a227], [0x1f2d5c]], V(0.2, -0.33, 0.05), V(1, 0.1, -0.3)),
+    patch(0.09, 0.03, [[0x2a1d14]], onSuit(0.125, -0.36, 0.1, V(0, 0.1, -1)), V(0.1, 0.1, -1)),
+    patch(0.055, 0.035, flag, onSuit(-0.208, -0.272, 0.11, V(-1, 0.1, -0.3)), V(-1, 0.1, -0.3)),
+    patch(0.05, 0.05, [[0x1f2d5c], [0xc9a227], [0x1f2d5c]], onSuit(0.208, -0.272, 0.11, V(1, 0.1, -0.3)), V(1, 0.1, -0.3)),
   ];
   add(joinColored(patches), K.patch);
 
   // legs: thigh and calf in the G-suit chaps, knees, boots, the kneeboard on the right thigh
-  const leg: THREE.BufferGeometry[] = [];
-  const legG: THREE.BufferGeometry[] = [];
-  const bootG: THREE.BufferGeometry[] = [];
-  const lacing: THREE.BufferGeometry[] = [];
+  add(strip(legs('out ' + key, J, 0.0205, plain)), K.gsuit);
+  const bootG: THREE.BufferGeometry[] = [], lacing: THREE.BufferGeometry[] = [], webs: THREE.BufferGeometry[] = [];
   for (const sx of [-1, 1]) {
-    const hip = V(sx * 0.095, -0.81, 0.08);
-    const knee = V(sx * 0.125, -0.73, -0.36);
-    const ankle = V(sx * 0.13, o.ankle?.[0] ?? -1.15, o.ankle?.[1] ?? -0.47);
-    legG.push(along(limb(hip.distanceTo(knee), [[0.075, 0], [0.086, 0.12], [0.08, 0.5], [0.064, 0.9], [0.058, 1]]), hip, knee));
-    leg.push(ellipsoid(0.062, 0.06, 0.066, knee, 14, 10));
-    legG.push(along(limb(knee.distanceTo(ankle), [[0.058, 0], [0.062, 0.2], [0.052, 0.65], [0.042, 1]]), knee, ankle));
-    // G-suit lacing down the outside of the thigh and calf
-    for (let i = 0; i < 5; i++) {
-      const t = 0.2 + i * 0.15;
-      const p = hip.clone().lerp(knee, t);
-      lacing.push(strip(new THREE.TorusGeometry(0.012, 0.004, 5, 10).rotateY(Math.PI / 2).translate(p.x + sx * 0.08, p.y + 0.01, p.z)));
+    const hip = J.hip.clone().setX(sx * J.hip.x), knee = J.knee.clone().setX(sx * J.knee.x), ankle = J.ankle.clone().setX(sx * J.ankle.x);
+    bootG.push(strip(boot(0.0145).rotateX(0.22).translate(ankle.x, ankle.y, ankle.z)));
+    // the boot's laces
+    for (let k = 0; k < 6; k++) lacing.push(strip(new THREE.CylinderGeometry(0.0024, 0.0024, 0.04, 5).rotateZ(Math.PI / 2).translate(0, 0.062 - k * 0.0165 + Math.max(0, k - 4) * 0.006, -0.038 - Math.max(0, k - 2) * 0.0185).rotateX(0.22).translate(ankle.x, ankle.y, ankle.z)));
+    // the garters, and the anti-g suit's lacing down the outer side
+    for (const [a, b, t] of [[hip, knee, 0.84], [knee, ankle, 0.7]] as const) { const r = round(a, b, t, 20); webs.push(strip(girdle(leg, r.rays, 0.024, r.axis, 0.0065))); }
+    if (!plain) for (const [a, b] of [[hip, knee], [knee, ankle]] as const) {
+      const at = (t: number, up: number) => { const d = b.clone().sub(a).normalize(), u = V(1, 0, 0).cross(d).normalize(); if (u.y < 0) u.negate(); return surfaceAt(leg, a.clone().lerp(b, t), V(sx, 0, 0).addScaledVector(u, up), 0.003); };
+      for (let k = 0; k < 7; k++) { const t = 0.24 + k * 0.066; lacing.push(strip(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([at(t, 0.75), at(t + 0.03, 0.5), at(t + 0.06, 0.25)]), 3, 0.0016, 4))); }
     }
-    for (let i = 0; i < 4; i++) {
-      const p = knee.clone().lerp(ankle, 0.25 + i * 0.17);
-      lacing.push(strip(new THREE.TorusGeometry(0.01, 0.0035, 5, 10).rotateY(Math.PI / 2).translate(p.x + sx * 0.058, p.y, p.z)));
-    }
-    // boot: upper, sole, laces
-    const b = roundBox(0.1, 0.11, 0.27, 0.035);
-    b.rotateX(-0.25);
-    b.translate(ankle.x, ankle.y - 0.035, ankle.z - 0.08);
-    bootG.push(strip(b));
-    const sole = roundBox(0.104, 0.025, 0.28, 0.01);
-    sole.rotateX(-0.25);
-    sole.translate(ankle.x, ankle.y - 0.085, ankle.z - 0.085);
-    bootG.push(strip(sole));
-    bootG.push(along(limb(0.1, [[0.046, 0], [0.047, 1]], 12), V(ankle.x, ankle.y - 0.02, ankle.z + 0.01), V(ankle.x, ankle.y + 0.07, ankle.z + 0.03)));
-    for (let i = 0; i < 4; i++) lacing.push(strip(new THREE.TorusGeometry(0.02, 0.003, 5, 10).rotateX(Math.PI / 2 - 0.3).translate(ankle.x, ankle.y + 0.0 + i * 0.02, ankle.z - 0.06 - i * 0.012)));
-    // shoulder
-    leg.push(ellipsoid(0.066, 0.06, 0.064, V(sx * 0.195, -0.258, 0.12), 14, 10));
   }
   // kneeboard strapped to the right thigh
   const kb = roundBox(0.12, 0.016, 0.16, 0.006);
   kb.rotateX(0.2);
   kb.translate(0.135, -0.66, -0.2);
   add(join([strip(kb), strip(roundBox(0.1, 0.004, 0.13, 0.002).rotateX(0.2).translate(0.135, -0.65, -0.2))]), K.console);
-  add(join(leg), K.suit);
-  add(join(legG), K.gsuit);
+  add(join(webs), K.strap);
   add(join(bootG), K.boot);
   add(join(lacing), K.rubber);
-  // the neck rises from the suit collar right up into the helmet
-  add(along(limb(0.05, [[0.062, 0], [0.058, 1]], 16), V(0, -0.215, 0.1), V(0, -0.165, 0.098)), K.suit);
-  const collar = new THREE.TorusGeometry(0.062, 0.014, 8, 20);
-  collar.rotateX(Math.PI / 2);
-  collar.translate(0, -0.2, 0.098);
-  add(strip(collar), K.suit);
-
   // --- the head: everything from the neck up turns together -------------------------------------
   const neck = V(0, -0.17, 0.098);
   const head = new THREE.Group();
   head.position.copy(neck);
   frame.add(head);
   const H = (x: number, y: number, z: number) => V(x - neck.x, y - neck.y, z - neck.z);
-  add(along(limb(0.125, [[0.054, 0], [0.05, 0.6], [0.052, 1]], 16), H(0, -0.175, 0.098), H(0, -0.05, 0.095)), K.skin, head);
+  if (o.style === 'ps') add(along(limb(0.125, [[0.062, 0], [0.058, 0.6], [0.058, 1]], 16), H(0, -0.175, 0.098), H(0, -0.05, 0.095)), K.skin, head);
 
   // helmet: the shell (painted, with UVs for its markings), the lower half open at the face
   const hc = H(0, 0.015, 0.085);
@@ -717,23 +587,9 @@ export function addPilot(v: AirframeVisual, eye: THREE.Vector3, recline: number,
   crown.translate(hc.x, hc.y, hc.z);
   for (const k of Object.keys(crown.attributes)) if (k !== 'position' && k !== 'normal' && k !== 'uv') crown.deleteAttribute(k);
   add(crown, K.shell, head);
-  const hs: THREE.BufferGeometry[] = [];
-  const lower = new THREE.SphereGeometry(1, 36, 14, Math.PI * 1.8, Math.PI * 1.4, Math.PI * 0.53, Math.PI * 0.36);
-  lower.scale(0.128, 0.142, 0.15);
-  lower.translate(hc.x, hc.y, hc.z);
-  hs.push(strip(lower));
-  // rolled edge round the face opening, ear cups each side, the rear lip
-  const edge = new THREE.TorusGeometry(1, 0.075, 8, 28, Math.PI * 0.62);
-  edge.rotateZ(Math.PI * 0.69);
-  edge.scale(0.098, 0.09, 1);
-  edge.rotateX(-0.2);
-  edge.translate(hc.x, hc.y - 0.072, hc.z - 0.108);
-  hs.push(strip(edge));
-  for (const sx of [-1, 1]) hs.push(ellipsoid(0.028, 0.05, 0.052, V(hc.x + sx * 0.128, hc.y - 0.06, hc.z + 0.01), 14, 10));
-  hs.push(strip(roundBox(0.2, 0.03, 0.05, 0.012).translate(hc.x, hc.y - 0.1, hc.z + 0.12)));
-  add(join(hs), K.shellPlain, head);
-  // the head inside: face in the opening (mostly hidden by the visor and mask), the skull in the padding
-  add(ellipsoid(0.08, 0.11, 0.118, V(hc.x, hc.y - 0.028, hc.z + 0.006), 24, 18), K.skin, head);
+  add(strip(helmetLower().translate(hc.x, hc.y, hc.z)), K.shellPlain, head);
+  // the head inside: a man's face in the opening, his jaw and neck below the helmet
+  add(strip(face().translate(hc.x, hc.y, hc.z)), K.skin, head);
   // brows and the nose bridge seen through the visor
   add(join([
     ellipsoid(0.03, 0.008, 0.012, V(hc.x - 0.03, hc.y - 0.012, hc.z - 0.108), 10, 6),
@@ -755,13 +611,10 @@ export function addPilot(v: AirframeVisual, eye: THREE.Vector3, recline: number,
   // helmet-sight mount above the visor: JHMCS, Striker or the Russian sight's bulkier housing
   if (o.style === 'eu') dark.push(strip(roundBox(0.11, 0.035, 0.06, 0.012).translate(hc.x, hc.y + 0.115, hc.z - 0.1)));
   else dark.push(strip(roundBox(0.07, 0.03, 0.05, 0.01).translate(hc.x, hc.y + 0.12, hc.z - 0.1)));
-  // chin strap and cup
-  dark.push(ellipsoid(0.034, 0.02, 0.026, V(hc.x, hc.y - 0.2, hc.z - 0.06), 12, 8));
   add(join(dark), K.shellDark, head);
-  for (const sx of [-1, 1]) {
-    const cs = new THREE.BoxGeometry(0.004, 0.09, 0.016);
-    add(along(cs.translate(0, 0.045, 0), V(hc.x + sx * 0.02, hc.y - 0.2, hc.z - 0.06), V(hc.x + sx * 0.11, hc.y - 0.11, hc.z - 0.01)), K.strap, head);
-  }
+  // the chin strap, tight under the jaw from ear to ear
+  const jaw = faceField(), under = Array.from({ length: 15 }, (_, k): [THREE.Vector3, THREE.Vector3] => { const a = ((k - 7) / 7) * 1.5; return [V(0, -0.085, -0.03), V(Math.sin(a), -Math.cos(a), -0.1)]; });
+  add(strip(girdle(jaw, under, 0.017, V(0, 0, 1), 0.004, false).translate(hc.x, hc.y, hc.z)), K.strap, head);
 
   // oxygen mask, modelled on the MBU-20/P: a hard shell over nose and mouth,
   // narrow at the bridge and wide at the chin, the rubber face seal behind it,
@@ -777,12 +630,12 @@ export function addPilot(v: AirframeVisual, eye: THREE.Vector3, recline: number,
     { z: 0.104, w: 0.03, top: 0.042, bot: 0.012, n: 2.1 },
     { z: 0.124, w: 0.012, top: 0.022, bot: 0.008, n: 2.0 },
   ];
-  const maskShell = trunk(maskSecs, 28);
+  const maskShell = stack(maskSecs, 28);
   maskShell.rotateX(-0.12);
   maskShell.translate(hc.x, my, mz);
   add(maskShell, K.mask, head);
   // face seal: a slightly wider, flatter rim against the face
-  const seal = trunk(maskSecs.map((q) => ({ ...q, w: q.w + 0.006, top: q.top * 0.35, bot: q.bot + 0.004 })), 20);
+  const seal = stack(maskSecs.map((q) => ({ ...q, w: q.w + 0.006, top: q.top * 0.35, bot: q.bot + 0.004 })), 20);
   seal.rotateX(-0.12);
   seal.translate(hc.x, my, mz + 0.004);
   add(seal, K.rubber, head);
@@ -815,24 +668,27 @@ export function addPilot(v: AirframeVisual, eye: THREE.Vector3, recline: number,
   }
 
   // --- arms: the left on the throttle, the right on the stick; both posed every frame --------------
-  const armParts = (upper: THREE.Object3D, fore: THREE.Object3D, L1: number, L2: number, watch: boolean) => {
-    add(limb(L1, [[0.056, 0], [0.058, 0.2], [0.048, 1]]), K.suit, upper);
-    add(ellipsoid(0.048, 0.046, 0.048, V(0, L1, 0), 12, 10), K.suit, upper);
-    add(limb(L2 - 0.05, [[0.046, 0], [0.042, 0.6], [0.036, 0.85], [0.043, 0.9], [0.043, 1]]), K.suit, fore);
-    // pen pocket on the upper arm
-    add(strip(roundBox(0.03, 0.08, 0.01, 0.004).translate(-0.05, L1 * 0.5, 0.0)), K.suit, upper);
-    if (watch) {
-      add(strip(new THREE.TorusGeometry(0.04, 0.006, 6, 18).translate(0, L2 - 0.08, 0)), K.rubber, fore);
-      add(strip(new THREE.CylinderGeometry(0.014, 0.014, 0.008, 14).rotateZ(Math.PI / 2).translate(-0.04, L2 - 0.08, 0)), K.fitting, fore);
+  const armParts = (upper: THREE.Object3D, fore: THREE.Object3D, L1: number, L2: number, left: boolean) => {
+    const put = (g: THREE.BufferGeometry, m: THREE.Material, to: THREE.Object3D) => add(strip(left ? mirrored(g) : g), m, to);
+    put(sleeve(L1, false, 0.0145, 1.13, 1), K.suit, upper);
+    put(sleeve(L2, true, 0.0135, 1.1, 2), K.suit, fore);
+    if (left) {
+      add(strip(new THREE.TorusGeometry(0.0445, 0.0042, 6, 20).scale(1, 1, 2).rotateX(Math.PI / 2).translate(0, L2 - 0.045, 0)), K.rubber, fore);
+      add(strip(new THREE.CylinderGeometry(0.0165, 0.018, 0.01, 16).rotateZ(Math.PI / 2).translate(-0.0485, L2 - 0.045, 0)), K.fitting, fore);
     }
-    add(fist().translate(0, L2 - 0.02, 0), K.glove, fore);
   };
+  // the gloved hands hold the grips and move with them; the sleeves reach for their wrists
+  const M4 = () => new THREE.Matrix4(), RH = 0.0255, LH = 0.03;
+  const hr = M4().makeTranslation(0, gy - 0.018, 0).multiply(M4().makeRotationX(-0.15)).multiply(M4().makeRotationY(side ? -0.5 : 0)), hl = M4().makeTranslation(0.015, 0.117, -0.01).multiply(M4().makeRotationX(0.36)).multiply(M4().makeRotationZ(-Math.PI / 2 + 0.06));
+  add(strip(handShape(RH, 0.0066).applyMatrix4(hr)), K.glove, stick);
+  add(strip(mirrored(handShape(LH, 0.0066)).applyMatrix4(hl)), K.glove, throttle);
+  const lw = wristOf(LH);
   const upper = new THREE.Group();
   const fore = new THREE.Group();
   const lUpper = new THREE.Group();
   const lFore = new THREE.Group();
   frame.add(upper, fore, lUpper, lFore);
-  const L1 = 0.3, L2 = 0.31;
+  const L1 = 0.31, L2 = 0.285;
   armParts(upper, fore, L1, L2, false);
   armParts(lUpper, lFore, L1, L2, true);
 
@@ -840,13 +696,11 @@ export function addPilot(v: AirframeVisual, eye: THREE.Vector3, recline: number,
     stick,
     upper,
     fore,
-    shoulder: V(0.2, -0.258, 0.12),
-    base,
-    gripLen,
-    handOff: V(0.006, -0.01, 0.012),
+    shoulder: J.shoulder.clone(),
+    wrist: wristOf(RH).applyMatrix4(hr),
     l1: L1,
     l2: L2,
-    pole: side ? V(0.45, -0.55, 0.7) : V(0.6, -0.7, 0.45),
+    pole: side ? V(0.3, -0.65, 0.7) : V(0.35, -0.8, 0.45),
     travel: side ? [0.1, 0.1] : [0.22, 0.18],
     p: 0,
     r: 0,
@@ -856,11 +710,11 @@ export function addPilot(v: AirframeVisual, eye: THREE.Vector3, recline: number,
     throttle,
     lUpper,
     lFore,
-    lShoulder: V(-0.2, -0.258, 0.12),
+    lShoulder: J.shoulder.clone().setX(-J.shoulder.x),
     tBase,
     tTravel,
-    tHandOff: V(0.015, 0.125, -0.012),
-    lPole: V(-0.6, -0.6, 0.5),
+    tWrist: V(-lw.x, lw.y, lw.z).applyMatrix4(hl),
+    lPole: V(-0.22, -0.8, 0.5),
     t: 0.75,
     time: 0,
   };
@@ -875,42 +729,16 @@ export function rigFrames(r: PilotRig): THREE.Object3D[] {
   return [r.stick, r.upper, r.fore, r.head, r.throttle, r.lUpper, r.lFore];
 }
 
-/** Elbow position for a two-bone arm from shoulder s to hand h, bending toward `pole`. */
-function elbow(s: THREE.Vector3, h: THREE.Vector3, l1: number, l2: number, pole: THREE.Vector3, out = new THREE.Vector3()): THREE.Vector3 {
-  const dir = _d.subVectors(h, s);
-  let d = dir.length();
-  dir.divideScalar(Math.max(d, 1e-6));
-  d = Math.min(d, l1 + l2 - 1e-4);
-  const a = (l1 * l1 - l2 * l2 + d * d) / (2 * d);
-  const hh = Math.sqrt(Math.max(0, l1 * l1 - a * a));
-  const pl = _p.copy(pole).addScaledVector(dir, -pole.dot(dir)).normalize();
-  return out.copy(s).addScaledVector(dir, a).addScaledVector(pl, hh);
-}
-const _d = new THREE.Vector3();
-const _p = new THREE.Vector3();
-const _g = new THREE.Vector3();
-const _e = new THREE.Vector3();
 const _h = new THREE.Vector3();
-const _q = new THREE.Quaternion();
-
-function arm(shoulder: THREE.Vector3, hand: THREE.Vector3, r: PilotRig, pole: THREE.Vector3, upper: THREE.Object3D, fore: THREE.Object3D): void {
-  elbow(shoulder, hand, r.l1, r.l2, pole, _e);
-  upper.position.copy(shoulder);
-  upper.quaternion.copy(_q.setFromUnitVectors(UP, _d.subVectors(_e, shoulder).normalize()));
-  fore.position.copy(_e);
-  fore.quaternion.copy(_q.setFromUnitVectors(UP, _d.subVectors(hand, _e).normalize()));
-}
 
 /** Stick deflection (pitch, roll in -1..1), throttle (0..1.1), head (yaw, pitch rad) and the arms following. */
 export function poseRig(r: PilotRig, pitch: number, roll: number, throttle = r.t, headYaw = r.hy, headPitch = r.hp): void {
   r.stick.rotation.set(pitch * r.travel[0], 0, -roll * r.travel[1]);
-  _g.set(0, r.gripLen, 0).applyEuler(r.stick.rotation).add(r.base);
-  _h.copy(_g).add(r.handOff);
-  arm(r.shoulder, _h, r, r.pole, r.upper, r.fore);
+  r.stick.updateMatrix();
+  poseArm(r.upper, r.fore, r.shoulder, _h.copy(r.wrist).applyMatrix4(r.stick.matrix), r.l1, r.l2, r.pole);
   const t = Math.min(1, Math.max(0, throttle / 1.1));
   r.throttle.position.copy(r.tBase).addScaledVector(r.tTravel, t);
-  _h.copy(r.throttle.position).add(r.tHandOff);
-  arm(r.lShoulder, _h, r, r.lPole, r.lUpper, r.lFore);
+  poseArm(r.lUpper, r.lFore, r.lShoulder, _h.copy(r.throttle.position).add(r.tWrist), r.l1, r.l2, r.lPole);
   r.head.rotation.set(headPitch, headYaw, 0, 'YXZ');
 }
 

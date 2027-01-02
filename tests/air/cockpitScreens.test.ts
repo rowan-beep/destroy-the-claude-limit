@@ -78,17 +78,18 @@ test('every jet: no more than a tenth of any screen is hidden with the stick cen
   for (const p of await all) for (const [id, part] of hidden(p)) assert.ok(part <= 0.1, `${p.type} ${id}: ${Math.round(part * 100)}% hidden`);
 });
 
-test('the Su-57\'s short stick: 10 cm off the shaft, the grip still on it; the other centre sticks as they were', async () => {
+test("the Su-57's short stick: 10 cm off the shaft (the F/A-18E's 3 cm), the grip still on it; the other centre sticks full length", async () => {
   for (const { type, c, stick } of await all) {
     if (c.layout.stick === 'side') continue;
     const at = stick.rotation.clone();
     stick.rotation.set(0, 0, 0);
     c.root.updateMatrixWorld(true);
     const base = stick.getWorldPosition(new THREE.Vector3()).y;
-    const shaft = new THREE.Box3().setFromObject(stick.children[0]), grip = new THREE.Box3().setFromObject(stick.children[1]);
+    const shaft = new THREE.Box3().setFromObject(stick.children[0]), grip = new THREE.Box3();
+    for (const o of stick.children.slice(1)) grip.expandByObject(o);
     stick.rotation.copy(at);
     assert.ok(Math.abs(shaft.min.y - base) < 1e-6, `${type}: the shaft stands on its base`);
-    assert.ok(Math.abs(shaft.max.y - base - (type === 'SU57' ? 0.24 : 0.34)) < 1e-6, `${type}: shaft ${(shaft.max.y - base).toFixed(3)} m`);
+    assert.ok(Math.abs(shaft.max.y - base - (0.33 - (c.layout.stickShort ?? 0))) < 1e-6, `${type}: shaft ${(shaft.max.y - base).toFixed(3)} m`);
     assert.ok(grip.min.y < shaft.max.y && grip.max.y > shaft.max.y, `${type}: the grip is on the shaft`);
   }
 });

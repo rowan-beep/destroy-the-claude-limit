@@ -405,6 +405,7 @@ export const COCKPIT_LAYOUTS: Record<AircraftType, CockpitLayout> = {
   // instruments (attitude, altimeter, airspeed, climb) low on the right; black panels in a dark gull grey tub; centre stick, twin
   // throttles, the SJU-17 seat. GUESS: places good to about 1 cm; the MPCD is the real jet's size, larger than the model's.
   FA18EF: {
+    stickShort: 0.03, // so the new grip and glove leave the lower display in sight
     panelDist: 0.56,
     panelDrop: 0.19,
     panelTilt: 0.2,
@@ -745,6 +746,8 @@ export const COCKPIT_LAYOUTS: Record<AircraftType, CockpitLayout> = {
     seat: 0x3a3631,
     glare: 0x1a1c1e,
     seatKind: 'x15',
+    // (the silver pressure suit)
+    suit: 0x8f9396,
     panelShape: 'arch',
     label: 'X-15',
     lockShoot: false,
