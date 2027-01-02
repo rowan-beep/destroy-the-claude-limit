@@ -232,7 +232,7 @@ export function buildDetailsMig31(v: AirframeVisual, skin: (g: Geo) => void): vo
     const R = poly([[8.83, 0.7], [9.08, 0.695], [9.23, 0.686], [9.4, 0.669], [9.55, 0.65]]), gap = (z: number, h: number) => 0.735 - Math.sqrt(R(z) ** 2 - h * h) + 0.012;
     for (const [h, z1, s] of [[0.5, 9.36, 1], [0.47, 9.52, -1]]) {
       const zs = spread(8.8, z1, 7), at = (z: number, t: number, d: number): P3 => { const w = gap(z, h); return [w * t, ENGINE.y + s * (h - 0.05 * Math.abs(t) ** 3 - d), z]; }, T = [-1, -0.7, -0.35, 0, 0.35, 0.7, 1];
-      const ring = (z: number, k = 1) => { const top = T.map((t) => at(z, t, 0)), low = [...T].reverse().map((t) => at(z, t, 0.022 * k)); return s > 0 ? [...top, ...low, top[0]] : [...top, ...low, top[0]].reverse(); };
+      const ring = (z: number, k = 1) => { const top = T.map((t) => at(z, t, 0)), low = [...T].reverse().map((t) => at(z, t, 0.022 * k)); return s > 0 ? [...top, ...low, top[0]].reverse() : [...top, ...low, top[0]]; };
       (s > 0 ? burnt : body).push(creased(sheet([...zs.map((z) => ring(z)), ring(z1, 0.02)]), 35), strip(new THREE.BoxGeometry(0.02, 0.018, z1 - 8.9).translate(0, ENGINE.y + s * (h + 0.006), (z1 + 8.9) / 2)));
       for (const e of [-1, 1]) (s > 0 ? burnt : body).push(strip(new THREE.BoxGeometry(0.016, 0.04, z1 - 8.95).translate(e * 0.085, ENGINE.y + s * (h - 0.035), (z1 + 8.95) / 2)));
     }

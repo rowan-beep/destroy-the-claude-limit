@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { coatInsides } from './inside';
 import { clusterSimplify } from './simplify';
 import type { Aircraft } from '../aircraft';
 import { AirframeVisual, FarLod, setLodScale } from './visual';
@@ -161,6 +162,7 @@ export function createAirframe(ac: Aircraft, hero = false): AirframeVisual {
   }
   const t = template(ac, hero);
   const v = t.cloneFor(ac);
+  coatInsides(v.root);
   v.buildStores();
   const key = [...templates].find(([, x]) => x === t)![0];
   users.set(key, (users.get(key) ?? 0) + 1);

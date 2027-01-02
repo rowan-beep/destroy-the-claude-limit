@@ -90,10 +90,10 @@ export function buildFA18(v: AirframeVisual): void {
     loftProfile({ stations: mergeStations([TAIL_Z0], span(RIDGE_Z, END_Z, 0.09)), ...LOFTS.tail }), stern(),
     loftProfile({ stations: span(RIDGE_Z, RIDGE_END, 0.09), ...LOFTS.ridge }),
   ])));
-  // (the extensions end in a flat face against the wing's root)
+  // (the extensions end in a flat face against the wing's root; it stops above the intakes, whose ducts run on through here)
   {
     const s = new THREE.Shape();
-    bodyRing(LEX_END).forEach(([x, y], i) => (i ? s.lineTo(x, y) : s.moveTo(x, y)));
+    bodyRing(LEX_END).map(([x, y]): P2 => [x, Math.max(y, 0.28)]).forEach(([x, y], i) => (i ? s.lineTo(x, y) : s.moveTo(x, y)));
     skin(strip(new THREE.ShapeGeometry(s).translate(0, 0, LEX_END)));
   }
   // (the body behind the intakes starts lower and wider than the one ahead of it: its open front, between the body, the intake's wall and

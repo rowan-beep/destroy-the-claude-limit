@@ -95,6 +95,13 @@ export interface StationDef {
   toeIn?: number;
   /** a missile here rides this much lower than a bomb would (m): the depth of the rail under a pylon whose own size stays the same */
   railDrop?: number;
+  /** a tank or a bomb here hangs this much lower than the common rules would put it (m): under a pylon deeper than the missiles on its flanks need */
+  hungDrop?: number;
+  /**
+   * Where a missile's middle sits along the jet when it is not pos[2] (m, body z): on a long pylon the launchers hang well ahead of
+   * the tanks and bombs, which keep pos[2]. Only the store's drawn and launch position read it (storeCenterZ).
+   */
+  attachZ?: number;
   /** twin rack with a dual bomb rack (the Super Hornet's BRU-55): two bombs ride side by side, each at its own x, not one at the pylon centre */
   dual?: boolean;
   /**
@@ -302,10 +309,20 @@ const F15_HANG_IB = 0.287;
 const F15_HANG_OB = 0.312;
 /** the Eagle's wing pylons are slim: the blade ends level with the missiles' lower half, not below them */
 const F15_RACK_DEPTH = 0.07;
+// where the missiles' middles really are along the pylons (F-15EX and F-15QA pictures: about the leading edge on the inner one, half a
+// metre behind it on the outer), how far out and how high on the inner pylon's flank they sit, how high on the outer one's beam, and how
+// far the inner keel is below them for a tank (F-15EX from straight ahead, 2025: 0.4 m out, 0.3 under the wing)
+const F15_AZ_IB = 0.6;
+const F15_AZ_OB = 2.7;
+const F15_AX_IB = 0.4;
+const F15_ATTACH_IB = 0.22;
+const F15_ATTACH_OB = 0.21;
+const F15_TANK_DROP = 0.19;
 /** the inner wing racks' lower tier (stations 14-17): a second pair of AMRAAM rails this far below
- * the upper pair, clear of the upper missiles' X-tail fins (0.2 m below their centre line) and of the
- * lower missiles' own launchers on their backs */
-const F15_RACK_LOW = 0.5;
+ * the upper pair and a little further aft, on the beam under the keel (the F-15C that tested the rack, 2017:
+ * 0.33 to 0.35 m, its lower missiles 0.3 m out where the upper ones are 0.4) */
+const F15_RACK_LOW = 0.35;
+const F15_AZ_LOW = F15_AZ_IB + 0.15;
 
 // ---------------------------------------------------------------------------
 // F-15EX Eagle II
@@ -376,24 +393,24 @@ const F15EX: AircraftSpec = {
     port: [1.715, 0.475, -2.1],
   },
   stations: [
-    { id: 1, label: 'LW OB-O', pos: [-(F15_RX_OB + 0.3), 0, F15_RZ_OB], allowed: [AIM9, AIM120], mount: 'pylon', hang: F15_HANG_OB, rack: -F15_RX_OB, rackDepth: F15_RACK_DEPTH },
-    { id: 2, label: 'LW OB-I', pos: [-(F15_RX_OB - 0.3), 0, F15_RZ_OB], allowed: [AIM120, AIM9], mount: 'pylon', hang: F15_HANG_OB, rack: -F15_RX_OB, rackDepth: F15_RACK_DEPTH },
-    { id: 3, label: 'LW IB-O', pos: [-(F15_RX_IB + 0.3), 0, F15_RZ_IB], allowed: [AIM120, AIM9, TANK, GBU31], mount: 'pylon', hang: F15_HANG_IB, rack: -F15_RX_IB, rackDepth: F15_RACK_DEPTH },
-    { id: 4, label: 'LW IB-I', pos: [-(F15_RX_IB - 0.3), 0, F15_RZ_IB], allowed: [AIM120, AIM9], mount: 'pylon', hang: F15_HANG_IB, rack: -F15_RX_IB, rackDepth: F15_RACK_DEPTH },
+    { id: 1, label: 'LW OB-O', pos: [-(F15_RX_OB + 0.3), 0, F15_RZ_OB], allowed: [AIM9, AIM120], mount: 'pylon', hang: F15_HANG_OB, rack: -F15_RX_OB, rackDepth: F15_RACK_DEPTH, attach: F15_ATTACH_OB, attachZ: F15_AZ_OB },
+    { id: 2, label: 'LW OB-I', pos: [-(F15_RX_OB - 0.3), 0, F15_RZ_OB], allowed: [AIM120, AIM9], mount: 'pylon', hang: F15_HANG_OB, rack: -F15_RX_OB, rackDepth: F15_RACK_DEPTH, attach: F15_ATTACH_OB, attachZ: F15_AZ_OB },
+    { id: 3, label: 'LW IB-O', pos: [-(F15_RX_IB + 0.3), 0, F15_RZ_IB], allowed: [AIM120, AIM9, TANK, GBU31], mount: 'pylon', hang: F15_HANG_IB, rack: -F15_RX_IB, rackDepth: F15_RACK_DEPTH, attach: F15_ATTACH_IB, attachX: -(F15_RX_IB + F15_AX_IB), attachZ: F15_AZ_IB, hungDrop: F15_TANK_DROP },
+    { id: 4, label: 'LW IB-I', pos: [-(F15_RX_IB - 0.3), 0, F15_RZ_IB], allowed: [AIM120, AIM9], mount: 'pylon', hang: F15_HANG_IB, rack: -F15_RX_IB, rackDepth: F15_RACK_DEPTH, attach: F15_ATTACH_IB, attachX: -(F15_RX_IB - F15_AX_IB), attachZ: F15_AZ_IB },
     { id: 5, label: 'L CFT-F', pos: [-1.98, -0.915, -0.5], allowed: [AIM120], mount: 'conformal', hang: -0.755 },
     { id: 6, label: 'L CFT-A', pos: [-1.98, -0.94, 3.35], allowed: [AIM120, GBU31], mount: 'conformal', hang: -0.78 },
     { id: 7, label: 'CL', pos: [0, -1.2, 0.4], allowed: [TANK], mount: 'pylon' },
     { id: 8, label: 'R CFT-A', pos: [1.98, -0.94, 3.35], allowed: [AIM120, GBU31], mount: 'conformal', hang: -0.78 },
     { id: 9, label: 'R CFT-F', pos: [1.98, -0.915, -0.5], allowed: [AIM120], mount: 'conformal', hang: -0.755 },
-    { id: 10, label: 'RW IB-I', pos: [F15_RX_IB - 0.3, 0, F15_RZ_IB], allowed: [AIM120, AIM9], mount: 'pylon', hang: F15_HANG_IB, rack: F15_RX_IB, rackDepth: F15_RACK_DEPTH },
-    { id: 11, label: 'RW IB-O', pos: [F15_RX_IB + 0.3, 0, F15_RZ_IB], allowed: [AIM120, AIM9, TANK, GBU31], mount: 'pylon', hang: F15_HANG_IB, rack: F15_RX_IB, rackDepth: F15_RACK_DEPTH },
-    { id: 12, label: 'RW OB-I', pos: [F15_RX_OB - 0.3, 0, F15_RZ_OB], allowed: [AIM120, AIM9], mount: 'pylon', hang: F15_HANG_OB, rack: F15_RX_OB, rackDepth: F15_RACK_DEPTH },
-    { id: 13, label: 'RW OB-O', pos: [F15_RX_OB + 0.3, 0, F15_RZ_OB], allowed: [AIM9, AIM120], mount: 'pylon', hang: F15_HANG_OB, rack: F15_RX_OB, rackDepth: F15_RACK_DEPTH },
+    { id: 10, label: 'RW IB-I', pos: [F15_RX_IB - 0.3, 0, F15_RZ_IB], allowed: [AIM120, AIM9], mount: 'pylon', hang: F15_HANG_IB, rack: F15_RX_IB, rackDepth: F15_RACK_DEPTH, attach: F15_ATTACH_IB, attachX: F15_RX_IB - F15_AX_IB, attachZ: F15_AZ_IB },
+    { id: 11, label: 'RW IB-O', pos: [F15_RX_IB + 0.3, 0, F15_RZ_IB], allowed: [AIM120, AIM9, TANK, GBU31], mount: 'pylon', hang: F15_HANG_IB, rack: F15_RX_IB, rackDepth: F15_RACK_DEPTH, attach: F15_ATTACH_IB, attachX: F15_RX_IB + F15_AX_IB, attachZ: F15_AZ_IB, hungDrop: F15_TANK_DROP },
+    { id: 12, label: 'RW OB-I', pos: [F15_RX_OB - 0.3, 0, F15_RZ_OB], allowed: [AIM120, AIM9], mount: 'pylon', hang: F15_HANG_OB, rack: F15_RX_OB, rackDepth: F15_RACK_DEPTH, attach: F15_ATTACH_OB, attachZ: F15_AZ_OB },
+    { id: 13, label: 'RW OB-O', pos: [F15_RX_OB + 0.3, 0, F15_RZ_OB], allowed: [AIM9, AIM120], mount: 'pylon', hang: F15_HANG_OB, rack: F15_RX_OB, rackDepth: F15_RACK_DEPTH, attach: F15_ATTACH_OB, attachZ: F15_AZ_OB },
     // the inner wing racks' lower tier: two more AMRAAMs under each inner pylon (four a side)
-    { id: 14, label: 'LW IB-OL', pos: [-(F15_RX_IB + 0.3), -F15_RACK_LOW, F15_RZ_IB], allowed: [AIM120], mount: 'pylon', hang: F15_HANG_IB, rack: -F15_RX_IB, rackDepth: F15_RACK_DEPTH, rackLow: F15_RACK_LOW },
-    { id: 15, label: 'LW IB-IL', pos: [-(F15_RX_IB - 0.3), -F15_RACK_LOW, F15_RZ_IB], allowed: [AIM120], mount: 'pylon', hang: F15_HANG_IB, rack: -F15_RX_IB, rackDepth: F15_RACK_DEPTH, rackLow: F15_RACK_LOW },
-    { id: 16, label: 'RW IB-IL', pos: [F15_RX_IB - 0.3, -F15_RACK_LOW, F15_RZ_IB], allowed: [AIM120], mount: 'pylon', hang: F15_HANG_IB, rack: F15_RX_IB, rackDepth: F15_RACK_DEPTH, rackLow: F15_RACK_LOW },
-    { id: 17, label: 'RW IB-OL', pos: [F15_RX_IB + 0.3, -F15_RACK_LOW, F15_RZ_IB], allowed: [AIM120], mount: 'pylon', hang: F15_HANG_IB, rack: F15_RX_IB, rackDepth: F15_RACK_DEPTH, rackLow: F15_RACK_LOW },
+    { id: 14, label: 'LW IB-OL', pos: [-(F15_RX_IB + 0.3), -F15_RACK_LOW, F15_RZ_IB], allowed: [AIM120], mount: 'pylon', hang: F15_HANG_IB, rack: -F15_RX_IB, rackDepth: F15_RACK_DEPTH, rackLow: F15_RACK_LOW, attach: F15_ATTACH_IB, attachZ: F15_AZ_LOW },
+    { id: 15, label: 'LW IB-IL', pos: [-(F15_RX_IB - 0.3), -F15_RACK_LOW, F15_RZ_IB], allowed: [AIM120], mount: 'pylon', hang: F15_HANG_IB, rack: -F15_RX_IB, rackDepth: F15_RACK_DEPTH, rackLow: F15_RACK_LOW, attach: F15_ATTACH_IB, attachZ: F15_AZ_LOW },
+    { id: 16, label: 'RW IB-IL', pos: [F15_RX_IB - 0.3, -F15_RACK_LOW, F15_RZ_IB], allowed: [AIM120], mount: 'pylon', hang: F15_HANG_IB, rack: F15_RX_IB, rackDepth: F15_RACK_DEPTH, rackLow: F15_RACK_LOW, attach: F15_ATTACH_IB, attachZ: F15_AZ_LOW },
+    { id: 17, label: 'RW IB-OL', pos: [F15_RX_IB + 0.3, -F15_RACK_LOW, F15_RZ_IB], allowed: [AIM120], mount: 'pylon', hang: F15_HANG_IB, rack: F15_RX_IB, rackDepth: F15_RACK_DEPTH, rackLow: F15_RACK_LOW, attach: F15_ATTACH_IB, attachZ: F15_AZ_LOW },
   ],
   loadouts: [
     {
@@ -518,15 +535,15 @@ const FA18: AircraftSpec = {
     // lower corner of each engine's trunk, its fin in the notch there. How far out: read off a head-on photo of a VFA-115 F/A-18E
     // in flight (US Navy, Wikimedia Commons), the wing's span as the scale. GUESS: 2.3, 3.45 and 4.3 m, good to about 8 cm; how far forward, to about 15 cm.
     { id: 1, label: 'LWT', pos: [-6.405, 0.232, 2.7], attachX: -6.54, allowed: [AIM9], mount: 'rail' },
-    { id: 2, label: 'LW OB', pos: [-4.3, -0.7, 2], allowed: [AIM120, AIM9], mount: 'pylon', hang: 0.11, attach: 0.08 },
-    { id: 3, label: 'LW MID', pos: [-3.45, -0.1, 1.6], allowed: [AIM120, AIM9, TANK, GBU32], mount: 'pylon', hang: 0.16, attach: 0.06 },
-    { id: 4, label: 'LW IB', pos: [-2.3, -0.1, 1.25], allowed: [AIM120, TANK, GBU32], mount: 'pylon', hang: 0.16, attach: 0.06 },
+    { id: 2, label: 'LW OB', pos: [-4.3, -0.7, 2], allowed: [AIM120, AIM9], mount: 'pylon', hang: 0.11, attach: 0.08, railDrop: 0.19, attachZ: 1.45 },
+    { id: 3, label: 'LW MID', pos: [-3.45, -0.1, 1.6], allowed: [AIM120, AIM9, TANK, GBU32], mount: 'pylon', hang: 0.16, attach: 0.06, railDrop: 0.19, attachZ: 0.95 },
+    { id: 4, label: 'LW IB', pos: [-2.3, -0.1, 1.25], allowed: [AIM120, TANK, GBU32], mount: 'pylon', hang: 0.16, attach: 0.06, railDrop: 0.19, attachZ: 0.3 },
     { id: 5, label: 'L FUS', pos: [-1.26, -0.86, 2.2], allowed: [AIM120], mount: 'semi-recessed' },
     { id: 6, label: 'CL', pos: [0, -1.15, 0.6], allowed: [TANK], mount: 'pylon' },
     { id: 7, label: 'R FUS', pos: [1.26, -0.86, 2.2], allowed: [AIM120], mount: 'semi-recessed' },
-    { id: 8, label: 'RW IB', pos: [2.3, -0.1, 1.25], allowed: [AIM120, TANK, GBU32], mount: 'pylon', hang: 0.16, attach: 0.06 },
-    { id: 9, label: 'RW MID', pos: [3.45, -0.1, 1.6], allowed: [AIM120, AIM9, TANK, GBU32], mount: 'pylon', hang: 0.16, attach: 0.06 },
-    { id: 10, label: 'RW OB', pos: [4.3, -0.7, 2], allowed: [AIM120, AIM9], mount: 'pylon', hang: 0.11, attach: 0.08 },
+    { id: 8, label: 'RW IB', pos: [2.3, -0.1, 1.25], allowed: [AIM120, TANK, GBU32], mount: 'pylon', hang: 0.16, attach: 0.06, railDrop: 0.19, attachZ: 0.3 },
+    { id: 9, label: 'RW MID', pos: [3.45, -0.1, 1.6], allowed: [AIM120, AIM9, TANK, GBU32], mount: 'pylon', hang: 0.16, attach: 0.06, railDrop: 0.19, attachZ: 0.95 },
+    { id: 10, label: 'RW OB', pos: [4.3, -0.7, 2], allowed: [AIM120, AIM9], mount: 'pylon', hang: 0.11, attach: 0.08, railDrop: 0.19, attachZ: 1.45 },
     { id: 11, label: 'RWT', pos: [6.405, 0.232, 2.7], attachX: 6.54, allowed: [AIM9], mount: 'rail' },
   ],
   loadouts: [
@@ -892,8 +909,8 @@ const RAFALE: AircraftSpec = {
   // The two under the intakes are the targeting pod's place on the real jet, so the standard loads leave them empty)
   stations: [
     { id: 1, label: 'LWT', pos: [-5.05, -0.249, 2.8], allowed: [MICA], mount: 'rail', attachX: -5.17 },
-    { id: 2, label: 'LW OB', pos: [-4.25, -0.98, 2.6], allowed: [MICA, MTR], mount: 'pylon', hang: -0.27, attach: -0.4 },
-    { id: 3, label: 'LW MID', pos: [-3.2, -1.02, 1.55], allowed: [MTR, MICA, TANK, AASM], mount: 'pylon', hang: -0.23, attach: -0.41 },
+    { id: 2, label: 'LW OB', pos: [-4.25, -0.98, 2.6], allowed: [MICA, MTR], mount: 'pylon', hang: -0.27, attach: -0.4, attachZ: 2.05 },
+    { id: 3, label: 'LW MID', pos: [-3.2, -1.02, 1.55], allowed: [MTR, MICA, TANK, AASM], mount: 'pylon', hang: -0.23, attach: -0.41, attachZ: 1 },
     { id: 4, label: 'LW IB', pos: [-2.1, -1.0, 0.9], allowed: [TANK, MTR, AASM], mount: 'pylon', hang: -0.2, attach: -0.39 },
     { id: 5, label: 'L FUS-F', pos: [-1.07, -1.02, -1.89], allowed: [MTR, MICA], mount: 'pylon' },
     { id: 6, label: 'L FUS-A', pos: [-1.34, -0.72, 1.9], allowed: [MTR, MICA], mount: 'pylon', footX: -1.13, footY: -0.455 },
@@ -901,8 +918,8 @@ const RAFALE: AircraftSpec = {
     { id: 8, label: 'R FUS-A', pos: [1.34, -0.72, 1.9], allowed: [MTR, MICA], mount: 'pylon', footX: 1.13, footY: -0.455 },
     { id: 9, label: 'R FUS-F', pos: [1.07, -1.02, -1.89], allowed: [MTR, MICA], mount: 'pylon' },
     { id: 10, label: 'RW IB', pos: [2.1, -1.0, 0.9], allowed: [TANK, MTR, AASM], mount: 'pylon', hang: -0.2, attach: -0.39 },
-    { id: 11, label: 'RW MID', pos: [3.2, -1.02, 1.55], allowed: [MTR, MICA, TANK, AASM], mount: 'pylon', hang: -0.23, attach: -0.41 },
-    { id: 12, label: 'RW OB', pos: [4.25, -0.98, 2.6], allowed: [MICA, MTR], mount: 'pylon', hang: -0.27, attach: -0.4 },
+    { id: 11, label: 'RW MID', pos: [3.2, -1.02, 1.55], allowed: [MTR, MICA, TANK, AASM], mount: 'pylon', hang: -0.23, attach: -0.41, attachZ: 1 },
+    { id: 12, label: 'RW OB', pos: [4.25, -0.98, 2.6], allowed: [MICA, MTR], mount: 'pylon', hang: -0.27, attach: -0.4, attachZ: 2.05 },
     { id: 13, label: 'RWT', pos: [5.05, -0.249, 2.8], allowed: [MICA], mount: 'rail', attachX: 5.17 },
   ],
   loadouts: [
@@ -1390,7 +1407,7 @@ const X15: AircraftSpec = {
 // General Dynamics / Lockheed Martin F-16C Fighting Falcon (Block 50, F110-GE-129)
 // ---------------------------------------------------------------------------
 // (3 and 7 hang 10 cm down, so the missile's launcher clears the leading-edge flap drooped its full 25 degrees)
-const F16_RZ = 0.85;
+const F16_RZ = 1.2;
 
 const F16: AircraftSpec = {
   type: 'F16C',
@@ -1460,13 +1477,13 @@ const F16: AircraftSpec = {
   },
   stations: [
     { id: 1, label: 'LWT', pos: [-4.69, -0.03, 1.75], attachX: -4.835, allowed: [AIM120, AIM9], mount: 'rail' },
-    { id: 2, label: 'LW OB', pos: [-3.95, -0.3, 1.45], allowed: [AIM120, AIM9], mount: 'pylon', hang: -0.04, attach: 0.17 },
-    { id: 3, label: 'LW MID', pos: [-3.0, -0.35, F16_RZ], allowed: [AIM120, AIM9, GBU31, GBU32], mount: 'pylon', hang: -0.1 },
-    { id: 4, label: 'LW IB', pos: [-2.05, -0.38, 0.5], allowed: [TANK, GBU31, GBU32], mount: 'pylon', hang: -0.05 },
+    { id: 2, label: 'LW OB', pos: [-3.95, -0.3, 1.45], allowed: [AIM120, AIM9], mount: 'pylon', hang: -0.04, attach: 0 },
+    { id: 3, label: 'LW MID', pos: [-3.0, -0.35, F16_RZ], allowed: [AIM120, AIM9, GBU31, GBU32], mount: 'pylon', hang: -0.1, attachZ: 1.3 },
+    { id: 4, label: 'LW IB', pos: [-2.05, -0.38, 0.5], allowed: [TANK, GBU31, GBU32], mount: 'pylon', hang: -0.05, attach: -0.2 },
     { id: 5, label: 'CL', pos: [0, -1.33, 0.45], allowed: [TANK], mount: 'pylon' },
-    { id: 6, label: 'RW IB', pos: [2.05, -0.38, 0.5], allowed: [TANK, GBU31, GBU32], mount: 'pylon', hang: -0.05 },
-    { id: 7, label: 'RW MID', pos: [3.0, -0.35, F16_RZ], allowed: [AIM120, AIM9, GBU31, GBU32], mount: 'pylon', hang: -0.1 },
-    { id: 8, label: 'RW OB', pos: [3.95, -0.3, 1.45], allowed: [AIM120, AIM9], mount: 'pylon', hang: -0.04, attach: 0.17 },
+    { id: 6, label: 'RW IB', pos: [2.05, -0.38, 0.5], allowed: [TANK, GBU31, GBU32], mount: 'pylon', hang: -0.05, attach: -0.2 },
+    { id: 7, label: 'RW MID', pos: [3.0, -0.35, F16_RZ], allowed: [AIM120, AIM9, GBU31, GBU32], mount: 'pylon', hang: -0.1, attachZ: 1.3 },
+    { id: 8, label: 'RW OB', pos: [3.95, -0.3, 1.45], allowed: [AIM120, AIM9], mount: 'pylon', hang: -0.04, attach: 0 },
     { id: 9, label: 'RWT', pos: [4.69, -0.03, 1.75], attachX: 4.835, allowed: [AIM120, AIM9], mount: 'rail' },
   ],
   loadouts: [

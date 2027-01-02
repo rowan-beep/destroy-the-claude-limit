@@ -584,6 +584,11 @@ export function storeCenterX(def: StationDef, store: StoreType): number {
   return def.attachX ?? def.pos[0];
 }
 
+/** Where the store's middle is along the jet (m, body z): a missile on a launcher at the station's own attachZ if it has one. */
+export function storeCenterZ(def: StationDef, store: StoreType): number {
+  return def.attachZ !== undefined && !hungOnRack(store) ? def.attachZ : def.pos[2];
+}
+
 /** How far the store is turned about its own axis (rad): only one on a slanting pylon, so that its back faces the pylon's foot, or on a tilted launcher. */
 export function storeRoll(def: StationDef): number {
   if (def.cant !== undefined) return def.cant;
@@ -601,7 +606,7 @@ export function storeCenterY(def: StationDef, store: StoreType): number {
   if (onShoulder(def, store)) return def.hang - SHOULDER_DROP - (def.rackLow ?? 0);
   const r = storeRadius(store);
   if (def.mount === 'rail') return def.hang - (r + 0.13);
-  if (def.mount === 'pylon') return def.hang - (r + 0.02 + PYLON_DROP + (hungOnRack(store) ? 0 : def.railDrop ?? 0));
+  if (def.mount === 'pylon') return def.hang - (r + 0.02 + PYLON_DROP + (hungOnRack(store) ? def.hungDrop ?? 0 : def.railDrop ?? 0));
   return def.hang - (r + 0.06);
 }
 

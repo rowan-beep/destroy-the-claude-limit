@@ -7,8 +7,9 @@
 
 import * as THREE from 'three';
 import { join, colorize, roundBox, rod, tube, P2, loftProfile, stations } from './kit';
+import { own, box, along, facets, fin, fittings, ejectorRack, usRail, akuRail, p72Rail, euRail, adu552, beamRack, braceArms, bru47, BEAM, RAIL_GAP, Fin, Fittings, UsKind } from './launchers';
 import type { AircraftSpec, StationDef, StoreType } from '../specs';
-import { storeCenterX, storeCenterY, storeRadius, storeRoll, hungOnRack, onShoulder, PYLON_DROP, STORM_TANK_R } from './stores';
+import { storeCenterX, storeCenterY, storeCenterZ, storeRadius, storeRoll, hungOnRack, onShoulder, PYLON_DROP, STORM_TANK_R } from './stores';
 
 type V3 = THREE.Vector3;
 const v3 = (x: number, y: number, z: number): V3 => new THREE.Vector3(x, y, z);
@@ -59,9 +60,9 @@ function skinSpan(s: Skin): [number, number] {
 }
 
 /** The measured skin height above (x, z) on a jet, or null where nothing was measured (for tests/air/racks.test.ts). */
-export function skinHeight(type: string, x: number, z: number): number | null {
+export function skinHeight(type: string, x: number, z: number, at = z): number | null {
   const s = skinFor(type, x, z);
-  return s ? skinFn(s)(z) : null;
+  return s ? skinFn(s)(at) : null;
 }
 
 function skinFor(type: string, x: number, z: number): Skin | null {
@@ -80,7 +81,8 @@ function skinFor(type: string, x: number, z: number): Skin | null {
 // ---------------------------------------------------------------------------
 
 const C = (hex: string, k = 1) => new THREE.Color(hex).multiplyScalar(k);
-const paint = (g: THREE.BufferGeometry, c: THREE.Color) => colorize(g, (_p, o) => o.copy(c));
+// (a fitting that came with its own colour keeps it: launchers.ts)
+const paint = (g: THREE.BufferGeometry, c: THREE.Color) => (g.userData.own ? g : colorize(g, (_p, o) => o.copy(c)));
 
 /**
  * A pylon: a slab between the skin and its keel, from z0 (front) to z1 (rear). Its top follows the
@@ -159,182 +161,23 @@ function slab(o: SlabOpts): THREE.BufferGeometry {
 }
 
 /**
- * A US rail launcher on a missile's back (LAU-127 / LAU-128 / LAU-129 family), in the missile's frame
- * (its centre at the origin, nose to -z): a long box with a raked nose fairing, the T-rail and its
- * hooks under it, the umbilical hump and the aft cap. Returns its top height.
+ * An ejector launcher hugging the airframe (the LAU-116 in the corner of the Hornet's trunks, the ones on the F-15E's and EX's
+ * conformal tanks): a shallow sharp-ended foot on the skin, and two claws round the missile's back, each with its piston, as on the
+ * photographs of a Super Hornet's empty station. `top(z)` is the skin above.
  */
-function lauUS(parts: THREE.BufferGeometry[], r: number, len: number, zc: number, w = 0.11, h = 0.1, dome = false): number {
-  const yb = r + 0.014;
-  const yc = yb + h / 2;
-  const body = rb(w, h, len, 0.02, 2);
-  body.translate(0, yc, zc);
-  parts.push(body);
-  // the nose: the LAU-127 / LAU-129's raked fairing (cut down at an angle toward the missile), or the
-  // LAU-128's rounded domed cap (the F-15EX's, in the photo of its loaded wing)
-  const nl = dome ? 0.2 : 0.32;
-  const nose = loftProfile({
-    stations: stations(0, nl, 5),
-    profile: (z) => {
-      const u = z / nl;
-      if (dome) {
-        const e = Math.max(0.1, Math.sqrt(1 - (1 - u) * (1 - u)));
-        const hw = (w / 2 + 0.002) * e, hh = (h / 2 + 0.002) * e;
-        return [[0, yc - hh], [hw * 0.85, yc - hh], [hw, yc], [hw * 0.85, yc + hh], [0, yc + hh]] as P2[];
-      }
-      const hw = (w / 2) * (0.55 + 0.45 * Math.sqrt(u));
-      const top = yb + h * (0.25 + 0.75 * Math.sqrt(u));
-      return [[0, yb], [hw, yb], [hw, top - 0.01], [0, top]] as P2[];
-    },
-    sub: 2,
-    capStart: true,
-  });
-  nose.translate(0, 0, zc - len / 2 - nl + 0.01);
-  parts.push(nose);
-  // the T-rail under it, and its three hooks' shoes
-  const rail = rb(0.045, 0.016, len * 0.94, 0.005);
-  rail.translate(0, r + 0.006, zc + 0.02);
-  parts.push(rail);
-  for (const f of [-0.36, 0.05, 0.42]) {
-    const shoe = rb(0.06, 0.012, 0.09, 0.004);
-    shoe.translate(0, r + 0.004, zc + f * len);
-    parts.push(shoe);
+function ejector(parts: THREE.BufferGeometry[], x: number, y: number, z: number, r: number, len: number, top: (z: number) => number, c: THREE.Color, half = 0.075): void {
+  const yb = y + r + 0.05, metal = C('#9da2a4'), dark = C('#3f4447');
+  const f: Fin = { foot: [z - len / 2, z + len / 2], wing: [z - len / 2 + 0.16, z + len / 2 - 0.1], half, edge: [0.26, 0.18], rows: 1, cols: 7 };
+  parts.push(fin(x, f, (q) => Math.min(yb, top(q) - 0.012), (q) => top(q) + 0.02));
+  parts.push(own(box(half * 1.3, 0.006, len * 0.62, 0.002).translate(x, yb - 0.002, z), dark));
+  for (const dz of [-len * 0.23, len * 0.23]) {
+    parts.push(own(rod(v3(x, yb + 0.01, z + dz), v3(x, y + r - 0.004, z + dz), 0.024, 0.024, 12), metal));
+    // (the claw: an arm down each side of the missile's back with a pad at its end)
+    const a = 1.15, g = new THREE.TorusGeometry(r + 0.014, 0.0095, 6, 16, 2 * a).rotateZ(Math.PI / 2 - a).translate(x, y, z + dz + 0.1);
+    parts.push(own(g, metal), own(box(0.045, 0.05, 0.05, 0.005).translate(x, y + r + 0.03, z + dz + 0.1), metal));
+    for (const s of [-1, 1]) parts.push(own(box(0.016, 0.034, 0.05, 0.004).rotateZ(-s * (Math.PI / 2 - a)).translate(x + s * Math.sin(a) * (r + 0.009), y + Math.cos(a) * (r + 0.009), z + dz + 0.1), dark));
   }
-  // the umbilical / nitrogen hump and the aft end cap
-  const hump = rb(w * 0.7, 0.03, len * 0.22, 0.012);
-  hump.translate(0, yb + h + 0.012, zc - len * 0.18);
-  parts.push(hump);
-  const cap = rb(w * 0.85, h * 0.8, 0.06, 0.015);
-  cap.translate(0, yc - 0.005, zc + len / 2 + 0.02);
-  parts.push(cap);
-  return yb + h;
-}
-
-/** A Russian rail launcher (APU-170 for the R-77, P-72-1 for the R-73 / R-74): a deeper beam with a long pointed front fairing. */
-function lauRU(parts: THREE.BufferGeometry[], r: number, len: number, zc: number, ir: boolean, size = 1): number {
-  // (the APU-170 is a big beam, about as deep as the R-77 is wide; the P-72 a little smaller)
-  const w = (ir ? 0.13 : 0.15) * size, h = (ir ? 0.14 : 0.16) * size;
-  const yb = r + 0.012;
-  const body = rb(w, h, len, 0.03, 2);
-  body.translate(0, yb + h / 2, zc);
-  parts.push(body);
-  const fl = ir ? 0.42 : 0.55;
-  const nose = loftProfile({
-    stations: stations(0, fl, 6),
-    profile: (z) => {
-      const u = z / fl;
-      const e = Math.sqrt(u);
-      return [[0, yb + h * 0.45 * (1 - e)], [w * 0.5 * (0.25 + 0.75 * e), yb + h * 0.45 * (1 - e)], [w * 0.5 * (0.25 + 0.75 * e), yb + h * (0.55 + 0.45 * e) - 0.01], [0, yb + h * (0.55 + 0.45 * e)]] as P2[];
-    },
-    sub: 2,
-    capStart: true,
-  });
-  nose.translate(0, 0, zc - len / 2 - fl + 0.01);
-  parts.push(nose);
-  const rail = rb(0.05, 0.016, len * 0.95, 0.005);
-  rail.translate(0, r + 0.005, zc);
-  parts.push(rail);
-  // the P-72's nitrogen bottle / the APU-170's cable duct along its side
-  const duct = rod(v3(w / 2, yb + h * 0.55, zc - len * 0.42), v3(w / 2, yb + h * 0.55, zc + len * 0.4), 0.018, 0.018, 8);
-  parts.push(duct);
-  return yb + h;
-}
-
-/** A European rail launcher (Typhoon / Rafale / Gripen missile rails): slim, with a short rounded nose. */
-function lauEU(parts: THREE.BufferGeometry[], r: number, len: number, zc: number, w = 0.11, h = 0.1): number {
-  const yb = r + 0.012;
-  const body = rb(w, h, len, 0.025, 2);
-  body.translate(0, yb + h / 2, zc);
-  parts.push(body);
-  // the rounded nose, swelling out of the body's own section (no step where they meet)
-  const nl = 0.26;
-  const yc = yb + h / 2;
-  const nose = loftProfile({
-    stations: stations(0, nl, 5),
-    profile: (z) => {
-      // (at its back the section is the body's own rounded box, a hair bigger, so the body's front face hides inside)
-      const e = Math.max(0.08, Math.sqrt(z / nl));
-      const hw = (w / 2 + 0.003) * e, hh = (h / 2 + 0.003) * e, c = 0.022 * e;
-      return [[0, yc - hh], [hw - c, yc - hh], [hw, yc - hh + c], [hw, yc + hh - c], [hw - c, yc + hh], [0, yc + hh]] as P2[];
-    },
-    sub: 2,
-    capStart: true,
-  });
-  nose.translate(0, 0, zc - len / 2 - nl + 0.02);
-  parts.push(nose);
-  const rail = rb(0.045, 0.014, len * 0.95, 0.005);
-  rail.translate(0, r + 0.005, zc);
-  parts.push(rail);
-  return yb + h;
-}
-
-/**
- * An ejector launcher hugging the airframe (LAU-106 / LAU-116 for the AMRAAM, the AKU-170 / AKU-410 /
- * the Eurofighter's and Rafale's ejectors): a shallow fairing from the skin down to the missile, two
- * ejector pistons and four sway-brace pads gripping its back. `top(z)` is the skin above.
- */
-function ejector(parts: THREE.BufferGeometry[], x: number, y: number, z: number, r: number, len: number, top: (z: number) => number, half = 0.09): void {
-  const yb = y + r + 0.03;
-  parts.push(
-    slab({ x, z0: z - len / 2, z1: z + len / 2, top: (zz) => top(zz) + 0.02, bot: () => yb, half, nose: Math.min(0.3, len * 0.3), tail: Math.min(0.25, len * 0.25), tailRise: 0.4 }),
-  );
-  for (const dz of [-len * 0.28, len * 0.28]) {
-    parts.push(rod(v3(x, yb + 0.01, z + dz), v3(x, y + r + 0.005, z + dz), 0.03, 0.03, 10));
-    for (const s of [-1, 1]) parts.push(rod(v3(x + s * 0.05, yb, z + dz + 0.14), v3(x + s * r * 0.7, y + r * 0.7, z + dz + 0.14), 0.011, 0.011, 6));
-  }
-}
-
-/**
- * The F-15's ADU-552 shoulder adapter, in the missile's frame: a thick block bolted to the pylon's flank
- * holding the LAU-128 out beside it, its ends wedged down toward the launcher (the photo of the EX's loaded
- * wing), with two attach lugs on top. `dx` is the pylon's centre line from the missile (signed), `half` the
- * pylon's half thickness, `ytop` the launcher's top.
- */
-function adu552(parts: THREE.BufferGeometry[], dx: number, half: number, ytop: number, w: number, zc: number): void {
-  const s = Math.sign(dx) || 1;
-  const x0 = s * (w / 2 - 0.01), x1 = dx - s * (half - 0.015);
-  const L = 1.0, h = 0.1;
-  const ad = loftProfile({
-    full: true,
-    stations: stations(-L / 2, L / 2, 6),
-    profile: (z) => {
-      // the ends wedge down to the launcher's top over their last 0.22 m
-      const u = Math.min(1, (L / 2 - Math.abs(z)) / 0.22);
-      const yt = ytop - 0.01 + h * (0.25 + 0.75 * u);
-      const yb = ytop - 0.045;
-      const a = Math.min(x0, x1), b = Math.max(x0, x1);
-      return [[a, yb], [b, yb], [b, yt], [a, yt]] as P2[];
-    },
-    sub: 1,
-    capStart: true,
-    capEnd: true,
-  });
-  ad.translate(0, 0, zc - 0.12);
-  parts.push(ad);
-  for (const dz of [-0.24, 0.24]) parts.push(rod(v3((x0 + x1) / 2, ytop + h - 0.01, zc - 0.12 + dz), v3((x0 + x1) / 2, ytop + h + 0.025, zc - 0.12 + dz), 0.03, 0.03, 8));
-}
-
-/**
- * The Hornet's LAU-115 dual-rail adapter under the pylon (the photo of a Hornet with ten AMRAAMs): a
- * beam between the two LAU-127s, a little above their missiles' centre lines, as long as the launchers,
- * with a rounded nose; the launchers hang on its flanks. In the rack's frame (its centre line at x = 0).
- */
-function lau115(parts: THREE.BufferGeometry[], ytop: number, ybot: number, len: number, zc: number, half: number): void {
-  const nl = 0.3;
-  const g = loftProfile({
-    stations: stations(-len / 2, len / 2, 12, 0.35, 0.1),
-    profile: (z) => {
-      const u = Math.min(1, (z + len / 2) / nl);
-      const e = Math.max(0.12, Math.sqrt(1 - (1 - u) * (1 - u)));
-      const w = half * (0.4 + 0.6 * e);
-      const yb = ytop - (ytop - ybot) * e;
-      return [[0, yb], [w * 0.85, yb], [w, yb + 0.03], [w, ytop - 0.005], [0, ytop]] as P2[];
-    },
-    sub: 2,
-    capStart: true,
-    capEnd: true,
-  });
-  g.translate(0, 0, zc);
-  parts.push(g);
+  fittings(parts, x, half, z - len / 2, yb, { rows: [[0.3, 0.02, len - 0.24, 0.02, 9]] }, c);
 }
 
 /** A bomb rack's (BRU / MER) ejector feet and four sway-brace arms on a hung store, below a pylon keel at `yk`. */
@@ -381,8 +224,6 @@ interface RackStyle {
   tail: number;
   noseCut?: number;
   keel?: number;
-  /** pylon keel below the launcher's top (m): the pylon carries on down past the rail */
-  below?: number;
   launcher: LauKind;
   /** launcher length for a radar / an IR missile */
   lauLen: [number, number];
@@ -396,10 +237,6 @@ interface RackStyle {
    * Hornet's): the top line drops from the wing at the leading edge to this fraction of the depth at the nose.
    */
   rake?: number;
-  /** the US launcher's nose: the LAU-128's rounded dome (F-15) instead of the LAU-127 / 129's raked fairing */
-  dome?: boolean;
-  /** what holds a twin rack's two missiles: the F-15's ADU-552s on the pylon's flanks, or the Hornet's LAU-115 beam under it */
-  adapter?: 'adu552' | 'lau115';
   /**
    * Stations that differ from the rest (each rack is its own part on the real jet: the F-15EX's outer pylon
    * is short with a rounded leading edge, its inner one long): the first entry whose range holds the
@@ -408,7 +245,26 @@ interface RackStyle {
   by?: { min: number; max?: number; s: Partial<RackStyle> }[];
   pylon: string;
   rail: string;
+  /** which US rail launcher */
+  us?: UsKind;
 }
+
+/** one pylon's outline and what its flanks wear. Fin's z is the jet's own, or (rel) measured from the store's middle; `keel` its lower edge where that is fixed, else just over what hangs there; `deep` the depth its fittings were measured at */
+interface Plate {
+  /** the stations it stands at: |x| from, to */
+  at: [number, number];
+  fin: Fin;
+  rel?: boolean;
+  keel?: number;
+  deep?: number;
+  /** its launchers are bolted to a beam under it, not to its flanks */
+  beam?: boolean;
+  fit?: Fittings;
+}
+// (the F-15's: the middle of the BRU-47's braces in the inner pylon; from a missile's middle back to its beam's and its adapter's; how
+// far the launchers on a beam droop; the beam's colour: all measured on the photographs named at RACKS.F15EX)
+const F15_BRU = 1.56, F15_BEAM_AFT = 0.61, F15_ADU_AFT = 0.855, F15_DROOP = (8 * Math.PI) / 180, F15_BEAM = new THREE.Color('#4a4e52');
+const plateOf = (type: string, x: number): Plate | undefined => PLATES[type]?.find((p) => Math.abs(x) >= p.at[0] && Math.abs(x) <= p.at[1]);
 
 /** a jet's rack style at a station (|x| of the station, or of its rack line) */
 function styleAt(st: RackStyle, x: number): RackStyle {
@@ -427,25 +283,26 @@ const RACKS: Partial<Record<string, RackStyle>> = {
   // side, the EX with twelve, and an EX on the ramp with both wing pylons loaded, TWZ, 2024): the inner
   // (station 2 / 8) pylon a long, deep, flat-sided slab, square-ended aft, its BRU-47's hooks along the keel;
   // the EX's outer (station 1 / 9) pylon a SHORT one, its front a rounded vertical edge about level with the
-  // missiles' middle; on both, LAU-128s with rounded domed caps, each held out from the pylon's flank by a
-  // thick ADU-552 adapter wedged at its ends, with two attach lugs; all in the jet's grey.
+  // missiles' middle; on both, LAU-128s lying on their sides. On the inner one each is held out from the pylon's flank by
+  // a long ADU-552 fairing; on the outer one they are bolted to a dark beam under the pylon, and so is the second pair of the
+  // four-missile rack (an F-15C testing it, from ahead and from the side, 2017; F-15EX from ahead, F-15QA from below, 2025).
   F15EX: {
-    len: 3.5, front: 1.25, half: 0.075, nose: 0.55, tail: 0.25, noseCut: 0.15, keel: 0.92, below: 0.27, launcher: 'us', lauLen: [2.9, 2.9], lauAft: 0.05, lauW: 0.11, lauH: 0.1, dome: true, adapter: 'adu552', pylon: '#6e757b', rail: '#646b71',
-    by: [{ min: 4.2, s: { len: 1.9, front: 0.45, nose: 0.28, noseCut: 0, tail: 0.18, half: 0.07, below: 0.17 } }],
+    len: 3.5, front: 1.25, half: 0.075, nose: 0.55, tail: 0.25, noseCut: 0.15, keel: 0.92, launcher: 'us', us: '128', lauLen: [2.61, 2.61], lauAft: 0.355, pylon: '#7f8488', rail: '#767b7f',
+    by: [{ min: 4.2, s: { len: 1.9, front: 0.45, nose: 0.28, noseCut: 0, tail: 0.18, half: 0.07 } }],
   },
   // F/A-18E (photos: a RAAF Rhino from below, a VX-9 jet's pylon and LAU-127 from the side): the SUU-79
   // pylons, deep, reaching well ahead of the leading edge with the front edge raked forward and down to a
   // low nose; the LAU-127 along the keel with its pointed fairing; the AIM-9X under the wingtip's own rail;
   // the AMRAAMs on the nacelles' LAU-116s; light grey. One store to a pylon, three pylons a side (the photo of a VFA-115
   // jet from ahead, Wikimedia); their tops are cut away under the leading-edge flap that droops ahead of its hinge.
-  FA18EF: { flap: [-0.01, 0.375, 0.36], len: 3.4, front: 1.3, heavyLen: 3.6, heavyFront: 1.6, half: 0.066, nose: 0.3, tail: 0.3, noseCut: 0.5, keel: 0.9, below: 0.2, launcher: 'us', lauLen: [2.95, 2.7], lauAft: 0.1, lauW: 0.11, lauH: 0.11, rake: 0.3, pylon: '#9aa0a4', rail: '#8d9498' },
+  FA18EF: { flap: [-0.01, 0.375, 0.36], len: 3.4, front: 1.3, heavyLen: 3.6, heavyFront: 1.6, half: 0.066, nose: 0.3, tail: 0.3, noseCut: 0.5, keel: 0.9, launcher: 'us', us: '127', lauLen: [2.87, 2.87], lauAft: 0.1, pylon: '#a6acb0', rail: '#989ea2' },
   // F-16C (photos: a Ukrainian jet's wing from the front, AIM-120 on the tip, AIM-9X at station 2 on its short
   // adapter, an empty LAU-129 under station 3's pylon, a 370 gal tank at 4): slim pylons kept under the wing,
   // a rounded nose, the LAU-129 under them; station 2's launcher almost straight under the wing.
   // Each station its own: station 2 / 8 only the short missile adapter (16S210) under the wing, station 3 / 7
   // the weapons pylon, 4 / 6 the long tank pylons. The leading-edge flap droops 25 degrees ahead of its hinge, so the
   // pylons' tops are cut away under it (GUESS: how far; the real ones clear the flap too).
-  F16C: { len: 2.2, front: 0.85, heavyLen: 2.7, heavyFront: 1.25, half: 0.06, nose: 0.45, tail: 0.3, noseCut: 0.35, keel: 0.9, launcher: 'us', lauLen: [2.75, 2.55], lauAft: 0.05, lauW: 0.11, lauH: 0.12, over: 0.25, flap: [-0.8515, 0.6891, 0.44], by: [{ min: 3.8, max: 4.1, s: { len: 1.5, front: 0.55, half: 0.05, nose: 0.28, tail: 0.2, over: 0 } }], pylon: '#8a9095', rail: '#82898e' },
+  F16C: { len: 2.2, front: 0.85, heavyLen: 2.7, heavyFront: 1.25, heavyGap: 0.03, half: 0.06, nose: 0.45, tail: 0.3, noseCut: 0.35, keel: 0.9, launcher: 'us', lauLen: [2.88, 2.88], lauAft: 0.1, over: 0.25, flap: [-0.8515, 0.6891, 0.44], by: [{ min: 3.8, max: 4.1, s: { len: 1.5, front: 0.55, half: 0.05, nose: 0.28, tail: 0.2, over: 0 } }], pylon: '#7d8286', rail: '#787d81' },
   // Typhoon (drawn by storm() above, to the reference model's own pylons)
   TYPHOON: { len: 2.86, front: 0.71, half: 0.073, nose: 0.4, tail: 0.1, launcher: 'eu', lauLen: [2.75, 2.5], lauAft: 0.035, lauW: 0.09, lauH: 0.11, pylon: '#8b9695', rail: '#848f8e' },
   // Su-35S (photos: a fully armed jet from below with each store named, an R-77M close-up under the wing):
@@ -454,7 +311,7 @@ const RACKS: Partial<Record<string, RackStyle>> = {
   // launchers right against the duct; R-74s under the wingtips' own rails; the underside's pale blue.
   // Each station its own (the labelled photo from below): the outer pylon small (R-73), the inner the biggest,
   // long pylons between the engines in the tunnel.
-  SU35: { len: 2.0, front: 0.75, heavyLen: 2.7, heavyFront: 1.2, half: 0.075, nose: 0.45, tail: 0.3, noseCut: 0.4, keel: 0.9, launcher: 'ru', lauLen: [3.35, 2.55], lauAft: 0.2, lauH: 0.16, over: 0.3, by: [{ min: 6.0, max: 6.5, s: { len: 1.8, front: 0.66, half: 0.065, nose: 0.35 } }, { min: 4.5, max: 5.0, s: { len: 2.5, front: 0.95 } }, { min: 3.4, max: 3.8, s: { len: 2.45, front: 0.6 } }, { min: 1.2, max: 1.4, s: { len: 1.92, front: 0.88 } }, { min: 0, max: 0.2, s: { len: 2.4, front: 0.9, half: 0.09 } }], pylon: '#a5bac4', rail: '#c2c8cb' },
+  SU35: { len: 2.0, front: 0.75, heavyLen: 2.7, heavyFront: 1.2, half: 0.075, nose: 0.45, tail: 0.3, noseCut: 0.4, keel: 0.9, launcher: 'ru', lauLen: [1.92, 2.53], lauAft: 0.4, over: 0.3, by: [{ min: 6.0, max: 6.5, s: { len: 1.8, front: 0.66, half: 0.065, nose: 0.35 } }, { min: 4.5, max: 5.0, s: { len: 2.5, front: 0.95 } }, { min: 3.4, max: 3.8, s: { len: 2.45, front: 0.6 } }, { min: 1.2, max: 1.4, s: { len: 1.92, front: 0.88 } }, { min: 0, max: 0.2, s: { len: 2.4, front: 0.9, half: 0.09 } }], pylon: '#a5bac4', rail: '#c2c8cb' },
   // MiG-31BM (drawn by mikoyan() above): thin pylons with a forward-raked front edge, the deep P-72 rail under them,
   // the belly's R-37Ms on ejectors sunk into it; grey.
   MIG31: { len: 2.35, front: 0.65, half: 0.062, nose: 0.3, tail: 0.15, launcher: 'ru', lauLen: [3.4, 2.53], lauAft: 0.295, pylon: '#a3abb0', rail: '#6e777c' },
@@ -466,7 +323,7 @@ const RACKS: Partial<Record<string, RackStyle>> = {
   // Meteor station close up; an empty one after a Meteor launch, omnirole-rafale.com).
   // F-35A (drawn by lightning() above; its rails and pylons wear the jet's own dark grey)
   F35A: { len: 2.97, front: 0.93, half: 0.07, nose: 0.2, tail: 0.3, launcher: 'us', lauLen: [2.85, 2.5], lauAft: 0.1, lauW: 0.1, lauH: 0.1, pylon: '#5b6063', rail: '#64696c' },
-  RAFALE: { len: 2.15, front: 0.92, heavyLen: 2.2, heavyFront: 0.92, heavyGap: 0.045, half: 0.075, nose: 0.5, tail: 0.25, noseCut: 0.55, keel: 0.92, round: 0.12, launcher: 'eu', lauLen: [3.05, 2.75], lauAft: 0.15, lauW: 0.1, lauH: 0.1, over: 0.3, by: [{ min: 4.0, max: 4.5, s: { len: 1.75, front: 0.75, half: 0.06 } }, { min: 1.9, max: 2.3, s: { front: 1.35, heavyLen: 2.9, heavyFront: 1.45 } }, { min: 1.3, max: 1.4, s: { len: 2.4, front: 1.03, half: 0.07, nose: 0.45, noseCut: 0.92, tail: 0.12, keel: 0.92, round: 0.08 } }, { min: 0.9, max: 1.2, s: { len: 1.68, front: 0.84, half: 0.06, rake: 0.2, nose: 0.2, noseCut: 0 } }], pylon: '#8b9398', rail: '#a7adb1' },
+  RAFALE: { len: 2.15, front: 0.92, heavyLen: 2.2, heavyFront: 0.92, heavyGap: 0.045, half: 0.075, nose: 0.5, tail: 0.25, noseCut: 0.55, keel: 0.92, round: 0.12, launcher: 'eu', lauLen: [2.6, 2.4], lauAft: 0.15, lauW: 0.1, lauH: 0.1, over: 0.3, by: [{ min: 4.0, max: 4.5, s: { len: 1.75, front: 0.75, half: 0.06 } }, { min: 1.9, max: 2.3, s: { front: 1.35, heavyLen: 2.9, heavyFront: 1.45 } }, { min: 1.3, max: 1.4, s: { len: 2.4, front: 1.03, half: 0.07, nose: 0.45, noseCut: 0.92, tail: 0.12, keel: 0.92, round: 0.08 } }, { min: 0.9, max: 1.2, s: { len: 1.68, front: 0.84, half: 0.06, rake: 0.2, nose: 0.2, noseCut: 0 } }], pylon: '#8b9398', rail: '#a7adb1' },
   // Gripen E: its own pylons (saab, below), a bulky launcher right under them and the missile tucked close; IRIS-Ts on the
   // outer face of the wingtips' own rails; the jet's grey. The right intake's station has a short pylon of the common kind.
   GRIPEN: { len: 1.6, front: 0.5, half: 0.07, nose: 0.4, tail: 0.25, noseCut: 0.3, keel: 0.95, round: 0.12, launcher: 'eu', lauLen: [2.7, 2.5], lauAft: 0.1, lauW: 0.13, lauH: 0.13, over: 0.3, pylon: '#8b9296', rail: '#868d92' },
@@ -486,6 +343,90 @@ const RACKS: Partial<Record<string, RackStyle>> = {
 };
 
 /**
+ * The pylons drawn as plates (launchers.ts, fin), where the photographs give their outline: [front, rear] of the foot and of the
+ * upper edge, along the jet.
+ */
+const PLATES: Partial<Record<string, Plate[]>> = {
+  // The SUU-59 under the inner wing (F-15EX from straight ahead, F-15QA from below, 2025): 4.2 m along its keel, 0.52 deep and 0.12
+  // wide, its front a long wedge raked forward and down, its tail nearly upright; the short one outboard only 0.21 deep, over its beam.
+  F15EX: [
+    {
+      at: [2.9, 3.1], keel: -0.25, deep: 0.52, fin: { foot: [0.16, 4.36], wing: [1.12, 4.46], half: 0.06, edge: [0.66, 0.3] },
+      fit: {
+        rows: [[0.72, 0.03, 3.85, 0.03, 27], [1.62, 0.46, 3.95, 0.46, 20], [3.88, 0.09, 3.94, 0.4, 4]],
+        seams: [[1.62, 0.06, 1.62, 0.47], [2.72, 0.06, 2.72, 0.47], [0.84, 0.06, 3.84, 0.06], [3.3, 0.06, 3.3, 0.47]],
+        holes: [[1.5, 0.43, 0.018], [1.94, 0.43, 0.018], [2.34, 0.42, 0.016], [2.52, 0.1, 0.014], [3.12, 0.12, 0.012]],
+        covers: [[3.02, 0.34, 0.3, 0.13], [3.58, 0.22, 0.26, 0.17], [2.5, 0.27, 0.16, 0.1]],
+      },
+    },
+    {
+      at: [4.4, 4.7], keel: 0.07, deep: 0.22, beam: true, fin: { foot: [2.36, 4.8], wing: [2.56, 4.84], half: 0.052, edge: [0.3, 0.3] },
+      fit: {
+        rows: [[0.45, 0.03, 2.1, 0.03, 15], [0.5, 0.18, 2.1, 0.18, 14]], seams: [[0.85, 0.02, 0.85, 0.2], [1.75, 0.02, 1.75, 0.2]],
+        holes: [[1.05, 0.1, 0.014], [1.45, 0.1, 0.014]], covers: [[1.96, 0.105, 0.2, 0.09]],
+      },
+    },
+  ],
+  // The SUU-79 and SUU-80 (a VFA-195 and a VFA-115 jet, Iwakuni, 2016): a parallelogram 2.3 m along the keel and 0.49 deep, its front
+  // raked forward and down to a low point, its tail sloping the same way the other way round; the long blisters over the braces.
+  FA18EF: [[2.3, 0.15], [3.45, 0.8], [4.3, 1.3]].map(([x, le]) => ({
+    at: [x - 0.1, x + 0.1] as [number, number], deep: 0.49, fin: { foot: [le - 0.27, le + 2.05] as [number, number], wing: [le + 0.43, le + 1.86] as [number, number], half: 0.066, edge: [0.3, 0.22] as [number, number] },
+    fit: {
+      pills: [[0.82, 0.085, 0.34, 0.07], [1.4, 0.085, 0.34, 0.07]], covers: [[1.1, 0.26, 0.17, 0.1]], holes: [[1.065, 0.26, 0.02], [1.135, 0.26, 0.02], [0.72, 0.24, 0.011], [1.5, 0.2, 0.011], [1.62, 0.3, 0.011]],
+      seams: [[1.78, 0.03, 1.72, 0.42], [0.5, 0.17, 1.76, 0.17]], rows: [[0.45, 0.025, 1.95, 0.025, 13], [0.85, 0.42, 1.7, 0.42, 8]],
+    } as Fittings,
+  })),
+  // The weapons pylon at the F-16's stations 3 and 7 (16S1700; Turku 2015): under the wing behind the drooping flap, its front edge
+  // leaning forward and down, the blister over the rack's braces low on the flank.
+  // The short missile adapter (16S210) at 2 and 8 holds the launcher just low enough to clear that flap. (GUESS: its depth, from the flap's own travel)
+  F16C: [{
+    at: [3.8, 4.1], deep: 0.15, fin: { foot: [1.7, 2.85], wing: [1.96, 2.92], half: 0.05, edge: [0.24, 0.2], tip: 0.012 },
+    fit: { rows: [[0.3, 0.02, 1, 0.02, 6], [0.42, 0.12, 1, 0.12, 5]], holes: [[0.55, 0.07, 0.013], [0.8, 0.07, 0.013]] },
+  }, {
+    at: [2.9, 3.1], deep: 0.24, fin: { foot: [0.7, 2.75], wing: [1.1, 2.9], half: 0.06, edge: [0.34, 0.26], tip: 0.014 },
+    fit: { pills: [[0.5, 0.07, 0.26, 0.055], [1.15, 0.07, 0.26, 0.055]], covers: [[1.56, 0.12, 0.2, 0.1]], holes: [[0.82, 0.12, 0.016], [0.92, 0.12, 0.016]], rows: [[0.45, 0.02, 1.75, 0.02, 11], [0.65, 0.2, 1.75, 0.2, 10]] },
+  }],
+  // The Su-35S' wing pylons (jets loaded with R-77s from below and close up, 2019 to 2024): short, a little longer at the foot.
+  SU35: [[3.4, 3.8], [4.5, 5], [6, 6.5]].map((at) => ({
+    at: at as [number, number], rel: true, deep: 0.25, fin: { foot: [-0.52, 1.2] as [number, number], wing: [-0.28, 1.14] as [number, number], half: 0.07, edge: [0.3, 0.22] as [number, number], tip: 0.012 },
+    fit: { rows: [[0.35, 0.025, 1.45, 0.025, 9], [0.45, 0.2, 1.42, 0.2, 8]], seams: [[0.72, 0.03, 0.72, 0.22], [1.18, 0.03, 1.18, 0.22]], covers: [[0.95, 0.12, 0.18, 0.1]], holes: [[0.52, 0.1, 0.016], [0.62, 0.1, 0.011]] } as Fittings,
+  })),
+  // Rafale (the three-view and a Meteor just let go, omnirole-rafale.com): plates a little longer at the wing than at the foot,
+  // starting just behind the leading edge. (GUESS: their rear ends, half hidden behind the missiles' tails)
+  RAFALE: [
+    { at: [4.1, 4.4], deep: 0.32, fin: { foot: [2.3, 3.55], wing: [2.16, 3.66], half: 0.055, edge: [0.26, 0.22], tip: 0.008 }, fit: { rows: [[0.3, 0.03, 1.02, 0.03, 7], [0.26, 0.27, 1.05, 0.27, 7]], holes: [[0.48, 0.1, 0.014], [0.86, 0.1, 0.014], [0.66, 0.18, 0.01]], seams: [[0.6, 0.04, 0.6, 0.28]] } },
+    { at: [3.1, 3.3], deep: 0.32, fin: { foot: [0.98, 3.05], wing: [0.84, 3.2], half: 0.07, edge: [0.34, 0.26], tip: 0.008 }, fit: { rows: [[0.4, 0.03, 1.8, 0.03, 12], [0.36, 0.28, 1.84, 0.28, 12]], holes: [[0.62, 0.11, 0.016], [1.38, 0.11, 0.016], [1, 0.1, 0.011]], seams: [[0.78, 0.04, 0.78, 0.29], [1.52, 0.04, 1.52, 0.29]], covers: [[1.15, 0.2, 0.26, 0.1]] } },
+    { at: [2, 2.2], deep: 0.32, fin: { foot: [-0.08, 2.75], wing: [-0.22, 2.92], half: 0.07, edge: [0.4, 0.3], tip: 0.008 }, fit: { rows: [[0.46, 0.03, 2.5, 0.03, 16], [0.42, 0.28, 2.54, 0.28, 16]], holes: [[0.62, 0.11, 0.016], [1.38, 0.11, 0.016], [1, 0.1, 0.011]], seams: [[0.9, 0.04, 0.9, 0.29], [1.9, 0.04, 1.9, 0.29]], covers: [[1.5, 0.2, 0.3, 0.1]] } },
+  ],
+};
+
+/**
+ * The F-16's tank pylon (stations 4 and 6): 3 m long on the tank's back, its nose low and round ahead of the wing and its top climbing
+ * in a hollow curve to the leading edge, the tail slanting down and back.
+ */
+function viper(parts: THREE.BufferGeometry[], x: number, keel: number, top: (z: number) => number, c: THREE.Color): void {
+  const z0 = -0.5, z1 = 2.34, le = -0.02, half = 0.062, hl = Math.max(0.05, top(le) - keel);
+  const up = (z: number) => {
+    if (z < le) return keel + 0.05 + (hl - 0.05) * Math.pow((z - z0) / (le - z0), 2.2);
+    if (z > z1 - 0.3) return keel + 0.07 + (top(z) - keel - 0.07) * Math.max(0, Math.min(1, (z1 - z) / 0.3));
+    return top(z);
+  };
+  const hw = (z: number) => half * Math.min(1, Math.sqrt(Math.max(0.01, (z - z0) / 0.34)), Math.sqrt(Math.max(0.03, (z1 - z) / 0.4)));
+  parts.push(loftProfile({
+    stations: [...stations(z0, z0 + 0.12, 4), ...stations(z0 + 0.2, le, 6), ...stations(le + 0.12, z1 - 0.32, 13), ...stations(z1 - 0.3, z1, 5)],
+    profile: (z) => {
+      const w = hw(z), y1 = Math.max(keel + 0.03, up(z)), r = Math.min(w * 0.6, (y1 - keel) * 0.35), open = z < le ? r : 0;
+      return [[0, keel], [w - r, keel], [w - r * 0.3, keel + r * 0.3], [w, keel + r], [w, y1 - Math.max(0.004, open)], [w - open * 0.3 - 0.001, y1 - open * 0.3 - 0.001], [w - open - 0.002, y1], [0, y1]] as P2[];
+    },
+    sub: 1, capStart: true, capEnd: true,
+  }).translate(x, 0, 0));
+  fittings(parts, x, half, z0, keel, {
+    pills: [[0.68, 0.08, 0.26, 0.055], [1.42, 0.08, 0.26, 0.055]], covers: [[1.93, 0.22, 0.24, 0.14], [1.06, 0.2, 0.2, 0.1]], holes: [[0.83, 0.2, 0.017], [1.26, 0.2, 0.017], [0.52, 0.08, 0.011]],
+    rows: [[0.42, 0.022, 2.33, 0.022, 16], [1.28, 0.34, 2.38, 0.34, 10]], seams: [[1.62, 0.03, 1.62, 0.38]],
+  }, c, Math.min(1, (top(1) - keel) / 0.42));
+}
+
+/**
  * The launcher a weapons-bay store rides down on, in the store's own frame (it moves with it): the F-22's
  * LAU-142 AVEL and the Su-57's UVKU ejectors in the main bays (a beam on the missile's back and two arms
  * straight up into the bay), the LAU-141 trapeze and the Su-57's swing-out rails in the side bays (a rail
@@ -501,16 +442,21 @@ export function bayLauncher(spec: AircraftSpec, def: StationDef, store: StoreTyp
   if (def.baySwing !== undefined) return swingRail(parts, def, r);
   const ru = RU_STORE.has(store) || spec.type === 'SU57';
   let ytop: number;
-  if (side) ytop = spec.type === 'SU57' ? lauRU(parts, r, 1.4, 0.32, true, 0.62) : ru ? lauRU(parts, r, 2.2, 0.1, true) : lauUS(parts, r, 2.3, 0.05, 0.09, 0.075);
+  const c = C(spec.type === 'SU57' ? '#9aa3a8' : '#8a8f93');
+  if (side) ytop = ru ? p72Rail(parts, r, 0.16, c, 0.5) : usRail(parts, '127', r, 0.05, c, { len: 2.3, w: 0.09, h: 0.075 });
   else {
-    // the ejector beam with its two hooks
-    const beam = rb(0.085, 0.05, 1.55, 0.015);
-    beam.translate(0, r + 0.04, 0.05);
-    parts.push(beam);
+    // the ejector's beam: a pale block at each end with the ram in it, the claw and its two pads on the missile's back, a channel between the blocks
+    // (the LAU-142 in an open F-22 bay, photographed close up)
+    const pale = C(spec.type === 'SU57' ? '#b4bbbd' : '#c6c9c9'), metal = C('#8f9497'), dark = C('#2b2f32');
+    parts.push(box(0.07, 0.042, 1.72, 0.01).translate(0, r + 0.044, 0.05));
+    parts.push(own(box(0.03, 0.006, 0.62, 0.002).translate(0, r + 0.0215, 0.05), dark));
     for (const dz of [-0.45, 0.45]) {
-      const hk = rb(0.06, 0.026, 0.09, 0.006);
-      hk.translate(0, r + 0.008, 0.05 + dz);
-      parts.push(hk);
+      parts.push(own(box(0.105, 0.05, 0.24, 0.012).translate(0, r + 0.041, 0.05 + dz), pale));
+      parts.push(own(box(0.05, 0.024, 0.1, 0.005).translate(0, r + 0.008, 0.05 + dz), metal));
+      for (const s of [-1, 1]) {
+        parts.push(own(rod(v3(s * 0.046, r + 0.03, 0.05 + dz + 0.085), v3(s * r * 0.74, r * 0.72, 0.05 + dz + 0.085), 0.009, 0.008, 8), metal));
+        for (const q of [-0.085, 0.085]) parts.push(own(rod(v3(s * 0.052, r + 0.042, 0.05 + dz + q), v3(s * 0.056, r + 0.042, 0.05 + dz + q), 0.008, 0.008, 8), dark));
+      }
     }
     ytop = r + 0.065;
   }
@@ -531,7 +477,6 @@ export function bayLauncher(spec: AircraftSpec, def: StationDef, store: StoreTyp
     beam.translate(d.x * L, ytop - 0.012 + d.y * L + 0.02, 0.05 + lean);
     parts.push(beam);
   }
-  const c = C(spec.type === 'SU57' ? '#9aa3a8' : '#8a8f93');
   for (const g of parts) paint(g, c);
   return join(parts);
 }
@@ -544,7 +489,7 @@ export const SWING_ARMS = [-2.07, -1.265, -0.515];
  */
 function swingRail(parts: THREE.BufferGeometry[], def: StationDef, r: number): THREE.BufferGeometry {
   const o = def.bayOut!, s = Math.sign(o[0]), px = def.armX! * s, py = def.armY!, ox = o[0] * s, turn = Math.atan2(ox - px, py - o[1]);
-  const rail = C('#8f9699'), arm = C('#c3c7c8'), top = lauUS(parts, r, 2.35, 0.2, 0.085, 0.07);
+  const rail = C('#8f9699'), arm = C('#c3c7c8'), top = usRail(parts, '129', r, 0.2, rail, { len: 2.35, w: 0.085, h: 0.07 });
   for (const g of parts) paint(g, rail);
   // (a place on the jet, right side, with the store out)
   const own = (x: number, y: number, z: number) => { const dx = x - ox, dy = y - o[1], c = Math.cos(turn), q = Math.sin(turn); return v3(s * (dx * c + dy * q), dy * c - dx * q, z - o[2]); };
@@ -576,40 +521,6 @@ function slanted(parts: THREE.BufferGeometry[], ss: RackStyle, d: StationDef, cx
   const own: THREE.BufferGeometry[] = [paint(slab({ x: 0, z0, z1: z0 + ss.len, top: (q) => h + 0.035 + (top(q) - fy) * up, bot: () => keel, half: ss.half, nose: ss.nose, tail: ss.tail, noseCut: ss.noseCut, keel: ss.keel, round: ss.round, tailRise: 0.2 }), colour)];
   for (const q of [-0.42, 0.42]) for (const s of [-1, 1]) own.push(paint(rod(v3(s * ss.half * 0.8, keel + 0.012, z + q), v3(s * r * 0.93, r * 0.45, z + q), 0.011, 0.008, 8), metal), paint(rb(0.018, 0.045, 0.05, 0.004).translate(s * r * 0.98, r * 0.42, z + q), metal));
   for (const g of own) parts.push(g.rotateZ(storeRoll(d)).translate(cx, cy, 0));
-}
-
-/**
- * A flat-sided body through rings of points (every ring the same count, going round the same way): each face has its own corners,
- * so its edges stay sharp. The first and last ring are closed.
- */
-function facets(rings: V3[][]): THREE.BufferGeometry {
-  const pos: number[] = [], nor: number[] = [], idx: number[] = [], n = new THREE.Vector3(), e = new THREE.Vector3(), f = new THREE.Vector3();
-  const face = (p: V3[]) => {
-    n.set(0, 0, 0);
-    for (let i = 1; i + 1 < p.length; i++) n.add(e.subVectors(p[i], p[0]).cross(f.subVectors(p[i + 1], p[0])));
-    if (n.lengthSq() < 1e-14) return;
-    n.normalize();
-    const at = pos.length / 3;
-    for (const q of p) pos.push(q.x, q.y, q.z), nor.push(n.x, n.y, n.z);
-    for (let i = 1; i + 1 < p.length; i++) idx.push(at, at + i, at + i + 1);
-  };
-  const m = rings[0].length;
-  for (let i = 0; i + 1 < rings.length; i++) for (let j = 0; j < m; j++) face([rings[i][j], rings[i][(j + 1) % m], rings[i + 1][(j + 1) % m], rings[i + 1][j]]);
-  face(rings[0].slice().reverse());
-  face(rings[rings.length - 1]);
-  // (whichever way round the rings were given, the faces look outward)
-  let vol = 0;
-  const a = v3(0, 0, 0), b = v3(0, 0, 0), c = v3(0, 0, 0);
-  for (let i = 0; i < idx.length; i += 3) vol += a.fromArray(pos, idx[i] * 3).dot(b.fromArray(pos, idx[i + 1] * 3).cross(c.fromArray(pos, idx[i + 2] * 3)));
-  if (vol < 0) {
-    for (let i = 0; i < idx.length; i += 3) [idx[i + 1], idx[i + 2]] = [idx[i + 2], idx[i + 1]];
-    for (let i = 0; i < nor.length; i++) nor[i] = -nor[i];
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
-  g.setIndex(idx);
-  return g;
 }
 
 /** A swept blade between the wing and what hangs under it: sharp-edged fore and aft, its upper end following the skin. z: [front, rear] at the foot and at the wing. */
@@ -652,7 +563,7 @@ function lightning(parts: THREE.BufferGeometry[], ss: RackStyle, d: StationDef, 
     const sec = (q: number, k: number) => ([[0.05, 0.12], [-0.055, 0.11], [-0.078, 0.06], [-0.078, -0.045], [-0.01, -0.125], [0.06, -0.06]] as P2[]).map(([a, b]) => v3(x + s * a * k, line(q) + b * k + 0.02 * (1 - k), q));
     put(pylonC, facets([sec(1.7, 0.45), sec(1.84, 1), sec(3.02, 1), sec(3.18, 0.6)]));
     const lp: THREE.BufferGeometry[] = [];
-    lauUS(lp, r, 2.5, 0.225, 0.09, 0.13);
+    usRail(lp, '127', r, 0.225, railC, { len: 2.82, w: 0.09, h: 0.122 });
     put(railC, ...lp.map((g) => g.rotateZ(d.cant as number).rotateX(-(d.noseDown ?? 0)).translate(cx, cy, z)));
     return;
   }
@@ -669,20 +580,13 @@ function lightning(parts: THREE.BufferGeometry[], ss: RackStyle, d: StationDef, 
   if (hungOnRack(store)) swayBraces(parts, x, k, cy, b - 0.2, r, 0.5);
   else {
     const lp: THREE.BufferGeometry[] = [];
-    const yt = lauUS(lp, r, isIr(store) ? 2.5 : 2.85, isIr(store) ? 0.225 : 0.1, 0.1, ss.lauH);
+    const yt = usRail(lp, '127', r, 0.1, railC, { h: ss.lauH });
     for (const q of [-0.45, 0.05]) lp.push(rb(0.09, Math.max(0.01, k + 0.02 - cy - yt), 0.14, 0.006).translate(0, (yt + k + 0.02 - cy) / 2, b - 0.2 + q + 0.2 - z));
     put(railC, ...lp.map((g) => g.translate(cx, cy, z)));
     return;
   }
   for (let i = p0; i < parts.length; i++) paint(parts[i], metal);
 }
-
-/** a line through a few measured points [z, y], held flat past its ends */
-const along = (t: P2[]) => (z: number): number => {
-  if (z <= t[0][0]) return t[0][1];
-  for (let i = 1; i < t.length; i++) if (z <= t[i][0]) return t[i - 1][1] + ((t[i][1] - t[i - 1][1]) * (z - t[i - 1][0])) / (t[i][0] - t[i - 1][0]);
-  return t[t.length - 1][1];
-};
 
 /** one Typhoon pylon, measured: its keel, its front edge up to the skin (both z, y) and its half width (z, x) */
 interface StormPylon {
@@ -777,7 +681,7 @@ function storm(parts: THREE.BufferGeometry[], ss: RackStyle, d: StationDef, stor
     for (let i = n; i < parts.length; i++) paint(parts[i], metal);
     return;
   }
-  const lp: THREE.BufferGeometry[] = [], L = ss.lauLen[isIr(store) ? 1 : 0], top = lauEU(lp, r, L, ss.lauAft, ss.lauW, ss.lauH);
+  const lp: THREE.BufferGeometry[] = [], L = ss.lauLen[isIr(store) ? 1 : 0], top = euRail(lp, r, L + 0.24, ss.lauAft - 0.12, railC, ss.lauW, ss.lauH);
   put(railC, ...lp.map((g) => g.rotateX(-tilt).translate(cx, cy, z)));
   for (const q of P.feet) {
     const a = cy + slope * (q - z) + top - 0.012, b = keel(q) + 0.012;
@@ -800,14 +704,6 @@ const FOXHOUND: Record<'inner' | 'outer', StormPylon> = {
     feet: [2.7, 3.84],
   },
 };
-/** its P-72 launch rail: from the tip of the pale nose cap back; upper edge, lower edge (z, y from the rail's top), half width (z, x) */
-const P72 = {
-  len: 2.53,
-  top: [[0, -0.15], [0.04, -0.112], [0.1, -0.07], [0.18, -0.03], [0.27, 0], [2.2, 0], [2.28, -0.025], [2.33, -0.075], [2.35, -0.095], [2.44, -0.1], [2.5, -0.115], [2.53, -0.132]] as P2[],
-  bot: [[0, -0.158], [0.27, -0.215], [2.17, -0.215], [2.2, -0.193], [2.42, -0.187], [2.5, -0.165], [2.53, -0.14]] as P2[],
-  half: [[0, 0.004], [0.05, 0.022], [0.13, 0.04], [0.27, 0.06], [2.15, 0.06], [2.3, 0.048], [2.44, 0.036], [2.53, 0.008]] as P2[],
-};
-
 /** The MiG-31BM's wing stations: a thin pylon with its front edge raked forward, and under it the deep P-72 rail of an R-74, or an ejector beam for something heavy. Its belly stations: the claws that hold an R-37M (the mechanisms in the belly belong to the jet: mig31Belly.ts). */
 function mikoyan(parts: THREE.BufferGeometry[], ss: RackStyle, d: StationDef, store: StoreType, sk: Skin): void {
   const x = d.pos[0], z = d.pos[2], skin = skinFn(sk), pylonC = C(ss.pylon), railC = C(ss.rail), metal = C('#4d5356'), dark = C('#1d2022');
@@ -841,26 +737,13 @@ function mikoyan(parts: THREE.BufferGeometry[], ss: RackStyle, d: StationDef, st
     put(ss.pylon === ss.rail ? pylonC : C(ss.pylon, 0.86), rb(0.005, 0.09, 0.17, 0.002).translate(x + s * (half(m + 0.35) + 0.0005), keel(m + 0.35) + 0.09, m + 0.35));
   }
   if (isIr(store)) {
-    const yt = cy + r + 0.012 + 0.215, tip = z + ss.lauAft - P72.len / 2, top = along(P72.top), bot = along(P72.bot), hw = along(P72.half);
-    const beam = (a: number, b: number, cap: boolean) => loftProfile({
-      stations: at(a, b, 22, [P72.top, P72.bot, P72.half]),
-      profile: (q) => {
-        const y1 = top(q), y0 = Math.min(bot(q), y1 - 0.004), w = hw(q), c = Math.min(0.016, w * 0.45, (y1 - y0) * 0.35);
-        return [[0, y0], [w * 0.8 - c, y0], [w * 0.8, y0 + c * 0.6], [w, y0 + Math.min(0.05, (y1 - y0) * 0.35)], [w, y1 - c], [w - c, y1], [0, y1]] as P2[];
-      },
-      sub: 1,
-      capStart: cap,
-      capEnd: !cap,
-    }).translate(x, yt, tip);
-    put(C('#d3d4cc'), beam(0, 0.27, true));
-    put(railC, beam(0.27, P72.len, false));
-    // the hangers with their bolts, the sockets, the groove the missile's hooks run in
+    const lp: THREE.BufferGeometry[] = [], yt = cy + p72Rail(lp, r, ss.lauAft, railC);
+    put(railC, ...lp.map((g) => g.translate(x, cy, z)));
+    // the hangers with their bolts, the sockets
     for (const q of P.feet) for (const s of [-1, 1]) {
       put(pylonC, rb(0.012, 0.14, 0.085, 0.004).translate(x + s * 0.062, yt + 0.015, q));
       put(dark, new THREE.CylinderGeometry(0.02, 0.02, 0.012, 16).rotateZ(Math.PI / 2).translate(x + s * 0.0665, yt - 0.022, q));
     }
-    for (const s of [-1, 1]) for (const q of [tip + 0.95, tip + 1.12]) put(C('#b9bdb8'), rb(0.004, 0.024, 0.045, 0.002).translate(x + s * 0.0605, yt - 0.085, q));
-    put(dark, rb(0.032, 0.006, 1.72, 0.002).translate(x, yt - 0.216, tip + 1.25));
     return;
   }
   const n = parts.length;
@@ -949,7 +832,7 @@ function saab(parts: THREE.BufferGeometry[], ss: RackStyle, d: StationDef, store
     for (let i = k; i < parts.length; i++) paint(parts[i], metal);
     return;
   }
-  const lp: THREE.BufferGeometry[] = [], top = lauEU(lp, r, ss.lauLen[isIr(store) ? 1 : 0], ss.lauAft, ss.lauW, ss.lauH);
+  const lp: THREE.BufferGeometry[] = [], top = euRail(lp, r, ss.lauLen[isIr(store) ? 1 : 0] + 0.24, ss.lauAft - 0.12, railC, ss.lauW, ss.lauH);
   put(railC, ...lp.map((g) => g.translate(cx, cy, z)));
   for (const q of P.feet) {
     const a = cy + top - 0.012, b = keel(q) + 0.012;
@@ -998,7 +881,16 @@ export function jetRacks(spec: AircraftSpec, loaded: Loaded[]): JetRacks {
     return slab({ x, z0, z1, top: pylonTop(ss, sk, z0, keel, x), bot: () => keel, half: ss.half, nose: Math.min(ss.nose, (z1 - z0) * 0.35), tail: Math.min(ss.tail, (z1 - z0) * 0.3), noseCut: ss.noseCut, keel: ss.keel, round: ss.round });
   };
 
-  // twin racks: one pylon per rack line, every loaded missile on its own shoulder launcher
+  /** the pylon's own plate at x (with a store's middle at z), its fittings and its edges from the photographs */
+  const plateAt = (ss: RackStyle, pl: Plate, x: number, z: number, sk: Skin, keel: number) => {
+    const o = pl.rel ? z : 0, f: Fin = { ...pl.fin, foot: [pl.fin.foot[0] + o, pl.fin.foot[1] + o], wing: [pl.fin.wing[0] + o, pl.fin.wing[1] + o] };
+    const top = pylonTop(ss, sk, f.foot[0], keel, x);
+    parts.push(paint(fin(x, f, () => keel, top), pylonC));
+    if (pl.fit) fittings(parts, x, f.half, f.foot[0], keel, pl.fit, pylonC, pl.deep ? (skinFn(sk)((f.wing[0] + f.wing[1]) / 2) - keel) / pl.deep : 1);
+  };
+
+  // the F-15's racks: one pylon per rack line, a LAU-128 lying on its flank for every missile, the missile outside it; the lower pair of
+  // four, and both on the outer pylon, on a beam under the keel
   const racks = new Map<number, Loaded[]>();
   for (const l of loaded) {
     if (l.def.mount === 'internal') continue;
@@ -1008,102 +900,32 @@ export function jetRacks(spec: AircraftSpec, loaded: Loaded[]): JetRacks {
     }
   }
   for (const [, group] of racks) {
-    const d0 = group[0].def;
-    const x = d0.rack as number;
-    const ss = styleAt(st, x);
-    const zc = d0.pos[2];
-    const sk = skinFor(spec.type, x, zc);
-    if (!sk) continue;
-    const shoulders = group.filter((l) => onShoulder(l.def, l.store));
-    const hung = group.filter((l) => !onShoulder(l.def, l.store));
-    const lauW = ss.lauW ?? 0.11, lauH = ss.lauH ?? 0.1;
-    // the launchers' tops (all shoulder missiles on a rack ride at one height per tier)
-    let lauTop = -Infinity;
-    for (const l of shoulders) lauTop = Math.max(lauTop, storeCenterY(l.def, l.store) + storeRadius(l.store) + 0.014 + lauH);
-    const beam = ss.adapter === 'lau115' && shoulders.length > 0;
-    // the keel: below the lowest shoulder launcher, or (a LAU-115) just above the beam, or down to a hung store's back
-    let keel = Infinity;
-    if (beam) keel = lauTop + 0.09;
-    else for (const l of shoulders) keel = Math.min(keel, storeCenterY(l.def, l.store) - (ss.below ?? 0.15) + 0.05);
-    const side = hung.length > 1 || hung.some((l) => storeCenterX(l.def, l.store) !== x);
-    for (const l of hung) keel = Math.min(keel, storeCenterY(l.def, l.store) + storeRadius(l.store) + (side ? 0.16 : 0.1));
-    const heavy = hung.length > 0;
-    const len = heavy ? ss.heavyLen ?? ss.len : ss.len;
-    const z0 = zc - (heavy ? ss.heavyFront ?? ss.front : ss.front);
-    let p0 = parts.length;
-    parts.push(pylon(ss, x, z0, len, sk, keel));
-    if (!beam) {
-      // the bomb rack's hooks along the keel
-      for (const dz of [-0.36, 0.36]) {
-        const hk = rb(0.07, 0.05, 0.12, 0.01);
-        hk.translate(x, keel - 0.02, zc + 0.05 + dz);
-        parts.push(hk);
-      }
-    }
-    tint(p0, pylonC);
-    p0 = parts.length;
-    if (side) {
-      // a dual rack (the BRU-55) under the keel: a beam out to both bombs
-      const xs = hung.map((l) => storeCenterX(l.def, l.store));
-      const lo = Math.min(x, ...xs), hi = Math.max(x, ...xs);
-      const bm = rb(hi - lo + 0.22, 0.07, 1.05, 0.025);
-      bm.translate((lo + hi) / 2, keel - 0.04, zc + 0.05);
-      parts.push(bm);
-    }
-    for (const l of hung) {
-      const y = storeCenterY(l.def, l.store), r = storeRadius(l.store);
-      swayBraces(parts, storeCenterX(l.def, l.store), side ? keel - 0.07 : keel, y, zc, r, 0.76);
-    }
-    tint(p0, metal);
-    // the LAU-115 beam between the two launchers, hung from the keel
-    let beamHalf = 0;
-    if (beam) {
-      let gap = Infinity;
-      for (const l of shoulders) gap = Math.min(gap, Math.abs(storeCenterX(l.def, l.store) - x) - lauW / 2);
-      beamHalf = Math.max(0.04, Math.min(0.1, gap - 0.012));
-      const L = ss.lauLen[0] * 0.92;
-      const pb = parts.length;
-      const lp: THREE.BufferGeometry[] = [];
-      lau115(lp, keel + 0.02, lauTop - lauH * 0.85, L, ss.lauAft + 0.05, beamHalf);
-      for (const g of lp) g.translate(x, 0, zc);
-      parts.push(...lp);
-      tint(pb, railC);
-    }
-    for (const l of shoulders) {
-      const cx = storeCenterX(l.def, l.store), cy = storeCenterY(l.def, l.store), r = storeRadius(l.store);
-      const lp: THREE.BufferGeometry[] = [];
-      const L = ss.lauLen[isIr(l.store) ? 1 : 0];
-      const ytop = lauUS(lp, r, L, ss.lauAft, lauW, lauH, ss.dome);
-      const dx = x - cx;
-      if (ss.adapter === 'adu552') adu552(lp, dx, ss.half, ytop, lauW, ss.lauAft);
-      else if (beam) {
-        // the LAU-127's side lugs onto the beam's flank
-        const sgn = Math.sign(dx) || 1;
-        const reach = Math.abs(dx) - lauW / 2 - beamHalf + 0.02;
-        if (reach > 0.005) {
-          for (const dz of [-0.4, 0.35]) {
-            const lug = rb(reach, lauH * 0.55, 0.16, 0.01);
-            lug.translate(sgn * (lauW / 2 + reach / 2 - 0.01), ytop - lauH * 0.4, ss.lauAft + dz);
-            lp.push(lug);
-          }
-        }
-      } else {
-        // a plain block out to the pylon's flank
-        const sgn = Math.sign(dx);
-        const reach = Math.abs(dx) - ss.half + 0.02 - 0.05;
-        if (reach > 0.01) {
-          const ad = rb(reach, 0.075, 0.95, 0.02);
-          ad.translate(sgn * (0.05 + reach / 2 - 0.01), ytop - 0.045, ss.lauAft - 0.1);
-          lp.push(ad);
-        }
-      }
-      for (const g of lp) g.translate(cx, cy, l.def.pos[2]);
-      p0 = parts.length;
-      parts.push(...lp);
-      tint(p0, railC);
+    const d0 = group[0].def, x = d0.rack as number, ss = styleAt(st, x), zc = d0.pos[2], sk = skinFor(spec.type, x, zc), pl = plateOf(spec.type, x);
+    if (!sk || !pl || pl.keel === undefined) continue;
+    const keel = pl.keel, half = pl.fin.half;
+    plateAt(ss, pl, x, zc, sk, keel);
+    // what is under the keel: a store on the pylon's own hooks, or the beam of the lower pair, or the hooks and their braces alone
+    // (the outer pylon has its beam there, with both missiles on it)
+    const shoulder = group.filter((l) => onShoulder(l.def, l.store)), onBeam = pl.beam ? shoulder : shoulder.filter((l) => l.def.rackLow), hung = group.some((l) => hungOnRack(l.store));
+    if (hung) ejectorRack(parts, x, keel, zc, half, 0.76, pylonC, false);
+    else if (!pl.beam) bru47(parts, x, keel, F15_BRU, half, pylonC);
+    if (onBeam.length) beamRack(parts, x, keel, storeCenterZ(onBeam[0].def, onBeam[0].store) + F15_BEAM_AFT, F15_BEAM, pl.beam ? 0.118 : 0.14);
+    else if (!hung && !pl.beam) braceArms(parts, x, keel, F15_BRU, 0.118, -0.075);
+    for (const l of group) {
+      const cx = storeCenterX(l.def, l.store), cy = storeCenterY(l.def, l.store), z = storeCenterZ(l.def, l.store), r = storeRadius(l.store);
       handled.add(l.def.id);
+      if (!onShoulder(l.def, l.store)) {
+        const p0 = parts.length;
+        swayBraces(parts, cx, keel, cy, zc, r, 0.76);
+        tint(p0, metal);
+        continue;
+      }
+      // (drawn with the missile under its rail, then the whole rail turned over onto the pylon's flank)
+      // (the launchers on a beam droop a little outward, and have no adapter)
+      const dx = x - cx, low = onBeam.includes(l), lp: THREE.BufferGeometry[] = [], yt = usRail(lp, ss.us ?? '128', r, ss.lauAft, railC);
+      if (!low) adu552(lp, yt, Math.abs(dx) - half, F15_ADU_AFT, railC);
+      for (const g of lp) parts.push(paint(g.rotateZ(-Math.sign(dx) * (Math.PI / 2 - (low ? F15_DROOP : 0))).translate(cx, cy, z), railC));
     }
-    for (const l of hung) handled.add(l.def.id);
   }
 
   // single stations
@@ -1142,7 +964,7 @@ export function jetRacks(spec: AircraftSpec, loaded: Loaded[]): JetRacks {
       continue;
     }
     const cx = storeCenterX(d, l.store), cy = storeCenterY(d, l.store), r = storeRadius(l.store);
-    const z = d.pos[2];
+    const z = storeCenterZ(d, l.store);
     if (d.mount === 'rail' && d.attachX !== undefined) {
       // on the outer side of the airframe's own wingtip launcher: the shoes reach in to its rail
       const s = Math.sign(d.attachX - d.pos[0]), reach = Math.abs(d.attachX - d.pos[0]) - r, p0 = parts.length;
@@ -1156,13 +978,13 @@ export function jetRacks(spec: AircraftSpec, loaded: Loaded[]): JetRacks {
       continue;
     }
     if (d.footX !== undefined && d.footY !== undefined) {
-      slanted(parts, ss, d, cx, cy, r, skinFor(spec.type, d.footX, z), pylonC, metal);
+      slanted(parts, ss, d, cx, cy, r, skinFor(spec.type, d.footX, d.pos[2]), pylonC, metal);
       handled.add(d.id);
       continue;
     }
-    const sk = skinFor(spec.type, d.pos[0], z);
+    const sk = skinFor(spec.type, d.pos[0], d.pos[2]);
     if (!sk) continue;
-    const top = skinFn(sk);
+    const top = skinFn(sk), pl = plateOf(spec.type, d.pos[0]);
     const lp: THREE.BufferGeometry[] = [];
     const heavy = hungOnRack(l.store);
     const p0 = parts.length;
@@ -1176,27 +998,35 @@ export function jetRacks(spec: AircraftSpec, loaded: Loaded[]): JetRacks {
       }
       tint(p0, railC);
     } else if (d.mount === 'conformal' || d.mount === 'semi-recessed') {
-      ejector(parts, cx, cy, z, r, 1.3, top);
+      if (spec.type === 'FA18EF') {
+        // (the LAU-116 lies in the slot in the trunk's lower corner, above the missile's inner shoulder: turned in toward it)
+        ejector(parts, 0, 0, 0.24, r, 0.94, () => 0.27, pylonC, 0.07);
+        for (const g of parts.slice(p0)) g.rotateZ(Math.sign(cx) * 0.66).translate(cx, cy, z);
+      } else ejector(parts, cx, cy, z, r, 1.3, top, pylonC);
       tint(p0, pylonC);
     } else if (heavy) {
       // (a store hung close under the skin gets a shallow rack, not a pylon reaching up inside the airframe)
       const keel = cy + r + Math.min(ss.heavyGap ?? 0.1, Math.max(0.012, gap0 * 0.55));
       const z0 = z - (ss.heavyFront ?? ss.front);
-      parts.push(pylon(ss, cx, z0, ss.heavyLen ?? ss.len, sk, keel));
+      if (pl) plateAt(ss, pl, cx, z, sk, keel), ejectorRack(parts, cx, keel, z, pl.fin.half, 0.76, pylonC, false);
+      else if (spec.type === 'F16C' && Math.abs(cx) > 1) viper(parts, cx, keel, pylonTop(ss, sk, 0, keel, cx), pylonC);
+      else parts.push(pylon(ss, cx, z0, ss.heavyLen ?? ss.len, sk, keel));
       tint(p0, pylonC);
       const p1 = parts.length;
       swayBraces(parts, cx, keel, cy, z, r, 0.76);
       tint(p1, metal);
     } else {
-      const L = ss.lauLen[isIr(l.store) ? 1 : 0];
-      const ru = ss.launcher === 'ru' || RU_STORE.has(l.store);
-      const ytop = ru ? lauRU(lp, r, L, ss.lauAft, isIr(l.store), (ss.lauH ?? 0.16) / 0.16) : ss.launcher === 'eu' ? lauEU(lp, r, L, ss.lauAft, ss.lauW, ss.lauH) : lauUS(lp, r, L, ss.lauAft, ss.lauW, ss.lauH, ss.dome);
+      const ir = isIr(l.store), ru = ss.launcher === 'ru' || RU_STORE.has(l.store), L = ss.lauLen[ir ? 1 : 0];
+      const ytop = ru ? (ir ? p72Rail(lp, r, 0.25, railC) : akuRail(lp, r, 0.4, railC)) : ss.launcher === 'eu' ? euRail(lp, r, L, ss.lauAft, railC, ss.lauW, ss.lauH) : usRail(lp, ss.us ?? '129', r, ir ? 0 : ss.lauAft, railC, { h: ss.lauH, w: ss.lauW });
       for (const g of lp) g.translate(cx, cy, z);
-      const keel = cy + ytop - 0.02;
-      if (top(z) - keel > 0.04) {
-        parts.push(pylon(ss, cx, z - ss.front, ss.len, sk, keel));
+      const keel = cy + ytop + 0.014;
+      if (top(z) - keel > 0.03) {
+        if (pl) plateAt(ss, pl, cx, z, sk, keel);
+        else parts.push(pylon(ss, cx, z - ss.front, ss.len, sk, keel));
         tint(p0, pylonC);
       }
+      // (the two lugs the launcher hangs from)
+      for (const q of [-0.1, 0.5]) parts.push(own(box(0.05, 0.05, 0.12, 0.004).translate(cx, keel - 0.008, z + q), metal));
       const p1 = parts.length;
       parts.push(...lp);
       tint(p1, railC);
@@ -1236,25 +1066,26 @@ const SKIN: Partial<Record<string, Record<number, Skin>>> = {
     10: { x: 4.914, z: 2.4, y: [null, null, -0.021, 0.006, 0.023, 0.058, 0.087, 0.109, null] },
   },
   F15EX: {
-    1: { x: -4.55, z: 3.45, y: [null, 0.297, 0.291, 0.286, 0.283, 0.286, 0.294, 0.306, 0.321] },
-    3: { x: -3, z: 2.45, y: [0.297, 0.278, 0.266, 0.257, 0.251, 0.249, 0.253, 0.26, 0.271] },
+    // (the wing's 17 samples long: the pylons run nearly the whole chord)
+    1: { x: -4.55, z: 3.45, y: [null, null, null, null, null, 0.275, 0.28, 0.281, 0.281, 0.285, 0.293, 0.305, 0.32, 0.339, null, null, null] },
+    3: { x: -3, z: 2.45, y: [null, null, null, 0.287, 0.278, 0.269, 0.261, 0.254, 0.248, 0.248, 0.251, 0.259, 0.269, 0.283, 0.3, 0.32, null] },
     5: { x: -1.98, z: -0.5, y: [null, null, -0.467, -0.603, -0.659, -0.693, -0.715, -0.729, -0.733] },
     6: { x: -1.98, z: 3.35, y: [-0.732, -0.728, -0.719, -0.707, -0.696, -0.683, -0.665, -0.65, -0.628] },
     7: { x: 0, z: 0.4, y: [-0.597, -0.593, -0.589, -0.588, -0.587, -0.586, -0.586, -0.586, -0.586] },
     8: { x: 1.98, z: 3.35, y: [-0.732, -0.728, -0.719, -0.707, -0.696, -0.683, -0.665, -0.65, -0.628] },
     9: { x: 1.98, z: -0.5, y: [null, null, -0.467, -0.603, -0.659, -0.693, -0.715, -0.729, -0.733] },
-    10: { x: 3, z: 2.45, y: [0.297, 0.278, 0.266, 0.257, 0.251, 0.249, 0.253, 0.26, 0.271] },
-    12: { x: 4.55, z: 3.45, y: [null, 0.297, 0.291, 0.286, 0.283, 0.286, 0.294, 0.306, 0.321] },
+    10: { x: 3, z: 2.45, y: [null, null, null, 0.287, 0.278, 0.269, 0.261, 0.254, 0.248, 0.248, 0.251, 0.259, 0.269, 0.283, 0.3, 0.32, null] },
+    12: { x: 4.55, z: 3.45, y: [null, null, null, null, null, 0.275, 0.28, 0.281, 0.281, 0.285, 0.293, 0.305, 0.32, 0.339, null, null, null] },
   },
   F16C: {
     // (1 and 9: the missiles ride on the tip launchers' outer side, with nothing above them; the skin beside the
     // warning antenna on the leading edge at 2 and 8 and beside the belly light at 5)
     2: { x: -3.95, z: 1.45, y: [null, null, null, null, 0.012, 0.007, 0.015, 0.033, 0.052] },
-    3: { x: -3, z: 0.85, y: [null, null, null, null, 0, -0.005, -0.002, 0.008, 0.02] },
-    4: { x: -2.05, z: 0.5, y: [null, null, null, -0.007, -0.012, -0.013, -0.007, 0.001, 0.01] },
+    3: { x: -3, z: 1.2, y: [null, null, null, null, null, null, null, 0, -0.005, -0.002, 0.008, 0.02, 0.032, 0.044, null, null, null] },
+    4: { x: -2.05, z: 0.5, y: [null, null, null, null, null, null, null, -0.007, -0.012, -0.013, -0.007, 0.001, 0.01, 0.019, 0.027, 0.035, null] },
     5: { x: 0, z: 0.45, y: [-0.89, -0.882, -0.878, -0.867, -0.857, -0.846, -0.835, -0.822, -0.816] },
-    6: { x: 2.05, z: 0.5, y: [null, null, null, -0.007, -0.012, -0.013, -0.007, 0.001, 0.01] },
-    7: { x: 3, z: 0.85, y: [null, null, null, null, 0, -0.005, -0.002, 0.008, 0.02] },
+    6: { x: 2.05, z: 0.5, y: [null, null, null, null, null, null, null, -0.007, -0.012, -0.013, -0.007, 0.001, 0.01, 0.019, 0.027, 0.035, null] },
+    7: { x: 3, z: 1.2, y: [null, null, null, null, null, null, null, 0, -0.005, -0.002, 0.008, 0.02, 0.032, 0.044, null, null, null] },
     8: { x: 3.95, z: 1.45, y: [null, null, null, null, 0.012, 0.007, 0.015, 0.033, 0.052] },
   },
   TYPHOON: {
@@ -1289,17 +1120,17 @@ const SKIN: Partial<Record<string, Record<number, Skin>>> = {
   RAFALE: {
     // (1 and 13: the missiles ride on the tip rails' outer side, nothing above them; 5 and 9: under the intakes' lips; 6 and 8: the
     // engines' lower corner, where the slanting pylons have their feet)
-    2: { x: -4.25, z: 2.6, y: [null, null, null, -0.264, -0.27, -0.262, -0.247, -0.223, -0.194] },
-    3: { x: -3.2, z: 1.55, y: [null, null, -0.188, -0.219, -0.231, -0.235, -0.231, -0.223, -0.21] },
-    4: { x: -2.1, z: 0.9, y: [null, -0.16, -0.181, -0.192, -0.198, -0.199, -0.197, -0.192, -0.184] },
+    2: { x: -4.25, z: 2.6, y: [null, null, null, null, null, null, null, -0.264, -0.27, -0.262, -0.247, -0.223, -0.194, -0.16, null, null, null] },
+    3: { x: -3.2, z: 1.55, y: [null, null, null, null, null, null, -0.188, -0.219, -0.231, -0.235, -0.231, -0.223, -0.21, -0.195, -0.176, -0.154, -0.13] },
+    4: { x: -2.1, z: 0.9, y: [null, null, null, null, null, -0.16, -0.181, -0.192, -0.198, -0.199, -0.197, -0.192, -0.184, -0.173, -0.16, -0.145, -0.128] },
     5: { x: -1.07, z: -1.89, y: [-0.6, -0.6, -0.604, -0.59, -0.588, -0.592, -0.603, -0.603, -0.597] },
     6: { x: -1.13, z: 1.9, y: [-0.525, -0.51, -0.495, -0.474, -0.447, -0.417, -0.383, -0.349, -0.311] },
     7: { x: 0, z: -0.1, y: [-0.625, -0.623, -0.62, -0.616, -0.614, -0.61, -0.604, -0.598, -0.591] },
     8: { x: 1.13, z: 1.9, y: [-0.525, -0.51, -0.495, -0.474, -0.447, -0.417, -0.383, -0.349, -0.311] },
     9: { x: 1.07, z: -1.89, y: [-0.6, -0.6, -0.604, -0.59, -0.588, -0.592, -0.603, -0.603, -0.597] },
-    10: { x: 2.1, z: 0.9, y: [null, -0.16, -0.181, -0.192, -0.198, -0.199, -0.197, -0.192, -0.184] },
-    11: { x: 3.2, z: 1.55, y: [null, null, -0.188, -0.219, -0.231, -0.235, -0.231, -0.223, -0.21] },
-    12: { x: 4.25, z: 2.6, y: [null, null, null, -0.264, -0.27, -0.262, -0.247, -0.223, -0.194] },
+    10: { x: 2.1, z: 0.9, y: [null, null, null, null, null, -0.16, -0.181, -0.192, -0.198, -0.199, -0.197, -0.192, -0.184, -0.173, -0.16, -0.145, -0.128] },
+    11: { x: 3.2, z: 1.55, y: [null, null, null, null, null, null, -0.188, -0.219, -0.231, -0.235, -0.231, -0.223, -0.21, -0.195, -0.176, -0.154, -0.13] },
+    12: { x: 4.25, z: 2.6, y: [null, null, null, null, null, null, null, -0.264, -0.27, -0.262, -0.247, -0.223, -0.194, -0.16, null, null, null] },
   },
   MIG31: {
     // (3 to 6: the belly beside the ejectors' recesses, mig31Shape.ts)

@@ -211,6 +211,13 @@ function trunkGeometry(): { skin: THREE.BufferGeometry; duct: THREE.BufferGeomet
     ductShadeRaked: true,
     ductRing,
   });
+  // (behind z 0.3 the body is round the trunk: what of its skin runs through the duct there is seen only from the mouth, standing in the way)
+  const p = t.skin.getAttribute('position'), idx = t.skin.index ? Array.from(t.skin.index.array) : Array.from({ length: p.count }, (_, i) => i), kept: number[] = [];
+  for (let i = 0; i < idx.length; i += 3) {
+    const T = idx.slice(i, i + 3), within = (k: number) => { const loop = ductSectionAt(p.getY(k), p.getZ(k)); return !!loop && inLoop(Math.abs(p.getX(k)), p.getY(k), loop); };
+    if (!(T.every((k) => p.getZ(k) > 0.3) && T.some(within))) kept.push(...T);
+  }
+  t.skin.setIndex(kept);
   return { ...t, fan: fanGeometry() };
 }
 

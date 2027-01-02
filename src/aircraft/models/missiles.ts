@@ -16,6 +16,7 @@
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { AIR_LIGHT } from '../../render/airLight';
 import { lathe, wing, loftProfile, stations, modelDensity, setModelDensity, type P2 } from './kit';
 
 type C = THREE.Color;
@@ -574,17 +575,20 @@ export function detailedMissile(t: string): THREE.BufferGeometry {
  */
 export function shinyStores<M extends THREE.MeshStandardMaterial>(m: M): M {
   m.onBeforeCompile = (sh) => {
+    // (the sunlight that the ground throws back up, as on the jets' own paint: without it racks and stores looked darker and bluer than the jet over them)
+    Object.assign(sh.uniforms, AIR_LIGHT);
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nattribute float shine;\nvarying float vShine;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvShine = shine;');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying float vShine;')
+      .replace('#include <common>', '#include <common>\nvarying float vShine;\nuniform vec3 airBounce;')
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.indirectDiffuse += airBounce * 0.5 * ( 1.0 - normalize( ( vec4( normal, 0.0 ) * viewMatrix ).xyz ).y ) * material.diffuseColor;')
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.06, clamp(vShine, 0.0, 1.0));')
       .replace(
         '#include <metalnessmap_fragment>',
         '#include <metalnessmap_fragment>\nmetalnessFactor = mix(metalnessFactor, 0.65, clamp(vShine * 2.0, 0.0, 1.0) * (1.0 - step(0.9, vShine)));',
       );
   };
-  m.customProgramCacheKey = () => 'store-shine-v1';
+  m.customProgramCacheKey = () => 'store-shine-v2';
   return m;
 }

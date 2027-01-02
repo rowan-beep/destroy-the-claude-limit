@@ -11,12 +11,13 @@
 import * as THREE from 'three';
 import { AirframeVisual } from './visual';
 import { addPilot } from './pilot';
-import { Section, loft } from './builder';
+import type { Section } from './builder';
 import { P2, loftProfile, keyedProfile, stations, mergeStations, wing, WingStation, finMatrix, both, mirror, join, stamp, Livery, skinMaterial, line, rivets, weather, prng, LINE, LINE_LIGHT, curve } from './kit';
 import { partMaterials, blade, probe } from './parts';
 import { nozzleX15 } from './nozzles';
-import { buildCanopy, buildGearSet, wingPanels, sectionsFromProfile } from './common';
+import { buildGearSet, wingPanels, sectionsFromProfile } from './common';
 import { PLUMES } from './plume';
+import { hood, hoodTrim, hoodX, buildSkids } from './x15Parts';
 
 /**
  * Fuselage cross-section, right half, 16 points from the bottom centre round to
@@ -84,8 +85,7 @@ const X15_BELL = { z0: TAIL_Z - 1.0, r0: 0.13, z1: TAIL_Z + 0.035, r1: 0.455, fl
 /** the silver base plate's outer radius, round the bell */
 const X15_PLATE = 0.6;
 
-// the canopy: a hump on top of the forward fuselage with the two small windows,
-// faired back into the spine behind the pilot (the crown 1.0 m over the datum)
+// the room under the canopy, for the cockpit's own parts (the hood itself: x15Parts.ts)
 const CANOPY: Section[] = [
   { z: -6.1, w: 0.03, top: 0.02, bot: 0.02, y: 0.45, n: 2 },
   { z: -5.75, w: 0.22, top: 0.16, bot: 0.03, y: 0.5, n: 2.4 },
@@ -97,8 +97,8 @@ const CANOPY: Section[] = [
   { z: -2.0, w: 0.22, top: 0.24, bot: 0.03, y: 0.66, n: 2.4 },
   { z: -1.0, w: 0.2, top: 0.2, bot: 0.03, y: 0.68, n: 2.2 },
 ];
-// the fairing runs on as a raised spine to the fin root
-const SPINE_TOP = curve([[-1.0, 0.88], [1.5, 0.9], [3.8, 0.88]]);
+// the fairing runs on as a spine that sinks into the body's round back
+const SPINE_TOP = curve([[-1.0, 0.88], [0.8, 0.83], [2.2, 0.765], [3.4, 0.7]]);
 const PILOT_EYE = new THREE.Vector3(0, 0.78, -4.9);
 
 // short, thin trapezoid wing on the lower edge of the side tunnels: 37 degrees
@@ -128,19 +128,22 @@ const STAB_ROOT = new THREE.Vector3(0.88, -0.1, 0);
 const STAB_PIVOT_Z = 6.1;
 
 // wedge fins: thick at the trailing edge (in their own frame x = height), the
-// leading edges swept about 45 degrees, the trailing edges at the base
+// leading edges swept about 25 degrees, the trailing edges 0.6 m ahead of the base: measured on "X-15 ship 3 on lakebed at Edwards
+// Air Force Base" (Wikimedia Commons). (They used to run on to the base, and with it into the rocket's bell.)
+const FIN_TE = 7.2;
 const UPPER_FIN: WingStation[] = [
   // (the roots carry on into the body, so the wedges sit on the round fuselage without a gap)
-  { x: -0.3, le: 3.6, te: TAIL_Z, t: 0.11 },
-  { x: 0, le: 3.6, te: TAIL_Z, t: 0.11 },
-  { x: 0.5, le: 4.1, te: TAIL_Z, t: 0.1 },
-  { x: 1.75, le: 5.3, te: TAIL_Z - 0.05, t: 0.075 },
+  { x: -0.12, le: 3.94, te: FIN_TE, t: 0.11 },
+  { x: 0, le: 4.0, te: FIN_TE, t: 0.11 },
+  { x: 0.5, le: 4.22, te: FIN_TE, t: 0.1 },
+  { x: 1.75, le: 4.76, te: FIN_TE - 0.04, t: 0.085 },
 ];
+/** the part that stays on for the landing: the rest was dropped on the way down, or left off for the whole flight */
 const LOWER_FIN: WingStation[] = [
-  { x: -0.3, le: 3.95, te: TAIL_Z, t: 0.1 },
-  { x: 0, le: 3.95, te: TAIL_Z, t: 0.1 },
-  { x: 0.4, le: 4.35, te: TAIL_Z, t: 0.09 },
-  { x: 1.05, le: 5.0, te: TAIL_Z - 0.05, t: 0.07 },
+  { x: -0.12, le: 4.05, te: FIN_TE + 0.15, t: 0.1 },
+  { x: 0, le: 4.1, te: FIN_TE + 0.15, t: 0.1 },
+  { x: 0.3, le: 4.24, te: FIN_TE + 0.15, t: 0.095 },
+  { x: 0.57, le: 4.37, te: FIN_TE + 0.15, t: 0.09 },
 ];
 
 const YELLOW = 'rgba(240,196,25,0.97)';
@@ -208,7 +211,7 @@ function livery(): Livery {
   L.sideText('U.S. AIR FORCE', -1.2, -0.06, 0.3 * ps, WHITE);
   L.sideDraw(3.6, 0.0, (g, x, y) => usInsignia(g, x, y, 0.2 * ps));
   // the NASA band across the upper fin, the tail number under it
-  L.sideDraw(6.55, 1.85, (g, x, y) => {
+  L.sideDraw(5.95, 1.85, (g, x, y) => {
     g.fillStyle = YELLOW;
     g.fillRect(x - 1.25 * ps, y - 0.24 * ps, 2.5 * ps, 0.48 * ps);
     g.fillStyle = 'rgba(20,20,22,0.95)';
@@ -217,7 +220,7 @@ function livery(): Livery {
     g.textBaseline = 'middle';
     g.fillText('NASA', x + 0.15 * ps, y + 0.02 * ps);
   });
-  L.sideText('66672', 6.6, 1.3, 0.22 * ps, WHITE);
+  L.sideText('66672', 6.0, 1.3, 0.22 * ps, WHITE);
   L.sideText('X-15', -6.0, -0.05, 0.12 * ps, 'rgba(232,232,228,0.6)');
   // the cockpit: rescue and the pilot's name block
   L.sideText('RESCUE', -5.4, 0.42, 0.07 * ps, 'rgba(230,180,40,0.85)');
@@ -294,7 +297,7 @@ export function buildX15(v: AirframeVisual): void {
   {
     const ball = new THREE.SphereGeometry(0.12, 24, 16);
     ball.translate(0, 0, -7.46);
-    v.addMesh(ball, pm.strut);
+    v.addMesh(ball, pm.darkMetal);
     const collar = new THREE.CylinderGeometry(0.108, 0.125, 0.06, 24, 1, true);
     collar.rotateX(Math.PI / 2);
     collar.translate(0, 0, -7.41);
@@ -331,7 +334,7 @@ export function buildX15(v: AirframeVisual): void {
   {
     const m = finMatrix(0, 0.6, 0, 1);
     skin(wing({ sections: UPPER_FIN, chordPts: 28, spanSub: 5, tip: 'flat', root: 'flat', thickPos: 0.88, matrix: m }));
-    const top = new THREE.Vector3(1.75, 0, 6.9).applyMatrix4(m);
+    const top = new THREE.Vector3(1.75, 0, 6.6).applyMatrix4(m);
     v.addNavLight(new THREE.Vector3(top.x, top.y + 0.03, top.z), 'strobe', 0.035);
     const mb = finMatrix(0, -0.6, 180, 1);
     skin(wing({ sections: LOWER_FIN, chordPts: 24, spanSub: 4, tip: 'flat', root: 'flat', thickPos: 0.88, matrix: mb }));
@@ -339,14 +342,28 @@ export function buildX15(v: AirframeVisual): void {
 
   // --- canopy ---------------------------------------------------------------------------------------
   v.cockpitEye.copy(PILOT_EYE);
-  // glass only over the cockpit (the two windows); the hump behind is the opaque fairing
-  const glassEnd = CANOPY.findIndex((c) => c.z >= -4.4);
-  buildCanopy(v, CANOPY.slice(0, glassEnd + 1), -5.8, [-4.45], paint);
-  skin(loft(CANOPY.slice(glassEnd), 64, 10));
+  // a metal hood with a flat window in each side
+  {
+    const h = hood(), trim = hoodTrim();
+    skin(h.skin);
+    // (from the seat they pass so close to the eye that the picture would cut them open)
+    v.hideInCockpit.push(v.addMesh(trim.bar, pm.darkMetal));
+    v.hideInCockpit.push(v.addMesh(trim.edge, new THREE.MeshStandardMaterial({ color: 0x77736a, roughness: 0.45, metalness: 0.5 })));
+    const glass = v.addMesh(h.glass, pm.glass, v.body, false);
+    glass.renderOrder = 11; // (after the clouds, as buildCanopy's)
+    const far = new THREE.Mesh(h.glass, pm.glassBack);
+    far.renderOrder = 10.99;
+    glass.add(far);
+    v.hideInCockpit.push(far);
+    v.canopy = glass;
+    v.canopySections = CANOPY.slice(0, CANOPY.findIndex((c) => c.z >= -4.4) + 1);
+    v.windscreenArchZ = -5.8;
+    v.canopyBows = [-4.45];
+  }
   // the fairing carries on as a raised spine to the fin
   skin(
     loftProfile({
-      stations: stations(-1.0, 3.8, 24),
+      stations: stations(-1.0, 3.4, 24),
       profile: (z) => {
         const top = SPINE_TOP(z);
         const w = 0.2 - 0.05 * Math.max(0, (z - 2.0) / 1.8);
@@ -362,7 +379,8 @@ export function buildX15(v: AirframeVisual): void {
     stations: stations(-5.55, -5.2, 6),
     profile: (z) => {
       const u = (z + 5.55) / 0.35;
-      return [[0, 0.28], [0.28, 0.3], [0.3, 0.54], [0.22, 0.64 - u * 0.04], [0, 0.66 - u * 0.04]] as P2[];
+      // (inside the hood's walls)
+      return ([[0, 0.28], [0.28, 0.3], [0.3, 0.54], [0.22, 0.6 - u * 0.02], [0, 0.61]] as P2[]).map(([x, y]): P2 => [Math.min(x, Math.max(0, hoodX(Math.max(y, 0.5), z) - 0.02)), y]);
     },
     sub: 3,
     capEnd: true,
@@ -382,15 +400,18 @@ export function buildX15(v: AirframeVisual): void {
   v.buildFlames(PLUMES.xlr99);
 
   // --- reaction-control thruster ports in the nose and wingtips, antennas, lights ---------------------
-  for (const sx of [-1, 1]) {
-    const port = new THREE.CircleGeometry(0.035, 10);
-    port.rotateY((sx * Math.PI) / 2);
-    port.translate(sx * 0.37, 0.05, -6.5);
-    v.addMesh(port, pm.duct);
+  // (two side by side on each side of the nose, two on top and two below)
+  {
+    const ports: THREE.BufferGeometry[] = [];
+    for (const a of [0, 1, 2, 3]) for (const z of [-6.98, -6.88]) {
+      const R = Math.max(...BODY(z).map(([x]) => x)), slope = Math.atan2(Math.max(...BODY(z + 0.05).map(([x]) => x)) - Math.max(...BODY(z - 0.05).map(([x]) => x)), 0.1);
+      ports.push(new THREE.CircleGeometry(0.034, 18).rotateX(0).rotateY(Math.PI / 2 + slope).translate(R + 0.003, 0, z).rotateZ((a * Math.PI) / 2));
+    }
+    v.addMesh(join(ports), pm.duct);
   }
   v.addMesh(join([
     probe(new THREE.Vector3(0, 0.3, -6.9), 0.4, 0.012, new THREE.Vector3(0, 0.15, -1).normalize()),
-    blade(new THREE.Vector3(0, 0.9, 0.2), 0.12, 0.2),
+    blade(new THREE.Vector3(0, SPINE_TOP(0.2) - 0.01, 0.2), 0.12, 0.2),
     blade(new THREE.Vector3(0, -0.73, 1.5), 0.12, 0.2, new THREE.Vector3(0, -1, 0)),
   ]), pm.antenna);
   v.addNavLight(new THREE.Vector3(-3.43, -0.2, 2.5), 'red', 0.035);
@@ -399,8 +420,8 @@ export function buildX15(v: AirframeVisual): void {
   // --- landing gear: twin nose wheels, and two steel skids under the tail ----------------------------
   buildGearSet(v, {
     nose: { top: new THREE.Vector3(0, -0.45, -5.0), axle: new THREE.Vector3(0, -1.25 + 0.22, -5.3), r: 0.22, w: 0.12, twin: true, retract: 'forward' },
-    mains: { top: new THREE.Vector3(0.6, -0.5, 4.3), axle: new THREE.Vector3(0.75, -1.25 + 0.1, 4.6), r: 0.1, w: 0.08, retract: 'inward', outboard: 0.05 },
     doorColor: '#1b1c1f',
   });
+  buildSkids(v);
 }
 

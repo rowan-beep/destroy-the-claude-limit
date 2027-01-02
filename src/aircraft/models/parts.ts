@@ -4,6 +4,7 @@
 
 import * as THREE from 'three';
 import { PLUMES, type PlumeLook } from './plume';
+import { ONE_SIDED } from './inside';
 import { dense, lathe, rod, tube, skinRings, offsetLoop, resample, colorize, join, P2, P3, roundBox, strip, stamp } from './kit';
 
 // ---------------------------------------------------------------------------
@@ -61,6 +62,8 @@ function nozzleInterior(): THREE.MeshStandardMaterial {
  */
 export function burnerMaterial(look: PlumeLook = PLUMES.f110): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0.3, envMapIntensity: 0.35 });
+  // (the far side of a flame holder's ring or hub is meant to let the fire behind it through)
+  m.userData[ONE_SIDED] = true;
   const u = {
     /** the burner, and how hot the metal is (it lags the fire), 0..1 */
     burn: { value: 0 },

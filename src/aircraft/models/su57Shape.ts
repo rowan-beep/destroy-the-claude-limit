@@ -335,9 +335,10 @@ export function hull(): Hull {
   // (inside, all that shows through the gap round the ball: black, closed behind the engine's pipe)
   dark.push(sheet([[-0.017, 7.12], [-0.018, 6.7], [-0.02, 6.2], [-0.35, 6.19], [-1, 6.18]].map(([d, z]) => sleeveR(SLEEVE_Z).map(([x, y]): P3 => { const c = engineX(SLEEVE_Z), r = Math.hypot(x - c, y - ENGINE.y), q = Math.max(0.001, (r + d) / r); return [engineX(z) + (x - c) * q, ENGINE.y + (y - ENGINE.y) * q, z]; }))));
   // (behind the humps' and the housings' last frame the gaps between the three are closed)
-  { const xs = grid(0.45, WING_IN - 0.02, 0.04), rear = xs.filter((x) => x > 2.03);
+  // (between the walls of the rear weapon bay only above its roof)
+  { const xs = grid(0.45, WING_IN - 0.02, 0.04, [0.585, 0.588]), rear = xs.filter((x) => x > 2.03);
     g.push(sheet(rear.map((x) => range(4, (i): P3 => [x, mix(lineY(bLowR(PART_Z), x) + 0.001, lineY(bUpR(PART_Z), x) - 0.001, i / 3), PART_Z + 0.004]))));
-    g.push(sheet(xs.map((x) => range(9, (i): P3 => [x, mix(Math.min(x < 2.3 ? -0.3 : 9, lowY(x, PART_Z - 0.01)) + 0.001, upY(x, PART_Z - 0.01) - 0.001, i / 8), PART_Z - 0.004])), true)); }
+    g.push(sheet(xs.map((x) => range(9, (i): P3 => [x, mix(x < 0.586 ? -0.125 : Math.min(x < 2.3 ? -0.3 : 9, lowY(x, PART_Z - 0.01)) + 0.001, upY(x, PART_Z - 0.01) - 0.001, i / 8), PART_Z - 0.004])), true)); }
   // (the booms: their skins end at the tailplane inboard, at the slit ahead of it outboard; walls close them)
   const xb = [...grid(2.02, 2.92, 0.09, [2.42]), ...grid(2.92, WING_IN, 0.07).slice(1)], end = (x: number) => (x <= 2.92 + 1e-6 ? BOOM_Z : Math.min(5.73, NOTCH[1] + 0.9 * (x - NOTCH[0])));
   const lane = (r: (z: number) => P2[], xs: number[], up: boolean) => { const n = Math.max(3, Math.round((end(xs[0]) - PART_Z) / 0.11)), rs = range(n + 1, (i) => xs.map((x): P3 => { const z = mix(PART_Z, end(x), i / n); return [x, lineY(r(z), x), z]; })); g.push(sheet(up ? rs.map((q) => q.reverse()) : rs)); };

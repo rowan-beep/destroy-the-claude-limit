@@ -66,7 +66,8 @@ export function buildDetailsSu35(v: AirframeVisual, skin: (g: Geo) => THREE.Mesh
   add('white', { color: 0xd3d5d3, roughness: 0.5, side: two });
   add('pale', { color: 0x858782, roughness: 0.6, metalness: 0.1, side: two });
   add('red', { color: 0x6e1f1a, roughness: 0.6 });
-  add('caps', { color: 0x748a96, roughness: 0.55, side: two });
+  // (grey, no bluer: in the sun they were the sky's own colour and looked like holes)
+  add('caps', { color: 0x6c6e6c, roughness: 0.55, side: two });
   v.addMesh(tailPlates(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.45, side: two })).userData.detail = true;
 
   // --- the lights: red and green at the wingtips (su35Tips.ts puts them in their place), a white one on the sting, flashing beacons on the back and the belly

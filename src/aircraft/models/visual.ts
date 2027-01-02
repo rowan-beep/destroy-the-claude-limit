@@ -5,6 +5,7 @@
 
 import * as THREE from 'three';
 import { SHADOW_ONLY } from '../../render/layers';
+import { INSIDE_NEAR, coatInsides } from './inside';
 import { isNight, lampPoints } from '../../render/night';
 import { BEAM_DOWN } from '../../render/landingLights';
 import { darkness } from '../../render/fireLights';
@@ -13,7 +14,7 @@ import type { WeaponBay, StoreType } from '../specs';
 import { GUN_DOOR_CLOSE_S } from '../specs';
 import { airframeMaterials, Section } from './builder';
 import type { WingStation } from './kit';
-import { storeGeometry, pylonGeometry, shoulderGeometry, storeCenterY, storeCenterX, storeRoll, onShoulder, storeRadius, PYLON_DROP } from './stores';
+import { storeGeometry, pylonGeometry, shoulderGeometry, storeCenterY, storeCenterX, storeCenterZ, storeRoll, onShoulder, storeRadius, PYLON_DROP } from './stores';
 import { shinyStores } from './missiles';
 import { jetRacks, bayArms, bayLauncher } from './racks';
 import { WINGTIPS } from './wingtips';
@@ -130,6 +131,8 @@ export interface GearLeg {
   brake?: number;
   /** with `flush`: how much further the door swings while the legs pass it, up or down (deg) (J-20) */
   wide?: number;
+  /** lies against the outside of the body when it is up, in sight (the X-15's skids) */
+  outside?: boolean;
   /** in sight behind such doors while the brakes are out: the legs, the bays */
   seen?: boolean;
 }
@@ -1136,7 +1139,7 @@ export class AirframeVisual {
     for (const o of this.tips) this.body.remove(o);
     const tips = WINGTIPS[this.ac.type];
     this.tips = tips ? ([-1, 1] as const).flatMap((s, i) => tips.make(this, s, this.ac.stations.some((q) => q.def.id === tips.stations[i] && !!q.store))) : [];
-    for (const o of this.tips) this.body.add(o);
+    for (const o of this.tips) { this.body.add(o); coatInsides(o); }
     // the jet's own racks (racks.ts): its real pylons, launchers and ejectors, fitted to the skin
     const racks = jetRacks(this.ac.spec, this.ac.stations.flatMap((s) => (s.store ? [{ def: s.def, store: s.store }] : [])));
 
@@ -1183,7 +1186,7 @@ export class AirframeVisual {
       const p = st.def.pos;
       const cx = storeCenterX(st.def, st.store);
       const cy = storeCenterY(st.def, st.store);
-      g.position.set(cx, cy, p[2]);
+      g.position.set(cx, cy, storeCenterZ(st.def, st.store));
       const store = this.storeMesh(st.store, this.ac.type);
       store.rotation.z = storeRoll(st.def);
       if (st.def.noseDown) store.rotation.x = -st.def.noseDown;
@@ -1201,7 +1204,7 @@ export class AirframeVisual {
       const below = st.def.rack !== undefined ? (rackLow.get(st.def.rack) ?? 0) - (st.def.rackLow ?? 0) : 0;
       const depth = below > 0 ? (st.def.rackDepth ?? storeRadius(st.store) + 0.12) + below : st.def.rackDepth;
       const pg = onShoulder(st.def, st.store) ? shoulderGeometry(st.store, st.def.rack! - cx, st.def.hang! - cy, depth) : pylonGeometry(st.def.mount, st.store, drop);
-      pylons.push(pg.clone().translate(cx, cy, p[2]));
+      pylons.push(pg.clone().translate(cx, cy, storeCenterZ(st.def, st.store)));
       this.body.add(g);
       this.stationMeshes.set(st.def.id, g);
     }
@@ -1243,6 +1246,7 @@ export class AirframeVisual {
 
   /** Hide the parts of the exterior model the first-person camera sits inside. */
   setCockpitView(inside: boolean): void {
+    INSIDE_NEAR.value = inside ? 8 : 0;
     if (inside === this.insideView) return;
     this.insideView = inside;
     for (const o of this.hideInCockpit) o.visible = !inside;
@@ -1636,6 +1640,7 @@ export class AirframeVisual {
   }
 
   dispose(): void {
+    if (this.insideView) INSIDE_NEAR.value = 0;
     // The per-jet materials (suit, burner cans, custom paint, flames) hold no
     // GPU memory of their own and are simply let go: disposing them would drop
     // their compiled shader programs, and the next jet would stall for a

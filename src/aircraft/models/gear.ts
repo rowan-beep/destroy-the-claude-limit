@@ -36,7 +36,8 @@ export interface GearSpec {
     /** the leg turns this far round its own line as it folds (deg), so the wheel ends up lying flat (F-16: 90) */
     twist?: number;
   };
-  mains: {
+  /** left out: the jet builds its own (the X-15's skids) */
+  mains?: {
     top: THREE.Vector3; axle: THREE.Vector3; r: number; w: number; retract: 'forward' | 'aft' | 'inward'; outboard: number; trailing?: boolean;
     /** the dark wheel well shown with the gear down: shifted inboard by dx (m), its width scaled by w, raised by dy (m), so it lies on the skin */
     well?: { dx?: number; w?: number; dy?: number };
@@ -733,8 +734,8 @@ export function buildGearSet(v: AirframeVisual, g: GearSpec): void {
     }
   }
   // --- mains
-  for (const sx of [-1, 1]) {
-    const m = g.mains;
+  for (const sx of g.mains ? [-1, 1] : []) {
+    const m = g.mains!;
     const top = m.top.clone().setX(m.top.x * sx);
     const axle = m.axle.clone().setX(m.axle.x * sx);
     const inward = m.retract === 'inward';
@@ -889,7 +890,7 @@ export function updateGear(gear: GearLeg[], st: GearState, mo: GearMotion): void
   const vis = st.gearPos > 0.02;
   for (const g of gear) {
     // (a door that has shut flush is the painted skin again)
-    const on = (vis || (!!g.seen && (st.brake ?? 0) > 0.01)) && !(g.cycle && cycK > 0.997);
+    const on = (vis || !!g.outside || (!!g.seen && (st.brake ?? 0) > 0.01)) && !(g.cycle && cycK > 0.997);
     g.pivot.visible = on;
     for (const h of g.hideWhenUp) h.visible = on;
     if (!on) continue;

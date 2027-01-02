@@ -301,6 +301,13 @@ export function hull(): Hull {
   // --- the round back, and the inner wing that grows out of the chines, up to the elevon's hinge
   skin.push(sheet([...grid(BACK, CORNER - 1e-4, 0.45, [-22, -21.5])].map((t) => bodyRow(t, back(t)))));
   skin.push(sheet([...grid(CORNER, ROOT_T - 0.01, 0.18), ...grid(ROOT_T, HINGE, 0.24)].map((t) => bodyRow(t, back(t)))));
+  // (the pieces meet with points of their own, so a hair's gap stands open between them: a strip of skin a few mm lower lies under each joint)
+  // (under the lower of the two where they differ)
+  const lower = (t: number) => { const b = back(BACK); return hood(t).map(([x, y]): P2 => [x, Math.min(y, heightAt(b, x))]); };
+  for (const [t, up] of [[BACK, lower], [CORNER - 1e-4, back]] as const) {
+    const row = (d: number) => bodyRow(t + d, up(t + d)).map(([x, y, z], i, r): P3 => { const a = r[Math.max(0, i - 1)], b = r[Math.min(r.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [x && Math.max(0, x - ((b[1] - a[1]) / l) * 0.004), y + ((b[0] - a[0]) / l) * 0.004, z]; });
+    skin.push(sheet([row(-0.03), row(0), row(0).map(([x, y, z]): P3 => [x, y, z + 0.012])]));
+  }
   {
     const last = bodyRow(HINGE, back(HINGE)), edge = last.reduce((k, p, i) => (p[0] > last[k][0] + 1e-9 ? i : k), 0);
     const lo = last.slice(0, edge + 1).filter((p) => p[0] > 0.72), hi = last.slice(edge + 1).filter((p) => p[0] > 0.68).reverse();

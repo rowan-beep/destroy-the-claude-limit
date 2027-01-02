@@ -39,6 +39,19 @@ const note = (h: string, ...d: string[]): Note => ({ h, d });
 
 export const RELEASES: Release[] = [
   {
+    version: '7.50.0',
+    date: '2027-01-02',
+    air: {
+      title: 'New air bases and missile racks',
+      notes: [
+        improved('Air bases', 'Runways, taxiways and every building are rebuilt after real air bases: concrete shelters with sliding doors, hangars you can look into, a proper tower, tyre marks on the runway, and floodlights that light the apron at night.'),
+        improved('Missile racks', "Pylons and launchers are rebuilt from photographs of the real ones on every jet, and missiles hang where they really do. The F-15EX's four-missile rack has its real beam, launchers and spacing."),
+        fixed('See-through parts', 'You can no longer look through the skin of any jet: intakes, wheel bays, flaps and tails are solid from every side.'),
+        improved('X-15', 'The X-15 has its metal canopy with two flat windows, its landing skids and its short lower fin.'),
+      ],
+    },
+  },
+  {
     version: '7.49.0',
     date: '2027-01-01',
     air: {

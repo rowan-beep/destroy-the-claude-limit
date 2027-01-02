@@ -105,11 +105,32 @@ function piece(v: AirframeVisual, paint: THREE.Material, plan: P2[], top: number
   return o;
 }
 
+/** The body's side runs on behind the wing's root, across the main wheels' bays: what stands in a bay is taken out. */
+function clearBays(v: AirframeVisual, paint: THREE.Material): void {
+  for (const o of v.body.children) {
+    const m = o as THREE.Mesh, p = m.isMesh && m.material === paint ? m.geometry.getAttribute('position') : null;
+    if (!p) continue;
+    const idx = m.geometry.index ? Array.from(m.geometry.index.array) : Array.from({ length: p.count }, (_, i) => i), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), n = new THREE.Vector3();
+    const keep: number[] = [];
+    for (let i = 0; i < idx.length; i += 3) {
+      const T = idx.slice(i, i + 3);
+      a.fromBufferAttribute(p, T[0]); b.fromBufferAttribute(p, T[1]); c.fromBufferAttribute(p, T[2]);
+      n.subVectors(b, a).cross(c.clone().sub(a)).normalize();
+      a.add(b).add(c).divideScalar(3);
+      const x = Math.abs(a.x), y = a.y;
+      if (((x > 1.08 && x < 1.34) || (x > 1.73 && x < 1.81)) && a.z > 0.85 && a.z < 1.85 && y < -0.13 && y > under(x, a.z) + 0.03 && Math.abs(n.x) > 0.7) continue;
+      keep.push(...T);
+    }
+    if (keep.length < idx.length) m.geometry.setIndex(keep);
+  }
+}
+
 /** Doors, bays and legs, over what buildGearSet made. */
 export function buildGearTyphoon(v: AirframeVisual, paint: THREE.Material): void {
   // (the light far-away copy leaves out everything on the gear: its belly stays whole)
   if (modelDensity() < 1) return;
   const pm = partMaterials();
+  clearBays(v, paint);
   const std = (color: number, roughness: number, metalness: number, o: THREE.MeshStandardMaterialParameters = {}) => new THREE.MeshStandardMaterial({ color, roughness, metalness, ...o });
   const white = std(0xb6b7b2, 0.42, 0.12), rib = std(0xb2b6b6, 0.55, 0.06, { vertexColors: true });
   const bayMat = std(0xa8adae, 0.75, 0.05, { vertexColors: true, side: THREE.DoubleSide }), chrome = std(0xe4e7e9, 0.16, 0.95), steel = std(0x7c8182, 0.45, 0.5);

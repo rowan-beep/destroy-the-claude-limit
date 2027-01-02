@@ -3,6 +3,19 @@
 Every update gets a version number and notes here. The game shows the same
 notes under **NOTES** in the menu.
 
+## v7.50.0 (2027-01-02)
+
+### Air Combat: New air bases and missile racks
+
+- **Improved: Air bases**
+  - Runways, taxiways and every building are rebuilt after real air bases: concrete shelters with sliding doors, hangars you can look into, a proper tower, tyre marks on the runway, and floodlights that light the apron at night.
+- **Improved: Missile racks**
+  - Pylons and launchers are rebuilt from photographs of the real ones on every jet, and missiles hang where they really do. The F-15EX's four-missile rack has its real beam, launchers and spacing.
+- **Fixed: See-through parts**
+  - You can no longer look through the skin of any jet: intakes, wheel bays, flaps and tails are solid from every side.
+- **Improved: X-15**
+  - The X-15 has its metal canopy with two flat windows, its landing skids and its short lower fin.
+
 ## v7.49.0 (2027-01-01)
 
 ### Air Combat: Night

@@ -20,7 +20,7 @@ import { irIntensity } from '../sensors/signatures';
 import type { Sim } from '../game/sim';
 import type { AIPilot } from '../ai/pilot';
 import type { PaintConfig } from './models/paint';
-import { storeCenterY, storeCenterX } from './models/stores';
+import { storeCenterY, storeCenterX, storeCenterZ } from './models/stores';
 import { hostile, RULES } from '../game/rules';
 import { clamp } from '../core/math';
 
@@ -739,7 +739,7 @@ export class Aircraft {
     this.refreshStores();
     const p = st.def.pos;
     const o = st.def.bayOut;
-    const launchPos = (o ? _tmp.set(o[0], o[1], o[2]) : _tmp.set(storeCenterX(st.def, type), storeCenterY(st.def, type), p[2])).applyQuaternion(this.fm.quat).add(this.fm.pos).clone();
+    const launchPos = (o ? _tmp.set(o[0], o[1], o[2]) : _tmp.set(storeCenterX(st.def, type), storeCenterY(st.def, type), storeCenterZ(st.def, type))).applyQuaternion(this.fm.quat).add(this.fm.pos).clone();
     const stt = !!target && this.radar.lock === target;
     const m = new Missile(type, this, target, launchPos, st.def.id, stt);
     sim.addMissile(m);
@@ -775,7 +775,7 @@ export class Aircraft {
     this.refreshStores();
     const p = st.def.pos;
     const o = st.def.bayOut;
-    const pos = (o ? _tmp.set(o[0], o[1], o[2]) : _tmp.set(storeCenterX(st.def, type), storeCenterY(st.def, type), p[2])).applyQuaternion(this.fm.quat).add(this.fm.pos).clone();
+    const pos = (o ? _tmp.set(o[0], o[1], o[2]) : _tmp.set(storeCenterX(st.def, type), storeCenterY(st.def, type), storeCenterZ(st.def, type))).applyQuaternion(this.fm.quat).add(this.fm.pos).clone();
     const b = new Bomb(type, this, point.clone(), target, pos, releaseVelocity(this, new THREE.Vector3()), st.def.id);
     sim.addBomb(b);
     this.bombsDropped++;

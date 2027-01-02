@@ -391,7 +391,8 @@ export function hull(): Hull {
     const edge2 = INNER.flatMap(([z, y], i, a): P2[] => (i ? [[(z + a[i - 1][0]) / 2, (y + a[i - 1][1]) / 2], [z, y]] : [[z, y]])), top = (y: number, z: number, zf: number) => y + (roofIn(z) - roofIn(zf)) * clamp((y - 0.4) / 0.3) ;
     const plate = (x: number, end: number) => edge2.map(([zf, y]) => [0, 0.02, 0.05, 0.2, 0.4, 0.6, 0.8, 1].map((t): P3 => { const z = mix(zf, end, t); return [t ? x : (WALL[0] + WALL[1]) / 2, top(y, z, zf), z]; }));
     lining.push(sheet(plate(WALL[1], DUCT_Z), true));
-    skin.push(sheet(plate(WALL[0], JOIN_Z)));
+    // (it faces the fuselage)
+    skin.push(sheet(plate(WALL[0], JOIN_Z), true));
     skin.push(sheet([[WALL[0], -0.69, -3.4], [WALL[0], -0.69, -3.151], [WALL[1] + 0.004, -0.69, -3.4], [WALL[1] + 0.004, -0.69, -3.151]].reduce<P3[][]>((r, q, i) => { r[i >> 1].push(q as P3); return r; }, [[], []]), true));
   }
   const nd = dense(40), duct = creased(sheet(grid(DUCT_Z - 0.02, FAN.z + 0.06, 0.2).map((z) => ductRing(z, nd))), 50);

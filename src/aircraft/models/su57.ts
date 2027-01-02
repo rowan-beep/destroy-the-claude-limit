@@ -90,12 +90,15 @@ export function buildSu57(v: AirframeVisual): void {
   const front = () => -99, rear = () => 99;
   /** the wingtips' narrow ends take their paint from the sting's pale tip: beside them the side sheets hold the booms' dark */
   const capped = (g: THREE.BufferGeometry) => { const q = stamp(g), a = q.getAttribute('skin') as THREE.BufferAttribute; for (let i = 0; i < a.count; i += 3) if ([0, 1, 2].every((k) => Math.abs(a.getX(i + k)) > TIP - 1e-3)) for (const k of [0, 1, 2]) a.setZ(i + k, 9.2 + (a.getZ(i + k) - 5) * 0.3); return q; };
+  /** the wall at the slat's inner end, where the body's edge stands open once the slat is down */
+  const slatWall = () => { const x = WING_IN - 0.002; return sheet(steps(wingLe(x) + 0.001, slatHinge(x) + 0.02, 0.04).map((z) => { const [a, b] = wingAt(x, z); return [[x, a + 0.001, z], [x, b - 0.001, z]] as P3[]; })); };
   const wings = (g: THREE.BufferGeometry) => { v.addMesh(capped(g), paint); v.addMesh(capped(mirror(g)), paint); };
   wings(creased(joinAll([
     part(WING_IN, WING_IN + 0.55, 0.05, slatHinge, flapHinge, { n: 40, nose: 0.02, ends: [false, false] }),
     part(WING_IN + 0.55, SPLIT + 0.004, 0.14, slatHinge, flapHinge, { n: 40, nose: 0.02, ends: [false, false] }),
     part(SPLIT, SLAT_OUT + 0.004, 0.16, slatHinge, aileronHinge, { n: 28, nose: 0.02, ends: [false, false] }),
     part(SLAT_OUT, TIP, 0.09, front, rear, { n: 34, ends: [true, true] }, [KINK, CORNER]),
+    slatWall(),
   ])));
   setMainWing([WING_IN, 4, 5, KINK, TIP].map((x) => { const le = wingLe(x), te = wingTe(x), [a, b] = wingAt(x, le + (te - le) * 0.42); return { x, le, te, y: (a + b) / 2, t: (b - a) / (te - le) }; }));
   const mid = (x: number, z: number, k: number) => { const [a, b] = wingAt(x, z); return a + (b - a) * k; };

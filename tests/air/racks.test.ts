@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { AIRCRAFT_TYPES, SPECS } from '../../src/aircraft/specs';
 import { jetRacks, skinHeight } from '../../src/aircraft/models/racks';
-import { storeCenterX, storeCenterY, storeRadius } from '../../src/aircraft/models/stores';
+import { storeCenterX, storeCenterY, storeCenterZ, storeRadius } from '../../src/aircraft/models/stores';
 
 /** store bodies that are meant to sit in the skin: semi-recessed and conformal (CFT) stations */
 const RECESSED = new Set(['semi-recessed', 'conformal']);
@@ -30,7 +30,7 @@ for (const type of AIRCRAFT_TYPES) {
           continue;
         }
         const top = storeCenterY(l.def, l.store) + storeRadius(l.store);
-        const skin = skinHeight(type, l.def.rack ?? l.def.pos[0], l.def.pos[2]);
+        const skin = skinHeight(type, l.def.rack ?? l.def.pos[0], l.def.pos[2], storeCenterZ(l.def, l.store));
         if (skin === null) continue;
         // (the measured skin under a twin rack is at the rack's centre line: allow the wing's slope out to the missile)
         assert.ok(top <= skin + 0.02, `station ${l.def.id} (${l.def.label}): store top ${top.toFixed(3)} above the skin ${skin.toFixed(3)}`);
