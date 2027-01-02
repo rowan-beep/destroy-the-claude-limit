@@ -3,6 +3,13 @@
 Every update gets a version number and notes here. The game shows the same
 notes under **NOTES** in the menu.
 
+## v7.51.0 (2027-01-02)
+
+### Air Combat: Spinning engines
+
+- **Improved: Engines**
+  - Look down the intake or up the exhaust: the fan and turbine blades now spin with engine power, and run down when an engine stops.
+
 ## v7.50.0 (2027-01-02)
 
 ### Air Combat: New air bases and missile racks

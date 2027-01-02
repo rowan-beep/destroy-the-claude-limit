@@ -29,17 +29,18 @@ const CANOPY: Section[] = [-4.45, -4.3, -4.1, -3.9, -3.7, -3.5, -3.3, -3.1, -2.9
 export const NOZ = { y: ENGINE.y, z0: 7.165, z1: 7.84, r0: 0.4715, r1: 0.445 } as const;
 
 /** the engine's face at the end of the ducts: a round nose, the fan's broad blades and the dark behind them */
-function fanFace(): THREE.BufferGeometry {
+function fanFace(): { still: THREE.BufferGeometry; blades: THREE.BufferGeometry } {
   const r = FAN.r, hub = 0.12, paint = (g: THREE.BufferGeometry, k: number) => colorize(strip(g), (_p, c) => c.setRGB(k, k, k * 1.02)), g = [
     paint(lathe([0, 0.18, 0.36, 0.54, 0.72, 0.88, 1].map((u): P2 => [Math.max(0.001, hub * Math.sin(u * 1.62)), -0.15 - hub * Math.cos(u * 1.62)]).concat([[hub, 0.02]]), 28), 0.055),
     paint(new THREE.RingGeometry(0.05, r + 0.02, 44).rotateY(Math.PI).translate(0, 0, 0.055), 0.004),
   ];
+  const turning: THREE.BufferGeometry[] = [];
   // each blade turns from flat at its root to steep at its tip
   for (let i = 0; i < 28; i++) {
     const w = (i / 28) * Math.PI * 2, blade = sheet(range(6, (k) => { const u = k / 5, q = hub - 0.01 + (r + 0.006 - hub) * u, a = 0.55 + 0.55 * u, half = 0.026 + 0.012 * u; return [-1, 0, 1].map((e): P3 => [q, e * half * Math.sin(a), -0.05 + e * half * Math.cos(a) + (e ? 0 : 0.004)]); }));
-    g.push(paint(blade.rotateZ(w), 0.05));
+    turning.push(paint(blade.rotateZ(w), 0.05));
   }
-  return joinAll(g).translate(0, FAN.y, FAN.z);
+  return { still: joinAll(g).translate(0, FAN.y, FAN.z), blades: joinAll(turning) };
 }
 
 export function buildGripen(v: AirframeVisual): void {
@@ -60,7 +61,7 @@ export function buildGripen(v: AirframeVisual): void {
   skin(body.skin);
   v.fuselageSections = sectionsFromProfile((z) => outline(z), NOSE_Z + 0.05, ENGINE.z - 0.02, 44);
   v.addMesh(colorize(body.duct, (p, c) => { const k = 0.1 * Math.exp(-((Math.max(0, p.z + 2.6) / 1.8) ** 1.4)) + 0.016; c.setRGB(k * 0.97, k, k * 1.02); }), pm.duct);
-  v.addMesh(fanFace(), pm.duct);
+  { const g = fanFace(); v.addMesh(g.still, pm.duct); v.addFan(g.blades, pm.duct, 0, FAN.y, FAN.z, 28); }
   v.addMesh(body.dark, new THREE.MeshStandardMaterial({ color: 0x1b1c1e, roughness: 0.85, metalness: 0.1, side: THREE.DoubleSide })).userData.detail = true;
 
   // --- the canopy: windscreen and one long hood, the bow between them

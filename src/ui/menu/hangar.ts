@@ -189,6 +189,7 @@ export class Hangar {
       ac.fm.gearPos = 1;
       ac.fm.rpm.fill(0.25);
       const vis = createAirframe(ac, true);
+      vis.enginesOff = true;
       paintAirframe(vis, loadPaint(type));
       // in the hangar the full-detail airframe casts its own shadow (no silhouette stand-in)
       vis.root.traverse((o) => {
@@ -430,6 +431,7 @@ export class Hangar {
     ac.fm.gearPos = 0;
     ac.fm.rpm.fill(0.25);
     const vis = createAirframe(ac, false);
+    vis.enginesOff = true;
     paintAirframe(vis, loadPaint(type));
     const sc = new THREE.Scene();
     sc.background = new THREE.Color(0x0d1620);

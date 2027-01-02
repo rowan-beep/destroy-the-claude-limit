@@ -123,6 +123,8 @@ export function buildFA18(v: AirframeVisual): void {
     c.setRGB(k, k * 0.985, k * 0.95);
   });
   const face = engineFace();
+  const still = face.still.translate(FAN.cx, FAN.cy, FAN.z);
+  for (const sx of [-1, 1]) v.addFan(face.blades, pm.duct, FAN.cx * sx, FAN.cy, FAN.z, 28, -1);
   for (const m of [(g: THREE.BufferGeometry) => g, mirror]) {
     skin(m(creased(trunk)));
     v.addMesh(m(creased(rim)), lipPaint);
@@ -132,7 +134,7 @@ export function buildFA18(v: AirframeVisual): void {
       for (let i = 0; i < at.count; i++) at.setXYZ(i, at.getX(i), at.getY(i) + 2.8, at.getZ(i) - 8.8);
       skin(g.setAttribute('skin', at));
     }
-    v.addMesh(join([m(lit), m(face)]), pm.duct);
+    v.addMesh(join([m(lit), m(still)]), pm.duct);
   }
 
   // --- canopy: a windscreen and one clear bubble behind it, its tail painted; both stand on a painted rail
@@ -253,14 +255,15 @@ function wedgeMesh(): THREE.BufferGeometry {
 }
 
 /** the engine's face at the end of the duct: a round nose, the fixed vanes that stand out from it to the duct, and the fan's own blades dark behind them */
-function engineFace(): THREE.BufferGeometry {
+function engineFace(): { still: THREE.BufferGeometry; blades: THREE.BufferGeometry } {
   const r = FAN.r, paint = (g: THREE.BufferGeometry, k: number) => colorize(strip(g), (_p, c) => c.setRGB(k, k, k * 1.03));
   const g = [
     paint(lathe([[0.001, -0.2], [0.03, -0.192], [0.058, -0.165], [0.077, -0.12], [0.085, -0.06], [0.085, 0]], 24), 0.12),
     paint(new THREE.RingGeometry(0.08, r + 0.01, 40).rotateY(Math.PI).translate(0, 0, -0.004), 0.004),
   ];
+  const turning: THREE.BufferGeometry[] = [];
   for (const [n, thick, deep, turn, at, k] of [[28, 0.004, 0.06, 0.75, -0.03, 0.03], [17, 0.007, 0.06, 0, -0.1, 0.08]]) for (let i = 0; i < n; i++) {
-    g.push(paint(new THREE.BoxGeometry(r - 0.08, thick, deep).rotateX(turn).translate(0.08 + (r - 0.08) / 2, 0, at).rotateZ((i / n) * Math.PI * 2), k));
+    (turn ? turning : g).push(paint(new THREE.BoxGeometry(r - 0.08, thick, deep).rotateX(turn).translate(0.08 + (r - 0.08) / 2, 0, at).rotateZ((i / n) * Math.PI * 2), k));
   }
-  return join(g).translate(FAN.cx, FAN.cy, FAN.z);
+  return { still: join(g), blades: join(turning) };
 }

@@ -126,6 +126,8 @@ export function buildRafale(v: AirframeVisual): void {
   // --- the intakes, the splitter plates ahead of them and the wall at the back of the gap between plate and body
   const { skin: trunk, rim, duct } = intake();
   const plates = splitter(), wall = gapWall(), face = engineFace();
+  const still = face.still.translate(FAN.cx, FAN.cy, FAN.z);
+  for (const sx of [-1, 1]) v.addFan(face.blades, pm.duct, FAN.cx * sx, FAN.cy, FAN.z, 30, -1);
   const lipPaint = new THREE.MeshStandardMaterial({ color: 0x78838a, roughness: 0.62, metalness: 0.03 });
   // (grey inside, in shadow within a metre)
   const lit = colorize(creased(duct), (p, c) => {
@@ -137,7 +139,7 @@ export function buildRafale(v: AirframeVisual): void {
     cowls.push(skin(m(creased(trunk))));
     v.addMesh(m(creased(rim)), lipPaint);
     skin(join([...plates.map((g) => m(creased(g))), m(wall), ...seals().map(m)]));
-    v.addMesh(join([m(lit), m(face)]), pm.duct);
+    v.addMesh(join([m(lit), m(still)]), pm.duct);
   }
 
   // --- the canopy: windscreen, one clear bubble behind the bow, and the painted tail behind the hoop
@@ -276,14 +278,15 @@ function uncapped(g: THREE.BufferGeometry): THREE.BufferGeometry {
 }
 
 /** the engine's face at the end of the duct: a round nose, the fixed vanes from it out to the duct, and the fan's own blades dark behind them */
-function engineFace(): THREE.BufferGeometry {
+function engineFace(): { still: THREE.BufferGeometry; blades: THREE.BufferGeometry } {
   const r = FAN.r, tinted = (g: THREE.BufferGeometry, k: number) => colorize(strip(g), (_p, c) => c.setRGB(k, k, k * 1.03));
   const g = [
     tinted(lathe([[0.001, -0.17], [0.03, -0.162], [0.055, -0.138], [0.072, -0.1], [0.08, -0.05], [0.08, 0]], 24), 0.1),
     tinted(new THREE.RingGeometry(0.075, r + 0.01, 40).rotateY(Math.PI).translate(0, 0, -0.004), 0.004),
   ];
+  const turning: THREE.BufferGeometry[] = [];
   for (const [n, thick, deep, turn, at, k] of [[30, 0.004, 0.06, 0.75, -0.03, 0.03], [15, 0.007, 0.06, 0, -0.1, 0.07]]) for (let i = 0; i < n; i++) {
-    g.push(tinted(new THREE.BoxGeometry(r - 0.075, thick, deep).rotateX(turn).translate(0.075 + (r - 0.075) / 2, 0, at).rotateZ((i / n) * Math.PI * 2), k));
+    (turn ? turning : g).push(tinted(new THREE.BoxGeometry(r - 0.075, thick, deep).rotateX(turn).translate(0.075 + (r - 0.075) / 2, 0, at).rotateZ((i / n) * Math.PI * 2), k));
   }
-  return join(g).translate(FAN.cx, FAN.cy, FAN.z);
+  return { still: join(g), blades: join(turning) };
 }

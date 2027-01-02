@@ -277,17 +277,18 @@ const ductLoop = (u: number, inner0: P2[]): P2[] => {
   });
 };
 /** the engine's face: a round nose, the fixed vanes that stand out from it to the duct, and the fan's own blades dark behind them */
-const engineFace = (): THREE.BufferGeometry => {
-  const z = LIP_Z + 0.02 + DUCT, r = FAN.r, paint = (g: THREE.BufferGeometry, k: number) => colorize(strip(g), (_p, c) => c.setRGB(k, k, k * 1.03));
+function engineFace(): { still: THREE.BufferGeometry; blades: THREE.BufferGeometry } {
+  const z = 0, r = FAN.r, paint = (g: THREE.BufferGeometry, k: number) => colorize(strip(g), (_p, c) => c.setRGB(k, k, k * 1.03));
   const g = [
     paint(lathe([[0.001, z - 0.2], [0.03, z - 0.192], [0.058, z - 0.165], [0.077, z - 0.12], [0.085, z - 0.06], [0.085, z]], 24), 0.17),
     paint(new THREE.RingGeometry(0.08, r, 40).rotateY(Math.PI).translate(0, 0, z - 0.004), 0.008),
   ];
+  const turning: THREE.BufferGeometry[] = [];
   for (const [n, thick, deep, turn, at, k] of [[32, 0.004, 0.05, 0.75, -0.03, 0.05], [20, 0.006, 0.05, 0, -0.09, 0.12]]) for (let i = 0; i < n; i++) {
-    g.push(paint(new THREE.BoxGeometry(r - 0.08, thick, deep).rotateX(turn).translate(0.08 + (r - 0.08) / 2, 0, z + at).rotateZ((i / n) * Math.PI * 2), k));
+    (turn ? turning : g).push(paint(new THREE.BoxGeometry(r - 0.08, thick, deep).rotateX(turn).translate(0.08 + (r - 0.08) / 2, 0, z + at).rotateZ((i / n) * Math.PI * 2), k));
   }
-  return join(g).translate(FAN.cx, FAN.cy, 0);
-};
+  return { still: join(g), blades: join(turning) };
+}
 
 export function buildF16(v: AirframeVisual): void {
   const pm = partMaterials();
@@ -371,7 +372,9 @@ export function buildF16(v: AirframeVisual): void {
     const d = Math.max(0, p.z - LIP_Z - visor(p.x, p.y) * Math.max(0, 1 - (p.z - LIP_Z) / FADE)), k = 0.26 * Math.exp(-d / 0.32) + 0.003;
     c.setRGB(k, k * 0.975, k * 0.9);
   });
-  v.addMesh(join([lit, engineFace()]), pm.duct);
+  const face = engineFace(), faceZ = LIP_Z + 0.02 + DUCT;
+  v.addMesh(join([lit, face.still.translate(FAN.cx, FAN.cy, faceZ)]), pm.duct);
+  v.addFan(face.blades, pm.duct, FAN.cx, FAN.cy, faceZ, 32, -1);
   // inside the mouth: the thin strut from its floor up and back to its roof
   /** the duct's floor (k -1) or roof (k 1) at x, on the ring built at z (the visor's rake still leans it forward) */
   const wall = (z: number, x: number, k: 1 | -1): THREE.Vector3 => {

@@ -39,6 +39,16 @@ const note = (h: string, ...d: string[]): Note => ({ h, d });
 
 export const RELEASES: Release[] = [
   {
+    version: '7.51.0',
+    date: '2027-01-02',
+    air: {
+      title: 'Spinning engines',
+      notes: [
+        improved('Engines', 'Look down the intake or up the exhaust: the fan and turbine blades now spin with engine power, and run down when an engine stops.'),
+      ],
+    },
+  },
+  {
     version: '7.50.0',
     date: '2027-01-02',
     air: {

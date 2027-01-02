@@ -483,7 +483,14 @@ function burnerCan(s: NozzleSpec, rA: number, zA: number, o: CanLook): THREE.Buf
   return parts;
 }
 
+/** marks the turbine's own vanes: they turn with the engine (burnerMaterial) */
+function turning(g: THREE.BufferGeometry): THREE.BufferGeometry {
+  g.userData.turns = true;
+  return g;
+}
+
 function merge(gs: THREE.BufferGeometry[]): THREE.BufferGeometry {
+  if (gs.some((g) => g.userData.turns)) for (const g of gs) g.setAttribute('turns', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count).fill(g.userData.turns ? 1 : 0), 1));
   const g = mergeGeometries(gs, false);
   if (!g) throw new Error('nozzle: parts do not merge');
   return g;
@@ -1154,7 +1161,7 @@ function f414Pipe(s: NozzleSpec, fine: boolean, inn: THREE.BufferGeometry[]): vo
     rod(0.105, 0.314, 0.0065, ZH - 0.045, [0.04, 0.041, 0.044]);
     if (fine) { rod(0.298, 0.314, 0.012, ZH - 0.045, [0.12, 0.115, 0.105]); inn.push(boxAt(s, b0, 0.302, ZH - 0.024, 0.02, 0.012, 0.006, [0.1, 0.095, 0.085], false)); }
     // the turbine's exit, seen between them
-    for (const h of [0, 0.25, 0.5, 0.75]) inn.push(vane(s, a0 + (h * TAU) / N, s.z0 - 1.29, 0.012, [[0.13, 0.02, 0, -0.05], [0.31, 0.044, 0, 0.05]], grey(h % 0.5 ? 0.03 : 0.022)));
+    for (const h of [0, 0.25, 0.5, 0.75]) inn.push(turning(vane(s, a0 + (h * TAU) / N, s.z0 - 1.29, 0.012, [[0.13, 0.02, 0, -0.05], [0.31, 0.044, 0, 0.05]], grey(h % 0.5 ? 0.03 : 0.022))));
   }
   shaped([[0.137, s.z0 + END], [0.136, s.z0 - 1.3], [0.131, s.z0 - 1.25], [0.115, s.z0 - 1.205], [0.09, s.z0 - 1.178], [0.05, s.z0 - 1.16], [0.02, s.z0 - 1.155], [0.001, s.z0 - 1.154]], [0.082, 0.08, 0.077]);
   if (fine) { shaped([[0.022, s.z0 - 1.15], [0.021, s.z0 - 1.146], [0.0001, s.z0 - 1.145]], [0.14, 0.137, 0.13]); shaped([[0.137, s.z0 - 1.27], [0.14, s.z0 - 1.262], [0.137, s.z0 - 1.254]], [0.05, 0.048, 0.045]); }
@@ -1325,7 +1332,7 @@ function ej200Shape(s: NozzleSpec, open: number): { outer: THREE.BufferGeometry;
       inn.push(solid(w, mix([0.05, 0.041, 0.028], [0.025, 0.032, 0.035], hash(k * 3.3 + e)), false));
     }
     // the struts of the turbine's exit seen through it
-    for (const e of [0, 1]) inn.push(boxAt(s, h + e * TAU / V / 2, 0.15, ZH - 0.045, 0.012, 0.15, 0.02, grey(0.02), false));
+    for (const e of [0, 1]) inn.push(turning(boxAt(s, h + e * TAU / V / 2, 0.15, ZH - 0.045, 0.012, 0.15, 0.02, grey(0.02), false)));
   }
   wheel([[0.297, ZH - 0.03], [0.297, ZH + 0.002], [0.303, ZH + 0.006], [0.309, ZH + 0.002], [0.309, ZH - 0.03]], [0.045, 0.042, 0.036]);
   wheel([[0.343, ZH - 0.03], [0.343, ZH - 0.004], [0.349, ZH], [0.355, ZH - 0.004], [0.355, ZH - 0.03]], [0.052, 0.045, 0.034]);
@@ -1464,7 +1471,7 @@ function al41sShape(s: NozzleSpec, open: number, sooty = 1, joints = { out: AL_O
     // (the round end of each arm, a small burner of its own)
     if (fine) inn.push(solid(new THREE.CylinderGeometry(0.0165, 0.0165, 0.034, 10).rotateZ(g - Math.PI / 2).translate(s.cx + Math.cos(g) * 0.196, s.cy + Math.sin(g) * 0.196, ZH - 0.012), [0.092, 0.085, 0.072], false));
   }
-  if (fine) for (let k = 0; k < 33; k++) inn.push(boxAt(s, ((k + 0.5) / 33) * TAU, 0.2, ZH - 0.21, 0.012, 0.31, 0.03, grey(0.02), false));
+  if (fine) for (let k = 0; k < 33; k++) inn.push(turning(boxAt(s, ((k + 0.5) / 33) * TAU, 0.2, ZH - 0.21, 0.012, 0.31, 0.03, grey(0.02), false)));
   wheel([[0.215, ZH - 0.24], [0.205, ZH - 0.16], [0.18, ZH - 0.1], [0.15, ZH - 0.06], [0.138, ZH - 0.05]], [0.045, 0.043, 0.04]);
   wheel([[0.138, ZH - 0.05], [0.132, ZH - 0.056], [0.128, ZH - 0.07], [0.122, ZH - 0.1]], [0.06, 0.057, 0.05]);
   wheel([[0.122, ZH - 0.1], [0.08, ZH - 0.108], [0.0001, ZH - 0.11]], [0.022, 0.021, 0.02]);

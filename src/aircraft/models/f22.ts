@@ -31,17 +31,18 @@ const liveries = new Map<string, Livery>();
 const CANOPY: Section[] = [-6.86, -6.7, -6.5, -6.2, -5.9, -5.6, -5.3, -5, -4.7, -4.4, -4.15, -3.95].map((z) => { const w = glassX(z), y = glassY(w, z); return { z, w: Math.max(0.02, w), top: Math.max(0.01, glassY(0, z) - y), bot: 0.02, y, n: 2.15 }; });
 
 /** the engine's face at the end of a duct: a round nose, the fan's broad blades and the dark behind them */
-function fanFace(): THREE.BufferGeometry {
+function fanFace(): { still: THREE.BufferGeometry; blades: THREE.BufferGeometry } {
   const r = FAN.r, hub = 0.12, tone = (g: THREE.BufferGeometry, k: number) => colorize(strip(g), (_p, c) => c.setRGB(k, k, k * 1.02)), g = [
     tone(lathe([0, 0.18, 0.36, 0.54, 0.72, 0.88, 1].map((u): P2 => [Math.max(0.001, hub * Math.sin(u * 1.62)), -0.15 - hub * Math.cos(u * 1.62)]).concat([[hub, 0.02]]), 28), 0.03),
     tone(new THREE.RingGeometry(0.05, r + 0.03, 44).rotateY(Math.PI).translate(0, 0, 0.055), 0.004),
   ];
+  const turning: THREE.BufferGeometry[] = [];
   // each blade turns from flat at its root to steep at its tip
   for (let i = 0; i < 24; i++) {
     const blade = sheet(range(6, (k) => { const u = k / 5, q = hub - 0.01 + (r + 0.006 - hub) * u, a = 0.55 + 0.55 * u, half = 0.03 + 0.014 * u; return [-1, 0, 1].map((e): P3 => [q, e * half * Math.sin(a), -0.05 + e * half * Math.cos(a) + (e ? 0 : 0.004)]); }));
-    g.push(tone(blade.rotateZ((i / 24) * Math.PI * 2), 0.028));
+    turning.push(tone(blade.rotateZ((i / 24) * Math.PI * 2), 0.028));
   }
-  return joinAll(g).translate(FAN.x, FAN.y, FAN.z - 0.02);
+  return { still: joinAll(g).translate(FAN.x, FAN.y, FAN.z - 0.02), blades: joinAll(turning) };
 }
 
 export function buildF22(v: AirframeVisual): void {
@@ -62,7 +63,7 @@ export function buildF22(v: AirframeVisual): void {
   skin(body.skin);
   v.fuselageSections = sectionsFromProfile((z) => outline(z), NOSE_Z + 0.05, 6.9, 44);
   v.addMesh(colorize(body.duct, (p, c) => { const k = 0.1 * Math.exp(-((Math.max(0, p.z + 3.6) / 1.8) ** 1.4)) + 0.016; c.setRGB(k * 0.97, k, k * 1.02); }), pm.duct);
-  { const g = fanFace(); v.addMesh(joinAll([g, mirror(g)]), pm.duct).userData.detail = true; }
+  { const g = fanFace(); v.addMesh(joinAll([g.still, mirror(g.still)]), pm.duct).userData.detail = true; for (const s of [-1, 1]) v.addFan(g.blades, pm.duct, FAN.x * s, FAN.y, FAN.z - 0.02, 24); }
 
   // --- the canopy: one piece of glass, gold from the film inside it
   v.cockpitEye.copy(EYE);

@@ -72,6 +72,9 @@ export function burnerMaterial(look: PlumeLook = PLUMES.f110): THREE.MeshStandar
     /** how much of the hot engine's own glow an eye used to the dark sees, 0 by day */
     night: { value: 0 },
     burnTime: { value: 0 },
+    /** the turbine: how far round it is (rad; fans.ts), and whether its vanes are there as shapes (the attribute `turns`) */
+    turn: { value: 0 },
+    vanes: { value: 0 },
     /** the exit, and the end of the tube */
     zExit: { value: 0 },
     zDeep: { value: -1 },
@@ -88,8 +91,10 @@ export function burnerMaterial(look: PlumeLook = PLUMES.f110): THREE.MeshStandar
   m.onBeforeCompile = (sh) => {
     for (const [k, v] of Object.entries(u)) sh.uniforms[k === 'flat' ? 'flatK' : k] = v;
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vBurnP;\nvarying vec3 vBurnEye;')
-      .replace('#include <morphtarget_vertex>', '#include <morphtarget_vertex>\nvBurnP = transformed;\nvBurnEye = ( inverse( modelViewMatrix ) * vec4( 0.0, 0.0, 0.0, 1.0 ) ).xyz;');
+      .replace('#include <common>', '#include <common>\nvarying vec3 vBurnP;\nvarying vec3 vBurnEye;\nattribute float turns;\nvarying float vTurns;\nuniform float turn;\nuniform vec3 axisR;')
+      // (the turbine's vanes go round the pipe's axis)
+      .replace('#include <defaultnormal_vertex>', 'if ( turns > 0.5 ) objectNormal.xy = mat2( cos( turn ), sin( turn ), - sin( turn ), cos( turn ) ) * objectNormal.xy;\n#include <defaultnormal_vertex>')
+      .replace('#include <morphtarget_vertex>', '#include <morphtarget_vertex>\nvTurns = turns;\nif ( turns > 0.5 ) transformed.xy = axisR.xy + mat2( cos( turn ), sin( turn ), - sin( turn ), cos( turn ) ) * ( transformed.xy - axisR.xy );\nvBurnP = transformed;\nvBurnEye = ( inverse( modelViewMatrix ) * vec4( 0.0, 0.0, 0.0, 1.0 ) ).xyz;');
     sh.fragmentShader = sh.fragmentShader
       .replace(
         '#include <common>',
@@ -99,6 +104,9 @@ uniform float heat;
 uniform float dry;
 uniform float night;
 uniform float burnTime;
+uniform float turn;
+uniform float vanes;
+varying float vTurns;
 uniform float zExit;
 uniform float zDeep;
 uniform float flatK;
@@ -130,16 +138,25 @@ float bvn( vec3 p ) {
   {
     float deep = max( 0.01, zExit - zDeep );
     float h = clamp( ( zExit - vBurnP.z ) / deep, 0.0, 1.0 );
+    // the turbine behind the flame holders: its blades go round
+    vec2 g = ( vBurnP.xy - axisR.xy ) * vec2( 1.0 / flatK, flatK ) / axisR.z;
+    float gr = length( g ) / fireR, at = atan( g.y, g.x ) - turn;
+    float sharp = ( 0.5 + 0.5 * cos( at * 30.0 ) ) * ( 1.0 - smoothstep( 0.6, 2.5, length( vec2( dFdx( g.x ), dFdy( g.y ) ) ) * 30.0 / max( gr, 0.1 ) ) );
+    float end = smoothstep( 0.62, 1.0, h ), face = 0.0;
+    #ifdef USE_COLOR
+      // (only the dark face at the very end is the turbine: the darkest grey there is in a pipe, square to its axis)
+      vec3 fn = normalize( cross( dFdx( vBurnP ), dFdy( vBurnP ) ) );
+      face = ( 1.0 - smoothstep( 0.0085, 0.0105, vColor.r ) ) * smoothstep( 0.92, 0.96, h ) * smoothstep( 0.12, 0.3, gr ) * step( 0.9, abs( fn.z ) );
+      diffuseColor.rgb += vec3( 0.12, 0.11, 0.1 ) * face * sharp * ( 1.0 - vanes );
+    #endif
+    // how much of the glow there comes between the blades (what is not the turbine, as the cone in the middle, stands still)
+    float vane = mix( mix( 0.78, mix( 1.05 - 0.6 * sharp, 1.0, vanes ), face ), 0.45, step( 0.5, vTurns ) );
     // (at military power only a faint glow deep in the can: in daylight photos the inside of a
     // nozzle reads dark, the flame holders grey against the black can)
     totalEmissiveRadiance += mix( cLip, cPipe, h ) * dry * ( 0.0003 + 0.003 * h * h );
     if ( night > 0.002 ) {
       // in the dark: no light of a flame, but hot metal. At the far end of the pipe the turbine's vanes glow a dull
       // orange round its dark cone, the flame holders stand black before them, and the pipe takes a little of it
-      vec2 g = ( vBurnP.xy - axisR.xy ) * vec2( 1.0 / flatK, flatK ) / axisR.z;
-      float gr = length( g ) / fireR, end = smoothstep( 0.62, 1.0, h );
-      float turn = atan( g.y, g.x ) * 30.0;
-      float vane = 1.0 - 0.45 * ( 0.5 + 0.5 * cos( turn ) ) * ( 1.0 - smoothstep( 0.6, 2.5, length( vec2( dFdx( g.x ), dFdy( g.y ) ) ) * 30.0 / max( gr, 0.1 ) ) );
       float core = smoothstep( 0.1, 0.3, gr );
       float dim = 0.0;
       #ifdef USE_COLOR
@@ -163,7 +180,7 @@ float bvn( vec3 p ) {
       float pipe = smoothstep( 0.24, 0.5, h );
       float band = 0.85 + 0.15 * sin( vBurnP.z * 41.0 + 1.5 * bvn( vec3( w * 2.0, vBurnP.z * 3.0 ) ) );
       totalEmissiveRadiance += ( diffuseColor.rgb + 0.012 ) * mix( cLip, cPipe, 0.25 + 0.4 * b1 ) * b * fl * mix( 1.0, 5.0, smoothstep( 0.0, 0.32, h ) );
-      totalEmissiveRadiance += mix( vec3( 1.0, 0.13, 0.015 ), cLip, smoothstep( 0.3, 1.0, max( heat, b1 * 3.0 ) ) ) * heat * ( 0.05 * b1 * b1 + pipe * ( 0.16 + 0.5 * heat * h ) * band ) * ( 1.0 - 0.7 * holder );
+      totalEmissiveRadiance += mix( vec3( 1.0, 0.13, 0.015 ), cLip, smoothstep( 0.3, 1.0, max( heat, b1 * 3.0 ) ) ) * heat * ( 0.05 * b1 * b1 + pipe * ( 0.16 + 0.5 * heat * h ) * band ) * ( 1.0 - 0.7 * holder ) * mix( 1.0, vane, end );
       // the fire (looked for no further aft than it gets)
       float lowK = mix( 0.62, 0.02, b1 );
       vec3 ray = vBurnEye - vBurnP;
@@ -199,7 +216,7 @@ float bvn( vec3 p ) {
       )
       .replace('#include <opaque_fragment>', 'outgoingLight = outgoingLight * fireT + fireE;\n#include <opaque_fragment>');
   };
-  m.customProgramCacheKey = () => 'nozzle-burner-v9';
+  m.customProgramCacheKey = () => 'nozzle-burner-v11';
   return m;
 }
 

@@ -30,6 +30,7 @@ import { PilotRig, updatePilot, rigFrames, cloneSuit } from './pilot';
 import { PaintConfig, WRAPS, wrapMask } from './paint';
 import { span, updateGear, type LegRig, type GearMotion } from './gear';
 import type { AoVolume } from './ao';
+import { TURBINE, fanGoal, fanSpin, stepFan, type Fan, type FanSpin } from './fans';
 import type { HazeSource } from '../../render/heatHaze';
 import { doorRod, updateSkinDoors } from './gear';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -256,6 +257,14 @@ export class AirframeVisual {
   movers: Mover[] = [];
   /** intake fronts that tilt down about their hinge (one morph target each), and how far they are (0..1) */
   inletMorphs: THREE.Mesh[] = [];
+  /** the engines' fans at the ends of the intakes, and how each engine turns (fans.ts) */
+  fans: Fan<THREE.Mesh>[] = [];
+  /** how many blades each has, and which way they turn (1: clockwise, seen from behind) */
+  fanBlades = 30;
+  fanWay = 1;
+  private spins: FanSpin[] = [];
+  /** parked with its engines off (the hangar, the static display): nothing turns */
+  enginesOff = false;
   private inletK = -1;
   /** inlet spikes that slide back by `by` (m) from Mach 1.6 to Mach 3.2, and how far back they are (SR-71A) */
   spikes: { o: THREE.Object3D; by: THREE.Vector3 }[] = [];
@@ -363,6 +372,31 @@ export class AirframeVisual {
     m.receiveShadow = true;
     parent.add(m);
     return m;
+  }
+
+  /**
+   * An engine's fan, its middle at (x, y, z): `blades` lie round the origin. Both engines turn the
+   * same way, so the left one's is not a mirror picture. `count`, `way`: see fanBlades, fanWay.
+   */
+  addFan(blades: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number, count: number, way: 1 | -1 = 1): THREE.Mesh {
+    const mesh = this.addMesh(blades, mat, this.body, false);
+    mesh.position.set(x, y, z);
+    mesh.userData.detail = true;
+    this.fans.push({ mesh, e: x > 0.01 ? 1 : 0 });
+    this.fanBlades = count;
+    this.fanWay = way;
+    return mesh;
+  }
+
+  /** Turn the fans, and the turbines seen up the pipes, as fast as their engines run. */
+  private turnFans(dt: number, alive: boolean): void {
+    const fm = this.ac.fm, off = this.enginesOff || !!this.ac.crewless;
+    for (let i = 0; i < fm.rpm.length; i++) {
+      const s = (this.spins[i] ??= fanSpin());
+      const goal = off || !alive ? 0 : fanGoal(!fm.engineOut[i] && fm.fuelTotal > 0, fm.rpm[i], fm.tas);
+      stepFan(s, goal, dt, this.fanBlades, this.fanWay);
+    }
+    for (const f of this.fans) f.mesh.rotation.z = this.spins[Math.min(f.e, this.spins.length - 1)].turn;
   }
 
   /** A hinged control surface: geometry built in body frame, hinge line given. */
@@ -708,6 +742,7 @@ export class AirframeVisual {
     for (const r of this.pilots) rigFrames(r).forEach((o) => rigid.add(o));
     for (const n of this.nozzleMorphs) keep.add(n.mesh);
     for (const m of this.inletMorphs) keep.add(m);
+    for (const q of this.fans) keep.add(q.mesh);
     for (const o of this.openOnly()) keep.add(o);
     for (const c of this.bayCavities) keep.add(c.mesh);
     // (a gear door's rods: laid out every frame from the door to the bay, see gear.ts doorRod)
@@ -996,6 +1031,9 @@ export class AirframeVisual {
     v.speedbrake = this.speedbrake ? { ...this.speedbrake, pivot: M(this.speedbrake.pivot), more: this.speedbrake.more?.map((p) => ({ pivot: M(p.pivot), axis: p.axis.clone() })), strut: this.speedbrake.strut && { ...this.speedbrake.strut, barrel: M(this.speedbrake.strut.barrel), rod: M(this.speedbrake.strut.rod) }, show: this.speedbrake.show?.map(M) } : null;
     v.movers = this.movers.map((m) => ({ ...m, pivot: M(m.pivot), axis: m.axis.clone(), show: m.show.map(M), k: 0 }));
     v.inletMorphs = this.inletMorphs.map(M);
+    v.fans = this.fans.map((f) => ({ ...f, mesh: M(f.mesh) }));
+    v.fanBlades = this.fanBlades;
+    v.fanWay = this.fanWay;
     v.spikes = this.spikes.map((s) => ({ o: M(s.o), by: s.by.clone() }));
     v.reliefs = this.reliefs.map((d) => ({ o: M(d.o), axis: d.axis.clone() }));
     v.rudderBrake = this.rudderBrake;
@@ -1093,6 +1131,7 @@ export class AirframeVisual {
           if (d < bd) (bd = d), (best = i);
         });
         const bm = mats[best];
+        if (m.geometry.getAttribute('turns')) (bm.userData.burner as Record<string, THREE.IUniform>).vanes.value = 1;
         // a mesh placed inside its parent (the F-22's flat nozzle face): axis in its own frame
         if (m.position.lengthSq() > 0) {
           const own = burnerMaterial(this.plume);
@@ -1408,6 +1447,7 @@ export class AirframeVisual {
     let burnSum = 0;
     let drySum = 0;
     this.updateNozzles(dt, alive);
+    this.turnFans(dt, alive);
     // the air comes at the jet aslant in a hard turn (from below, mostly), and the flames give way to it
     {
       const w = _mB.copy(fm.vel).applyQuaternion(_qInv.copy(fm.quat).invert());
@@ -1456,6 +1496,8 @@ export class AirframeVisual {
       bu.dry.value = f ? f.dry : drySum / Math.max(1, this.flames.length);
       bu.night.value = f ? f.ember : 0;
       bu.burnTime.value = this.t;
+      const s = this.ac.spec.rocket ? undefined : this.spins[Math.min(this.burnerOf.get(bm) ?? 0, this.spins.length - 1)];
+      bu.turn.value = s ? s.turn * TURBINE : 0;
     }
 
     // lights

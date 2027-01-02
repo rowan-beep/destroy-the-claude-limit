@@ -966,6 +966,7 @@ class CarrierView {
       ac.fm.pos.set(v, ac.spec.gear.height, -u);
       ac.fm.gearPos = 1;
       const vis = createAirframe(ac);
+      vis.enginesOff = true;
       vis.update(0);
       this.root.add(vis.root);
       this.jets.push(vis);

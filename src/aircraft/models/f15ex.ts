@@ -195,7 +195,7 @@ function ductRing(u: number, zb: number, inner0: P2[]): P2[] {
 }
 
 /** a trunk's skin (outer walls, lips), its duct and the engine's fan at the end of it, right side */
-function trunkGeometry(): { skin: THREE.BufferGeometry; duct: THREE.BufferGeometry; fan: THREE.BufferGeometry } {
+function trunkGeometry(): { skin: THREE.BufferGeometry; duct: THREE.BufferGeometry; fan: ReturnType<typeof fanGeometry> } {
   const t = intake({
     loop: trunkLoop,
     outer: stations(INTAKE_MOUTH, 1.6, 64, 0.3, 0),
@@ -267,13 +267,14 @@ function tiltIntakes(v: AirframeVisual, trunk: Set<THREE.Object3D>): void {
  * steep root to a flatter tip, so close that head-on they overlap into a disc of metal (the way the fan
  * shows down an F-15's intake), the blades lighter toward their tips where the light reaches.
  */
-function fanGeometry(): THREE.BufferGeometry {
-  const z = INTAKE_MOUTH + DUCT_DEPTH, { cx, cy, r } = FAN;
+function fanGeometry(): { nose: THREE.BufferGeometry; blades: THREE.BufferGeometry } {
+  // (round its own middle, z at the duct's end)
+  const z = 0, cx = 0, cy = 0, r = FAN.r;
   const hub = lathe([[0.001, z - 0.3], [r * 0.16, z - 0.17], [r * 0.29, z - 0.04], [r * 0.31, z + 0.02]], 28, cx, cy);
-  const parts: THREE.BufferGeometry[] = [colorize(hub, (p, c) => {
+  const parts: THREE.BufferGeometry[] = [], nose = colorize(hub, (p, c) => {
     const k = 0.3 + 0.08 * Math.min(1, (p.z - z + 0.3) / 0.3);
     c.setRGB(k, k, k * 1.03);
-  })];
+  });
   const N = 20, R0 = r * 0.3, R1 = r * 0.985, CH = 0.2, TH = 0.007, S = 6;
   for (let b = 0; b < N; b++) {
     const a0 = (b / N) * Math.PI * 2;
@@ -311,7 +312,7 @@ function fanGeometry(): THREE.BufferGeometry {
     g.computeVertexNormals();
     parts.push(g);
   }
-  return join(parts);
+  return { nose, blades: join(parts) };
 }
 
 /** the inner and outer walls' x where a duct section crosses height y */
@@ -1485,9 +1486,13 @@ export function buildF15EX(v: AirframeVisual): void {
     ductParts.add(m);
   }
   // the engine's fan at the end of the duct: bare metal, its blades catching what light gets down there
-  const fan = v.addMesh(both(trunk.fan), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.38, metalness: 0.7 }));
-  fan.userData.detail = true;
-  ductParts.add(fan);
+  const metal = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.38, metalness: 0.7 }), fanZ = INTAKE_MOUTH + DUCT_DEPTH;
+  const nose = v.addMesh(both(trunk.fan.nose.translate(FAN.cx, FAN.cy, fanZ)), metal);
+  nose.userData.detail = true;
+  ductParts.add(nose);
+  // (duller than the nose: polished, each blade would flash in the sun as it comes round)
+  const satin = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0.55 });
+  for (const sx of [-1, 1]) ductParts.add(v.addFan(trunk.fan.blades, satin, FAN.cx * sx, FAN.cy, fanZ, 20));
 
   // conformal fuel tanks on the outside of each trunk (see cftSection)
   const cft = loftProfile({ stations: stations(CFT_TIP, CFT_END, 110, 0.3, 0.2), profile: cftSection, sub: CFT_SUB, full: true, capStart: true, capEnd: true });

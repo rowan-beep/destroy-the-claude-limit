@@ -27,10 +27,11 @@ export const NOZ = { x: ENGINE.x, y: ENGINE.y, z0: 8.834, z1: 9.8, r0: 0.7, r1: 
 const CANOPY: Section[] = [-7.4, -7.2, -7, -6.8, -6.6, -6.43, -6.2, -6, -5.8, -5.6, -5.3].map((z) => ({ z, w: hoodX(0.985, z), top: upY(0, z) - 0.985, bot: 0.02, y: 0.985, n: 2.2 }));
 
 /** What ends the ducts, some five metres behind the lips: the engine's first stage, dark. GUESS: how many blades and how large the hub. */
-function fanFace(): THREE.BufferGeometry {
+function fanFace(): { still: THREE.BufferGeometry; blades: THREE.BufferGeometry } {
   const r = FAN.r, hub = 0.15, g: THREE.BufferGeometry[] = [new THREE.CircleGeometry(r + 0.03, 40).rotateY(Math.PI).translate(0, 0, 0.05), new THREE.SphereGeometry(hub, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2).rotateX(-Math.PI / 2).scale(1, 1, 1.3).translate(0, 0, -0.03)];
-  for (let i = 0; i < 24; i++) g.push(sheet(range(6, (k) => { const u = k / 5, q = hub - 0.01 + (r + 0.006 - hub) * u, a = 0.5 + 0.55 * u, h = 0.04 + 0.02 * u; return [-1, 1].map((e): P3 => [q, e * h * Math.sin(a), -0.03 + e * h * Math.cos(a)]); })).rotateZ((i / 24) * Math.PI * 2));
-  return joinAll(g.map(strip)).translate(FAN.x, FAN.y, FAN.z);
+  const turning: THREE.BufferGeometry[] = [], tone = (q: THREE.BufferGeometry) => colorize(strip(q), (_p, c) => c.setScalar(0.016));
+  for (let i = 0; i < 24; i++) turning.push(sheet(range(6, (k) => { const u = k / 5, q = hub - 0.01 + (r + 0.006 - hub) * u, a = 0.5 + 0.55 * u, h = 0.04 + 0.02 * u; return [-1, 1].map((e): P3 => [q, e * h * Math.sin(a), -0.03 + e * h * Math.cos(a)]); })).rotateZ((i / 24) * Math.PI * 2));
+  return { still: joinAll(g.map(strip)).translate(FAN.x, FAN.y, FAN.z), blades: tone(joinAll(turning.map(strip))) };
 }
 
 export function buildMig31(v: AirframeVisual): void {
@@ -53,7 +54,8 @@ export function buildMig31(v: AirframeVisual): void {
   const tone = (g: THREE.BufferGeometry, r: number, gg = r, b = r) => colorize(strip(g), (_p, c) => c.setRGB(r, gg, b));
   // (pale grey at the mouth, ever deeper in shadow down the duct)
   const deep = (g: THREE.BufferGeometry) => colorize(strip(g), (p, c) => { const k = 0.012 + 0.35 * Math.exp(-((Math.max(0, p.z + 4.5) / 1.5) ** 1.5)); c.setRGB(k * 0.98, k, k * 1.02); });
-  const fan = fanFace();
+  const face = fanFace(), fan = face.still;
+  for (const s of [-1, 1]) v.addFan(face.blades, pm.duct, FAN.x * s, FAN.y, FAN.z, 24);
   v.addMesh(joinAll([deep(body.lining), deep(body.duct), tone(fan, 0.016), tone(mirror(fan), 0.016)]), pm.duct);
   v.addMesh(joinAll([colorize(strip(body.dark), (p, c) => c.setScalar(p.z > 8.8 && Math.abs(p.x) > 1.2 ? 0.24 : 0.03)), tone(body.seal, 0.25, 0.185, 0.165), tone(body.frame, 0.34), tone(body.reveal, 0.05, 0.075, 0.07)]), pm.duct);
   // --- the windows (their far sides drawn first, as they show through the near ones), the two cockpits and their crew

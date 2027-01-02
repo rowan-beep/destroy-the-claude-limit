@@ -719,6 +719,7 @@ export function buildOutside(parent: THREE.Group, scene: THREE.Scene, sunTo: THR
       ac.fm.rpm.fill(0);
       ac.fm.pos.set(sx, ac.spec.gear.height + 0.12, sz);
       const vis = createAirframe(ac, false);
+      vis.enginesOff = true;
       vis.update(0.016);
       vis.root.position.set(sx, ac.spec.gear.height + 0.12, sz);
       vis.root.quaternion.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI - hd);
